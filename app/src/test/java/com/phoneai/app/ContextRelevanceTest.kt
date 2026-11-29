@@ -29,6 +29,23 @@ class ContextRelevanceTest {
         assertTrue(s.deferred.isEmpty())
     }
 
+    @Test fun aCasualGreetingDefersTheBigOptionalSectionsInsteadOfKeepingEverything() {
+        // The real bug this guards against: before this, a short message alone ("wassup" is one token)
+        // made split() keep every section "because nothing can be ruled out" - the same treatment a genuine
+        // continuation like "continue" needs, even though a greeting isn't a reference to anything.
+        val s = split("wassup")
+        assertTrue(s.deferred.any { it.startsWith("TRADING DESK") })
+        assertTrue(s.deferred.any { it.startsWith("SENSOR TELEMETRY") })
+        assertTrue(s.keep.contains(core))
+    }
+
+    @Test fun otherCommonGreetingsAndAcknowledgementsAreNotTreatedAsReferences() {
+        for (msg in listOf("hey", "thanks", "lol", "ok", "good morning")) {
+            val s = split(msg)
+            assertTrue("'$msg' should defer unrelated sections", s.deferred.isNotEmpty())
+        }
+    }
+
     @Test fun deferredSectionsAreRetrievableOnDemand() {
         OrionBrain.rememberDeferred(listOf(trading, sensors))
         assertTrue(OrionBrain.contextOnDemand("trading").contains("futures"))
