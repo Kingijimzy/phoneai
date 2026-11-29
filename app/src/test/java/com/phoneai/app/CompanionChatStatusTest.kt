@@ -28,6 +28,17 @@ class CompanionChatStatusTest {
         assertEquals("ERROR: Failed", companionStatusForEvent(event(OrionActivityKind.ERROR, "Failed", status = OrionActivityStatus.FAILED)))
     }
 
+    @Test fun waitingStatusShowsTheFriendlyTitleNotTheRawInternalEventName() {
+        // The real bug this guards against: a WAITING badge showed the raw internal title verbatim
+        // ("REQUEST ACCEPTED", uppercased straight from the log line Agent.kt records) instead of the
+        // same friendly mapping every other activity surface already uses - a static, technical word
+        // instead of a plain description of what Orion is actually doing.
+        fun event(title: String) = OrionActivityEvent(
+            "e-$title", "task-1", OrionActivityKind.THINKING, OrionActivityStatus.WAITING, title, "", 100L)
+        assertEquals("REQUEST RECEIVED", companionStatusForEvent(event("request accepted")))
+        assertEquals("REQUEST FINISHED", companionStatusForEvent(event("request completed")))
+    }
+
     @Test fun mapsChatRuntimeStatesToCompanionAnimation() {
         assertEquals(CompanionView.Activity.IDLE, companionActivityForChatStatus("Ready"))
         assertEquals(CompanionView.Activity.LISTENING, companionActivityForChatStatus("Listening"))

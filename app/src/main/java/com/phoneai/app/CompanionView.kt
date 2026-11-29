@@ -64,7 +64,10 @@ internal fun companionStatusForEvent(event: OrionActivityEvent): String? = when 
         else -> null
     }
     // A bare "WARNING" told Kingi nothing he didn't already see; say what Orion is actually waiting on.
-    OrionActivityStatus.WAITING -> event.title.ifBlank { "WARNING" }.uppercase()
+    // The raw event title ("request accepted") used to be shown verbatim here - a technical log line,
+    // not something a companion would actually say - instead of going through the same friendly mapping
+    // every other activity surface uses. OrionActivityPresentation.title() is never blank.
+    OrionActivityStatus.WAITING -> OrionActivityPresentation.title(event).uppercase()
     OrionActivityStatus.FAILED -> "ERROR: " + event.title.ifBlank { "action failed" }
     OrionActivityStatus.CANCELLED -> "STOPPED"
     OrionActivityStatus.INTERRUPTED -> "PAUSED"
