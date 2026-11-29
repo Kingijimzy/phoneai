@@ -2,6 +2,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 
 plugins {
     id("com.android.application")
@@ -61,7 +62,7 @@ val generateRecentChanges by tasks.registering {
                 .redirectErrorStream(true)
                 .start()
             val output = process.inputStream.bufferedReader().readText().trim()
-            if (!process.waitFor(30, java.util.concurrent.TimeUnit.SECONDS) || process.exitValue() != 0 || output.isEmpty()) null else output
+            if (!process.waitFor(30, TimeUnit.SECONDS) || process.exitValue() != 0 || output.isEmpty()) null else output
         } catch (e: Exception) { null }
         recentChangesAsset.writeText(
             text ?: "unavailable: this build was not made from a git checkout, or git log failed."
