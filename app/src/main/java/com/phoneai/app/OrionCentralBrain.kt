@@ -122,6 +122,7 @@ internal object OrionCentralBrain {
         // same provider-neutral executive context used by every surface. This is additive
         // to the structured ExperienceStore recall below; it does not create another store.
         addObservedSection("living_loop_state") { OrionLivingLoop.promptBlock(app, request) }
+        addObservedSection("recent_source_changes") { OrionRecentChanges.summary(app) }
         addObservedSection("chronos_awareness") { OrionChronosAwareness.summary(app) }
         addObservedSection("proactive_awareness") {
             val item = OrionProactiveEngine.evaluate(app)

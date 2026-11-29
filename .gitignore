@@ -7,3 +7,6 @@ captures/
 .DS_Store
 __pycache__/
 *.py[cod]
+# Regenerated every build from git log (see app/build.gradle.kts:generateRecentChanges);
+# committing it would make it stale the moment another commit lands.
+app/src/main/assets/orion_recent_changes.txt

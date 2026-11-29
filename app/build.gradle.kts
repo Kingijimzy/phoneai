@@ -44,6 +44,31 @@ fun resolveSherpaAar(): File {
     return sherpaBuildAar
 }
 
+// Orion can only tell Kingi what it actually did if something records that as real history,
+// not a guess or a cached chat answer. The running app has no other channel to its own
+// development: OrionCapabilityAwareness tracks installed tools/extensions, not git history.
+// This dumps the real commit log (what this build actually is) into a bundled asset at build
+// time, so OrionRecentChanges can answer "what did you build last week" / "where's that filter
+// you coded" from ground truth instead of silence or a plausible-sounding guess.
+val recentChangesAsset = layout.projectDirectory.file("src/main/assets/orion_recent_changes.txt").asFile
+val generateRecentChanges by tasks.registering {
+    outputs.upToDateWhen { false } // Always regenerate: the log a build ships must match that build's actual HEAD.
+    doLast {
+        recentChangesAsset.parentFile.mkdirs()
+        val text = try {
+            val process = ProcessBuilder("git", "log", "--pretty=format:%ad|%s", "--date=short", "-n", "60")
+                .directory(rootDir)
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().readText().trim()
+            if (!process.waitFor(30, java.util.concurrent.TimeUnit.SECONDS) || process.exitValue() != 0 || output.isEmpty()) null else output
+        } catch (e: Exception) { null }
+        recentChangesAsset.writeText(
+            text ?: "unavailable: this build was not made from a git checkout, or git log failed."
+        )
+    }
+}
+
 val downloadSherpaTtsAar by tasks.registering {
     outputs.upToDateWhen {
         (sherpaLibsAar.isFile && sha256Of(sherpaLibsAar) == sherpaTtsAarSha256) ||
@@ -162,6 +187,8 @@ android {
         kotlinCompilerExtensionVersion = "1.5.14"
     }
 }
+
+tasks.named("preBuild") { dependsOn(generateRecentChanges) }
 
 dependencies {
     // Resolve after download task; prefer app/libs pre-placement from CI.
