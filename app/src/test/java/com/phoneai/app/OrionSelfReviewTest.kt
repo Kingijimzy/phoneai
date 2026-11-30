@@ -24,6 +24,13 @@ class OrionSelfReviewTest {
     @Test fun voiceKeepsThePointAndDropsTheGraph() {
         val spoken = OrionSpeechTextPolicy.spoken("The setup is valid.\n| Pair | Bias |\n|---|---|\n| EURUSD | long |\nSaved at /workspace/frames/scene_001.jpg with sha256 1ce2de30aabbccdd1122. Second. Third. Fourth. Fifth. Sixth.")
         assertFalse(spoken.contains("|")); assertFalse(spoken.contains("/workspace")); assertFalse(spoken.contains("1ce2de30"))
-        assertTrue(spoken.startsWith("The setup is valid.")); assertTrue(spoken.endsWith("The rest is on screen."))
+        // A normal-length reply is read to the end; nothing is cut or replaced with "the rest is on screen".
+        assertTrue(spoken.startsWith("The setup is valid.")); assertTrue(spoken.endsWith("Sixth."))
+        assertFalse(spoken.contains("The rest is on screen."))
+    }
+    @Test fun anAnswerLongerThanAnyoneWouldListenToPointsAtTheScreenForTheRest() {
+        val spoken = OrionSpeechTextPolicy.spoken((1..120).joinToString(" ") { "This is sentence number $it of a very long answer." })
+        assertTrue(spoken.endsWith("The rest is on screen."))
+        assertTrue(spoken.length <= OrionVoiceOutputPolicy.SPOKEN_MAX_CHARS + " The rest is on screen.".length)
     }
 }

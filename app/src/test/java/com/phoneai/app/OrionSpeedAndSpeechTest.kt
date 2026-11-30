@@ -39,6 +39,15 @@ class OrionSpeedAndSpeechTest {
         assertTrue(s.feed("More text. And more text here.").isEmpty())
     }
 
+    @Test fun anOrdinaryLongerReplyIsNotCutOffByTheDefaultCap() {
+        // The default used to be 360 characters: about three sentences, then silence for the rest of the answer.
+        val s = OrionSpeechStreamer()
+        val reply = (1..12).joinToString(" ") { "This is sentence number $it of a longer answer." }
+        val spoken = s.feed(reply) + s.flush()
+        assertFalse(s.capped)
+        assertEquals(reply, spoken.joinToString(" "))
+    }
+
     @Test fun shortRepliesAreSpokenInFull() {
         val s = OrionSpeechStreamer()
         val spoken = s.feed("Done. The file is saved in your workspace.") + s.flush()

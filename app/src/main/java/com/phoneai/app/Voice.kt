@@ -47,6 +47,18 @@ class Voice(private val ctx: Context) {
             lastKokoroPerformanceAtMs = SystemClock.elapsedRealtime()
         }
 
+        /**
+         * Whether a neural speak job should wait for its own audio to finish playing before it reports done and
+         * frees the shared worker. A streamed reply reaches the voice one sentence per speak() call, and the single
+         * worker thread only starts synthesising the next call after the current one returns. Draining playback
+         * first therefore left a synthesis-length silence between every sentence: it read a line, stopped, read the
+         * next line. When more speech is already queued behind this job (and nothing is waiting on its completion
+         * callback) it hands over straight away, so the next sentence is synthesised while this one is still playing
+         * out of the audio buffer. [pendingChunks] still counts this job's own last chunk.
+         */
+        internal fun shouldDrainPlaybackBeforeFinishing(pendingChunks: Int, hasCompletion: Boolean): Boolean =
+            hasCompletion || pendingChunks <= 1
+
         /** Returns audio samples not already delivered through Sherpa's streaming callback. */
         internal fun pcmNotDeliveredByCallback(samples: FloatArray, callbackFrames: Int): FloatArray {
             val delivered = callbackFrames.coerceIn(0, samples.size)
@@ -456,7 +468,9 @@ class Voice(private val ctx: Context) {
                     throw IllegalStateException("Kokoro generated silent PCM audio.")
                 }
                 val activeTrack = track
-                if (activeTrack != null) awaitNeuralPlayback(activeTrack, neuralFramesWritten, token)
+                if (activeTrack != null && shouldDrainPlaybackBeforeFinishing(pending.get(), onDone != null)) {
+                    awaitNeuralPlayback(activeTrack, neuralFramesWritten, token)
+                }
                 if (token != playbackGeneration.get()) return@execute
                 finished(ids.last())
             } catch (error: Throwable) {
@@ -484,7 +498,10 @@ class Voice(private val ctx: Context) {
                     for (index in completedBeforeFallback until chunks.size) finished(ids[index])
                 }
             } finally {
-                abandonNeuralAudioFocus()
+                // Only the last job in the queue hands audio focus back. A job with more speech queued behind it
+                // keeps it, so the next sentence of the same reply does not renegotiate focus (and let other audio
+                // swell back in) between lines. stopSpeaking() zeroes pending, so a stopped turn still releases it.
+                if (pending.get() == 0) abandonNeuralAudioFocus()
             }
         }
     }
@@ -533,6 +550,10 @@ class Voice(private val ctx: Context) {
 
     /** Acquire transient speech focus before opening AudioTrack; stop on a competing exclusive focus owner. */
     private fun requestNeuralAudioFocus() {
+        // Already held from the previous sentence of this reply (see the finally block in speakNeural). A second,
+        // separate request would leave the first one on Android's focus stack with nothing ever abandoning it.
+        val holding = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) neuralAudioFocusRequest != null else legacyAudioFocusListener != null
+        if (holding) return
         val manager = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val listener = AudioManager.OnAudioFocusChangeListener { change ->
             if (change == AudioManager.AUDIOFOCUS_LOSS ||
