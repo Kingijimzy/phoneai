@@ -650,6 +650,8 @@ internal fun OrionComposeChatScreen(
     var showTranscript by remember { mutableStateOf(false) }
     var showRunSheet by remember { mutableStateOf(false) }
     var showEverything by remember { mutableStateOf(false) }
+    var showWorld by remember { mutableStateOf(false) }
+    OrionEnvironmentSheet(showWorld, busy) { showWorld = false }
     val socialIds = remember(lines.size) { runCatching { OrionSocialConnector.connectedIds(ctx) }.getOrDefault(emptyList()) }
     val appNodes = remember(lines.size) { OrionWorkspaceApps.connectedNodes(ctx) }
     val linked = remember(socialIds, appNodes) { OrionNodes.linked(socialIds, appNodes) }
@@ -727,6 +729,7 @@ internal fun OrionComposeChatScreen(
             OrionStatusPill(pillText, live = busy || effectiveOrbMode != OrbView.Mode.IDLE, onMic = onVoice, onEnd = { if (busy) onStop() else onVoice() })
             Spacer(Modifier.height(8.dp))
         } else {
+            OrionPresenceStrip(line = pillText, busy = busy, onOpenWorld = { showWorld = true })
             OrionLiveMetricsBar()
             val visibleLines = OrionChatFlood.fold(lines.filterNot(::isCompactExecutionNote))
             Box(Modifier.weight(1f).fillMaxWidth()) {
