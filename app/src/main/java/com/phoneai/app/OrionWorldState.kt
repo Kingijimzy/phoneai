@@ -26,6 +26,17 @@ internal object OrionWorldState {
         return o.put("unreadable", unreadable)
     }
 
+    /** What this run has actually done so far, as facts: counts and the latest outcomes. Pure for testing. */
+    internal fun runState(steps: List<OrionRunLog.Step>): JSONObject {
+        val (done, total, failed) = OrionRunLog.progress(steps)
+        val recent = JSONArray()
+        steps.takeLast(5).forEach {
+            recent.put(JSONObject().put("tool", it.tool).put("status", it.status.name.lowercase())
+                .put("note", it.output.replace(Regex("\\s+"), " ").take(80)))
+        }
+        return JSONObject().put("steps", total).put("finished", done).put("failed", failed).put("latest", recent)
+    }
+
     internal fun partOfDay(hour: Int) = when (hour) { in 5..11 -> "morning"; in 12..16 -> "afternoon"; in 17..21 -> "evening"; else -> "night" }
 
     private fun <T> read(block: () -> T): T? = runCatching(block).getOrNull()
@@ -73,8 +84,13 @@ internal object OrionWorldState {
             JSONObject().put("microphone", ContextCompat.checkSelfPermission(c, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED)
                 .put("accessibility", PhoneAiService.instance != null)
         }
+        val run = read { runState(OrionRunLog.currentRun()) }
+        val forge = read {
+            val forged = OrionForgedTools.definitions(c)
+            JSONObject().put("own_tools", forged.size).put("names", JSONArray(forged.map { it.name }.take(12)))
+        }
         return assemble(linkedMapOf(
-            "time" to time, "battery" to battery, "network" to network, "agents" to agents, "missions" to missions,
+            "run" to run, "forge" to forge, "time" to time, "battery" to battery, "network" to network, "agents" to agents, "missions" to missions,
             "tools" to tools, "providers" to providers, "permissions" to permissions
         ))
     }

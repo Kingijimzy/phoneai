@@ -1222,6 +1222,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
         }
         val toolTranscriptStart = messages.length()
         var toolRounds = 0
+        var failedToolRounds = 0
         var reflections = 0
         var autoNudges = 0
         var claimNudges = 0
@@ -1274,6 +1275,8 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 )
                 val priorRoundFailed = OrionReflexion.roundFailed(lastRoundResults)
                 lastRoundResults = outcomes.map { it.content }
+                if (OrionReflexion.roundFailed(lastRoundResults)) failedToolRounds++
+                val paceNote = OrionRoundPacer.note(toolRounds, failedToolRounds, OrionReflexion.deliverableBuilt(calledThisCommand.toList()))
                 OrionLiveMetrics.onTools(outcomes.size, outcomes.count { OrionReflexion.looksFailed(it.content) })
                 runCatching {
                     OrionModelRegistry.recordToolRound(svc, Nim.lastChatModel(), turn.toolCalls.size,
@@ -1290,7 +1293,8 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                         if (seenBefore >= 2) durableNote = "\nCOACH: this exact failure on ${outcome.call.name} has now happened $seenBefore times, including in earlier sessions. Repeating the same call will not change the outcome — change the approach now."
                     }
                     val coached = outcome.content + retryCoach.after(outcome.call.name, failed) +
-                        retryCoach.discovery(outcome.call.name) + durableNote
+                        retryCoach.discovery(outcome.call.name) + durableNote +
+                        (if (outcome === outcomes.last()) paceNote else "")
                     messages.put(JSONObject()
                         .put("role", "tool")
                         .put("tool_call_id", outcome.call.id)

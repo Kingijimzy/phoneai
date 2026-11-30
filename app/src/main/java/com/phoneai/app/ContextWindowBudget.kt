@@ -25,6 +25,7 @@ internal object ContextWindowBudget {
             "durable execution checkpoint" in s -> 109
             "durable objective graph" in s || "objective graph" in s -> 108
             "memory layers" in s -> 98
+            "capability map (live" in s -> 96
             "orion central brain" in s || "shared executive contract" in s -> 105
             "relevant persistent memory" in s || "long-term memory" in s || "things you have learned about how this user" in s -> 100
             "multimodal evidence index" in s -> 82

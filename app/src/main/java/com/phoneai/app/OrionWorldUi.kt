@@ -106,24 +106,18 @@ private fun HudPanel(title: String, kind: String, tint: Color, pulse: Float, lin
 
 @Composable
 private fun OrionHud(w: org.json.JSONObject?, busy: Boolean, onClose: () -> Unit) {
+    OrionLiveHud(w, busy, onClose) { OrionHudSystems(w) }
+}
+
+@Composable
+private fun OrionHudSystems(w: org.json.JSONObject?) {
     val pulse by rememberInfiniteTransition(label = "hud").animateFloat(0f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "p")
     val battery = w?.optJSONObject("battery"); val pct = battery?.optInt("percent", -1) ?: -1; val charging = battery?.optBoolean("charging") == true
     val net = w?.optString("network").orEmpty().ifBlank { "unknown" }
     val agents = w?.optJSONObject("agents"); val workers = agents?.optJSONObject("workers")
-    val tools = w?.optJSONObject("tools"); val missions = w?.optJSONObject("missions"); val time = w?.optJSONObject("time")
+    val tools = w?.optJSONObject("tools"); val missions = w?.optJSONObject("missions")
     val batteryTint = when { pct in 0..19 && !charging -> OrionUiPalette.danger; pct in 20..39 && !charging -> OrionUiPalette.warning; else -> OrionUiPalette.success }
     val netTint = if (net == "offline") OrionUiPalette.danger else HudCyan
-    Column(Modifier.clip(RoundedCornerShape(18.dp)).background(OrionUiPalette.panel).border(1.dp, HudCyan.copy(alpha = 0.25f + 0.25f * pulse), RoundedCornerShape(18.dp)).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OrionOrb(Modifier.size(54.dp), busy = busy)
-            Column(Modifier.weight(1f)) {
-                Text("WHAT ORION SEES", color = HudCyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-                Text((if (busy) "ACTIVE" else "STANDING BY") + " · " + (time?.optString("part_of_day").orEmpty()).uppercase() + " · " + (time?.optString("iso").orEmpty().drop(11).take(5)),
-                    color = OrionUiPalette.secondaryText, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
-            }
-            Text("CLOSE", color = OrionUiPalette.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.clickable { onClose() }.padding(6.dp))
-        }
         Column(Modifier.fillMaxWidth().heightIn(max = 470.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Power and link
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -161,7 +155,6 @@ private fun OrionHud(w: org.json.JSONObject?, busy: Boolean, onClose: () -> Unit
             val unread = w?.optJSONArray("unreadable")
             if (unread != null && unread.length() > 0) Text("Cannot read: " + (0 until unread.length()).joinToString { unread.optString(it) }, color = OrionUiPalette.warning, fontSize = 10.sp)
         }
-    }
 }
 
 /** One tap runs the whole health check; results land row by row with their own colour. */
