@@ -71,7 +71,11 @@ object OrionSpokenLine {
     private val url = Regex("https?://\\S+", RegexOption.IGNORE_CASE)
     private val markup = Regex("[`*_#>~|]")
 
-    /** Makes the line safe for any speech engine: no symbols, links or markup, at most three sentences. */
+    /**
+     * Makes the line safe for any speech engine: no symbols, links or markup. Sentences are kept whole up to
+     * [OrionVoiceOutputPolicy.SPOKEN_MAX_CHARS]; it used to stop at three sentences / 320 characters, which cut
+     * an ordinary answer off a few seconds in.
+     */
     fun clean(say: String): String {
         var t = say.replace(url, " ")
             .replace(emoji, "")
@@ -82,8 +86,10 @@ object OrionSpokenLine {
             .replace(Regex("\\s+"), " ")
             .trim()
         val sentences = splitSentences(t)
-        if (sentences.size > 3) t = sentences.take(3).joinToString(" ")
-        return t.take(320).trim()
+        if (t.length > OrionVoiceOutputPolicy.SPOKEN_MAX_CHARS) {
+            t = OrionVoiceOutputPolicy.fitSentences(sentences, OrionVoiceOutputPolicy.SPOKEN_MAX_CHARS).joinToString(" ")
+        }
+        return t.take(OrionVoiceOutputPolicy.SPOKEN_MAX_CHARS).trim()
     }
 
     internal fun splitSentences(text: String): List<String> =

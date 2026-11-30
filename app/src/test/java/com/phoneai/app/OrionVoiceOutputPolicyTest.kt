@@ -7,11 +7,39 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OrionVoiceOutputPolicyTest {
-    @Test fun keepsConciseNaturalAnswer() {
+    @Test fun readsTheWholeProseAnswerNotJustItsFirstTwoSentences() {
+        // The real complaint: a reply was read for a few seconds and then just stopped. Nothing under the
+        // ceiling is dropped any more.
         assertEquals(
-            "The file is created. I checked that it runs.",
+            "The file is created. I checked that it runs. Here is the complete implementation and explanation.",
             OrionVoiceOutputPolicy.forSpeech("The file is created. I checked that it runs. Here is the complete implementation and explanation.")
         )
+    }
+
+    @Test fun anAnswerLongerThanTheCeilingStopsAtASentenceBoundary() {
+        val sentence = "This is one complete sentence of a very long answer."
+        val long = (1..80).joinToString(" ") { sentence }
+        val spoken = OrionVoiceOutputPolicy.forSpeech(long)!!
+        assertTrue("spoke ${spoken.length} chars", spoken.length <= OrionVoiceOutputPolicy.SPOKEN_MAX_CHARS)
+        assertTrue(spoken.length > OrionVoiceOutputPolicy.SPOKEN_MAX_CHARS - 2 * sentence.length)
+        assertTrue(spoken.endsWith("answer."))
+    }
+
+    @Test fun fitSentencesKeepsTheFirstEvenWhenItAloneIsOverTheLimit() {
+        assertEquals(listOf("A very long first sentence."), OrionVoiceOutputPolicy.fitSentences(listOf("A very long first sentence.", "Next."), 10))
+        assertEquals(listOf("One.", "Two."), OrionVoiceOutputPolicy.fitSentences(listOf("One.", "Two.", "Three."), 9))
+        assertEquals(listOf("One."), OrionVoiceOutputPolicy.fitSentences(listOf("One.", "Two.", "Three."), 100, maxSentences = 1))
+        assertTrue(OrionVoiceOutputPolicy.fitSentences(emptyList(), 100).isEmpty())
+    }
+
+    @Test fun aStreamedSentenceDoesNotWaitForItsOwnAudioWhenMoreSpeechIsQueued() {
+        // pending counts the job's own last chunk, so 1 means nothing is queued behind it.
+        assertTrue(Voice.shouldDrainPlaybackBeforeFinishing(pendingChunks = 1, hasCompletion = false))
+        assertFalse(Voice.shouldDrainPlaybackBeforeFinishing(pendingChunks = 2, hasCompletion = false))
+        assertFalse(Voice.shouldDrainPlaybackBeforeFinishing(pendingChunks = 5, hasCompletion = false))
+        // Something waiting on "done" (resume listening, a chained reply) still gets a real end of speech.
+        assertTrue(Voice.shouldDrainPlaybackBeforeFinishing(pendingChunks = 5, hasCompletion = true))
+        assertTrue(Voice.shouldDrainPlaybackBeforeFinishing(pendingChunks = 0, hasCompletion = false))
     }
 
     @Test fun neverReadsCodeFenceAloud() {

@@ -26,9 +26,16 @@ class OrionSpokenLineTest {
         assertFalse(OrionSpokenLine.clean("Check `code` now").contains("`"))
     }
 
-    @Test fun cleanKeepsAtMostThreeSentences() {
-        val t = OrionSpokenLine.clean("One. Two. Three. Four. Five.")
-        assertEquals("One. Two. Three.", t)
+    @Test fun cleanKeepsEverySentenceOfAnOrdinaryAnswer() {
+        // It used to stop at three sentences / 320 characters, which cut an ordinary answer off a few seconds in.
+        assertEquals("One. Two. Three. Four. Five.", OrionSpokenLine.clean("One. Two. Three. Four. Five."))
+    }
+
+    @Test fun cleanOnlyCutsAtASentenceBoundaryOnceAnAnswerIsReallyLong() {
+        val sentence = "Here is another sentence of a long answer."
+        val t = OrionSpokenLine.clean((1..80).joinToString(" ") { sentence })
+        assertTrue(t.length <= OrionVoiceOutputPolicy.SPOKEN_MAX_CHARS)
+        assertTrue(t.endsWith("answer."))
     }
 
     @Test fun planPacesByMoodAndLeavesNoPauseAfterLastSentence() {
