@@ -1310,7 +1310,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                         // Reflexion: diagnose and retry on a different route instead of stopping at a failure.
                         reflections++
                         messages.put(msg("assistant", turn.text.ifBlank { "The last tool round failed." }))
-                        messages.put(msg("user", OrionReflexion.prompt(reflections, lastRoundResults)))
+                        messages.put(msg("user", OrionReflexion.prompt(reflections, lastRoundResults, OrionReflexion.deliverableBuilt(calledThisCommand.toList()))))
                         lastRoundResults = emptyList()
                         turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
                     }

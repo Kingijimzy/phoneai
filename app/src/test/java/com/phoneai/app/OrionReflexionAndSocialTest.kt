@@ -50,4 +50,12 @@ class OrionReflexionAndSocialTest {
         assertTrue(OrionSocialConnector.plan(fb, "pages", JSONObject(), "")!!.url.contains("/me/accounts"))
         assertNull(OrionSocialConnector.plan(OrionSocialConnector.find("x")!!, "pages", JSONObject(), ""))
     }
+
+    @Test fun presentsFirstOnlyWhenSomethingWasAlreadyBuilt() {
+        assertTrue(OrionReflexion.deliverableBuilt(setOf("dev_write", "dev_shell")))
+        assertFalse(OrionReflexion.deliverableBuilt(setOf("dev_shell", "live_web_search")))
+        val built = OrionReflexion.prompt(1, listOf("error: x"), deliverableBuilt = true)
+        assertTrue(built.startsWith("DELIVER FIRST"))
+        assertFalse(OrionReflexion.prompt(1, listOf("error: x")).contains("DELIVER FIRST"))
+    }
 }

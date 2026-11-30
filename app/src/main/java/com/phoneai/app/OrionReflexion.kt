@@ -26,7 +26,24 @@ internal object OrionReflexion {
     fun shouldReflect(roundFailed: Boolean, reflectionsUsed: Int, modelWantsToStop: Boolean): Boolean =
         roundFailed && modelWantsToStop && reflectionsUsed < MAX_REFLECTIONS_PER_COMMAND
 
-    fun prompt(attempt: Int, results: List<String>): String =
+    private val deliverableTools = setOf(
+        "save_file", "dev_write", "workspace_write", "show_file", "image_generate", "studio_preview", "studio_write"
+    )
+
+    /** True once this command has already produced something Kingi can look at (a file, a page, an image). */
+    fun deliverableBuilt(called: Collection<String>): Boolean = called.any { it in deliverableTools }
+
+    /**
+     * When the thing he asked for already exists, a failed follow-up (an extra test, a side check) must not
+     * send Orion off solving problems before he has seen the result. Present first; polish after.
+     */
+    const val PRESENT_FIRST: String =
+        "DELIVER FIRST: what Kingi asked you to build already exists. Before any further fixing, show it to him " +
+        "(show_file, studio preview, or the run output), say in one or two sentences what it is and where it lives, " +
+        "and name the one remaining problem plainly. Fix it after he has the result, or ask if the fix is a big detour.\n"
+
+    fun prompt(attempt: Int, results: List<String>, deliverableBuilt: Boolean = false): String =
+        (if (deliverableBuilt) PRESENT_FIRST else "") +
         "[ORION REFLEXION $attempt/$MAX_REFLECTIONS_PER_COMMAND] The last tool round failed:\n" +
             results.take(4).joinToString("\n") { "- " + it.take(300).replace("\n", " ") } +
             "\nDo not give up and do not report failure yet. In one or two sentences diagnose the root cause " +
