@@ -2,10 +2,38 @@ package com.phoneai.app
 
 /**
  * Separates Orion's spoken channel from its full written answer.
- * Chat keeps the complete answer and evidence. Speech carries only a concise human summary;
- * source code, logs, JSON, diffs and tool traces are never read aloud.
+ * Chat keeps the complete answer and evidence. Speech carries the prose of the answer in full, up to a
+ * generous ceiling; source code, logs, JSON, diffs, tool traces, links and tables are never read aloud.
+ *
+ * Before this the spoken channel was a two-sentence summary (here), cut again to three sentences / 320 characters
+ * (OrionSpokenLine.clean), five sentences / 700 characters (OrionSpeechTextPolicy.spoken) and 360 characters for a
+ * streamed reply (OrionSpeechStreamer). Four independent caps, all far below the length of an ordinary answer, so a
+ * reply was read for a few seconds and then simply stopped. They now share one ceiling, [SPOKEN_MAX_CHARS], and
+ * only cut at a sentence boundary once an answer really is longer than someone would listen to.
  */
 internal object OrionVoiceOutputPolicy {
+    /** The most that is read aloud for one reply. Below it nothing is dropped; above it the rest stays on screen. */
+    const val SPOKEN_MAX_CHARS = 1500
+
+    /**
+     * The leading sentences that fit within [maxChars] (and [maxSentences]), joined by a space is the caller's job.
+     * Always returns at least the first sentence, even if that sentence alone is longer than the ceiling, so a long
+     * unpunctuated paragraph is shortened by the caller instead of vanishing.
+     */
+    fun fitSentences(sentences: List<String>, maxChars: Int, maxSentences: Int = Int.MAX_VALUE): List<String> {
+        if (sentences.isEmpty()) return emptyList()
+        val out = ArrayList<String>()
+        var length = 0
+        for (sentence in sentences) {
+            if (out.size >= maxSentences) break
+            val added = if (out.isEmpty()) sentence.length else sentence.length + 1
+            if (out.isNotEmpty() && length + added > maxChars) break
+            out += sentence
+            length += added
+        }
+        return out
+    }
+
     private val fence = "```"
     private val codeFence = Regex("(?s)" + fence + ".*?" + fence)
     private val technicalLine = Regex(
@@ -20,7 +48,7 @@ internal object OrionVoiceOutputPolicy {
     fun beginTask() { progressCueDelivered.set(false) }
 
     /** Returns null when the content is not useful or safe to speak. */
-    fun forSpeech(raw: String, maxChars: Int = 300): String? {
+    fun forSpeech(raw: String, maxChars: Int = SPOKEN_MAX_CHARS): String? {
         if (maxChars < 40) return null
         val source = raw.trim()
         if (source.isEmpty()) return null
@@ -45,7 +73,7 @@ internal object OrionVoiceOutputPolicy {
             .map { it.trim() }
             .filter { it.isNotBlank() }
         val selected = if (sentences.isNotEmpty()) {
-            sentences.take(2).joinToString(" ")
+            fitSentences(sentences, maxChars).joinToString(" ")
         } else text.take(maxChars)
         val result = selected.take(maxChars).trim().trimEnd(',', ';', ':', '-', ' ')
         if (result.length < 3) return null
