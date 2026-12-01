@@ -2247,7 +2247,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                 // If the final text completes the last streamed assistant draft, replace that
                 // draft in place instead of appending a second copy of the same answer.
                 val last = composeLines.lastOrNull()
-                if (last?.kind == "ai" && last.text.isNotBlank() && text.startsWith(last.text)) {
+                if (last?.kind == "ai" && last.text.isNotBlank() && OrionChatDedup.sameAnswer(last.text, text)) {
                     val index = composeLines.lastIndex
                     composeLines[index] = OrionChatLine(last.id, "ai", text)
                 } else if (last?.kind != "ai" || last.text != text) {
