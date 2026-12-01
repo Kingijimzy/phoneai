@@ -13,6 +13,7 @@ class OrionWorkProductsTest {
         l = OrionWorkProducts.fold(l, "/sdcard/Download/Orion/car-site/css/style.css", "save_file", 4)
         assertEquals("/sdcard/Download/Orion/car-site", l[0].dir)
         assertEquals(2, l.size)
+        assertEquals(3, l[0].files)
         assertEquals("/sdcard/other", l[1].dir)
     }
 

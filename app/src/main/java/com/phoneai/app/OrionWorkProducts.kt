@@ -31,9 +31,13 @@ internal object OrionWorkProducts {
         val slash = path.lastIndexOf('/')
         val dir = if (slash > 0) path.substring(0, slash) else "(workspace)"
         val file = if (slash >= 0) path.substring(slash + 1) else path
-        val same = items.firstOrNull { it.dir == dir }
-        val merged = if (same != null) same.copy(files = same.files + 1, last = file, tool = tool, at = now) else Item(dir, 1, file, tool, now)
-        return (listOf(merged) + items.filter { it.dir != dir }).take(max)
+        // A site is one project, not one folder per subfolder: css/ and js/ belong to the folder above them.
+        fun under(child: String, parent: String) = child == parent || child.startsWith("$parent/")
+        val related = items.filter { under(dir, it.dir) || under(it.dir, dir) }
+        val root = (related.map { it.dir } + dir).minByOrNull { it.length } ?: dir
+        val files = related.sumOf { it.files } + 1
+        val merged = Item(root, files, file, tool, now)
+        return (listOf(merged) + items.filter { it !in related }).take(max)
     }
 
     fun record(c: Context, tool: String, args: JSONObject, result: String) {
