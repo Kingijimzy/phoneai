@@ -126,7 +126,7 @@ internal fun orionImageSampleSize(width: Int, height: Int, maxDimension: Int = 1
 private val ORION_HEADING_PATTERN = Regex("""^\s{0,3}(#{1,3})\s+(.+)$""")
 private val ORION_BULLET_PATTERN = Regex("""^(\s*)(?:([-*+])\s+|(\d+[.)])\s+)(.+)$""")
 private val ORION_TASK_PATTERN = Regex("""^(\s*)[-*+]\s+\[([ xX])]\s+(.+)$""")
-private val ORION_INLINE_TOKEN_PATTERN = Regex("""\[([^\]]+)]\((https?://[^\s)]+)\)|\*\*(.+?)\*\*|~~(.+?)~~|`([^`]+)`|(?<![*\w])\*([^*\n]+)\*(?!\w)|(https?://[^\s)]+)""")
+private val ORION_INLINE_TOKEN_PATTERN = Regex("""\[([^\]]+)]\((https?://[^\s)]+)\)|\*\*(.+?)\*\*|~~(.+?)~~|`([^`]+)`|(?<![*\w])\*([^*\n]+)\*(?!\w)|((?:https?://|(?<![\w/.:-])(?:localhost|127\.0\.0\.1):\d+)[^\s)]*)""")
 
 internal fun normalizeOrionMarkdownTables(source: String): String {
     val input = source.replace("\r\n", "\n").replace('\r', '\n').split('\n')
@@ -247,7 +247,7 @@ internal fun formatOrionMarkdown(source: String): AnnotatedString {
                     out.addStringAnnotation("URL", match.groupValues[2], start, out.length)
                     out.addStyle(
                         androidx.compose.ui.text.SpanStyle(
-                            color = OrionUiPalette.secondaryText,
+                            color = androidx.compose.ui.graphics.Color(Theme.CYAN),
                             textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline
                         ), start, out.length
                     )
@@ -275,15 +275,18 @@ internal fun formatOrionMarkdown(source: String): AnnotatedString {
                     )
                 }
                 else -> {
-                    val url = match.groupValues[7].trimEnd('.', ',', ';')
-                    out.append(url)
+                    val shown = match.groupValues[7].trimEnd('.', ',', ';', ':', '!', '?')
+                    val url = if (shown.startsWith("http", ignoreCase = true)) shown else "http://$shown"
+                    out.append(shown)
                     out.addStringAnnotation("URL", url, start, out.length)
                     out.addStyle(
                         androidx.compose.ui.text.SpanStyle(
-                            color = OrionUiPalette.secondaryText,
+                            color = androidx.compose.ui.graphics.Color(Theme.CYAN),
                             textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline
                         ), start, out.length
                     )
+                    // Trailing sentence punctuation stays visible text; it is simply not part of the link.
+                    appendPlain(match.groupValues[7].substring(shown.length))
                 }
             }
             cursor = match.range.last + 1
