@@ -402,7 +402,8 @@ internal class Nim internal constructor(private val ctx: Context, private val co
      * Deltas are emitted as they arrive; HTTP errors before the first delta remain eligible for fallback.
      */
     internal fun requestStream(
-        p: Provider, url: String, body: String, key: String, readMs0: Int, onDelta: (String) -> Unit
+        p: Provider, url: String, body: String, key: String, readMs0: Int, onDelta: (String) -> Unit,
+        firstTokenDeadlineMs: Long = 0L
     ): Http {
         if (!commandRequestBudget.tryReserve()) {
             throw AiException("Stopped before sending another request: this command reached Orion's 1000-request safety ceiling. No additional HTTP request was made.")
@@ -418,6 +419,16 @@ internal class Nim internal constructor(private val ctx: Context, private val co
         var terminalEventSeen = false
         var streamFinishReason = ""
         val toolAcc = OrionSseToolAccumulator()
+        val firstByteSeen = java.util.concurrent.atomic.AtomicBoolean(false)
+        val watchdogDone = java.util.concurrent.atomic.AtomicBoolean(false)
+        if (firstTokenDeadlineMs > 0) {
+            Thread {
+                try { Thread.sleep(firstTokenDeadlineMs) } catch (_: InterruptedException) { return@Thread }
+                if (!firstByteSeen.get() && !watchdogDone.get()) {
+                    try { conn.disconnect() } catch (_: Exception) { }
+                }
+            }.apply { isDaemon = true }.start()
+        }
         try {
             conn.requestMethod = "POST"
             conn.connectTimeout = 30000
@@ -432,6 +443,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
             conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val code = conn.responseCode
             if (code !in 200..299) {
+                firstByteSeen.set(true)
                 val error = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
                 val retry = OrionRetryPolicy.parseRetryAfter(conn.getHeaderField("Retry-After"))
                 return Http(code, error, retry)
@@ -440,6 +452,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                 while (true) {
                     if (cancelled) throw java.io.IOException("Stopped.")
                     val line = reader.readLine() ?: break
+                    firstByteSeen.set(true)
                     if (!line.startsWith("data:")) {
                         if (line.isNotBlank() && !line.startsWith(":")) nonSseBody.append(line)
                         continue
@@ -524,6 +537,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
             }
             return Http(200, synthetic, -1)
         } finally {
+            watchdogDone.set(true)
             try { conn.disconnect() } catch (_: Exception) { }
             detachConnection(conn)
         }
@@ -1183,7 +1197,10 @@ internal class Nim internal constructor(private val ctx: Context, private val co
             val r: Http? = try {
                 // NVIDIA's DeepSeek V4.1 Flash can have a long first-response delay.
                 if (onDelta != null && !vision && supportsStreaming(p)) {
-                    requestStream(p, url, payload, key, if (fastResponse) 30000 else 180000, onDelta)
+                    requestStream(p, url, payload, key, if (fastResponse) 30000 else 180000, onDelta,
+                        OrionFirstTokenDeadline.deadlineMs(
+                            OrionModelRegistry.firstTokenFor(OrionModelRegistry.allProfiles(ctx), p.label, model),
+                            attempts + 1 < maxAttempts, p.noKey, if (fastResponse) 30000 else 180000))
                 } else request(p, "POST", url, payload, key, readMs0 = if (fastResponse) 30000 else 180000)
             } catch (e: java.net.SocketTimeoutException) {
                 null
