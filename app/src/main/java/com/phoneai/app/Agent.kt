@@ -1167,6 +1167,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 dispatchNativeToolInner(name, args).also { OrionRunLog.finish(stepId, it, OrionReflexion.looksFailed(it)); OrionForesight.record(svc, if (OrionForgedTools.isForged(calledName)) calledName else name, forecast?.level ?: OrionForesight.Level.OK, it, System.currentTimeMillis() - t0) }
                     .also { r -> runCatching { OrionActionLedger.afterCall(svc, calledName, name, args, r) } }
                     .also { r -> runCatching { OrionRouteMemory.step(name, args, OrionReflexion.looksFailed(r)) } }
+                    .also { r -> runCatching { OrionWorkProducts.record(svc, name, args, r) } }
                     .also { r -> if (OrionReflexion.looksFailed(r)) runCatching { OrionFailureNotes.record(svc, name, r) } }
                     .let { r -> r + OrionKilledScript.hint(name, r) }
                     .let { r -> forecast?.let { OrionForesight.note(it) }?.takeIf { it.isNotBlank() }?.let { r + "\n" + it } ?: r }
@@ -1303,6 +1304,10 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                         .put("content", coached))
                 }
                 if (!stopped) {
+                    OrionSteering.drain().takeIf { it.isNotEmpty() }?.let { late ->
+                        messages.put(msg("user", OrionSteering.prompt(late)))
+                        ui.note("[STEERING] Read your message mid-task; adjusting.")
+                    }
                     turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
                     if (turn.toolCalls.isEmpty() && bareAckNudges < 1 && OrionBareAcknowledgmentCheck.isBareAcknowledgment(turn.text)) {
                         bareAckNudges++

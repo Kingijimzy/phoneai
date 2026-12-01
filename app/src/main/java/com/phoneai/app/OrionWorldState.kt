@@ -89,8 +89,15 @@ internal object OrionWorldState {
             val forged = OrionForgedTools.definitions(c)
             JSONObject().put("own_tools", forged.size).put("names", JSONArray(forged.map { it.name }.take(12)))
         }
+        val built = read { OrionWorkProducts.recent(c).takeIf { it.isNotEmpty() }?.let { OrionWorkProducts.toJson(it) } }
+        val speed = read {
+            OrionSpeedTrace.lastTurn()?.let { t ->
+                JSONObject().put("last_context_ms", t.contextMs).put("last_first_word_ms", t.firstTokenMs).put("last_total_ms", t.totalMs)
+                    .put("slowest_context", JSONArray(OrionSpeedTrace.slowestSections(3).map { "${it.first} ${it.second}ms" }))
+            }
+        }
         return assemble(linkedMapOf(
-            "run" to run, "forge" to forge, "time" to time, "battery" to battery, "network" to network, "agents" to agents, "missions" to missions,
+            "built" to built, "speed" to speed, "run" to run, "forge" to forge, "time" to time, "battery" to battery, "network" to network, "agents" to agents, "missions" to missions,
             "tools" to tools, "providers" to providers, "permissions" to permissions
         ))
     }

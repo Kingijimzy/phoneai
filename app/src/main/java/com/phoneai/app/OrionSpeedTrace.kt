@@ -39,8 +39,23 @@ internal object OrionSpeedTrace {
         start = 0L
     }
 
+    private val slow = ArrayDeque<Pair<String, Long>>()
+
+    /** Context sections run one after another before the model is called, so one slow loader delays every reply. */
+    fun noteSection(label: String, ms: Long) {
+        if (ms < SLOW_SECTION_MS) return
+        synchronized(lock) { slow.addLast(label to ms); while (slow.size > 12) slow.removeFirst() }
+    }
+    const val SLOW_SECTION_MS = 150L
+
+    fun slowestSections(n: Int = 4): List<Pair<String, Long>> =
+        synchronized(lock) { slow.groupBy { it.first }.map { (k, v) -> k to v.maxOf { it.second } }.sortedByDescending { it.second }.take(n) }
+
+    /** Latest finished turn as world-state facts, so Orion can see how slow it has recently been. */
+    fun lastTurn(): Turn? = synchronized(lock) { done.lastOrNull() }
+
     fun turns(): List<Turn> = synchronized(lock) { done.toList() }
-    fun clearForTest() { synchronized(lock) { done.clear() }; start = 0L }
+    fun clearForTest() { synchronized(lock) { done.clear(); slow.clear() }; start = 0L }
 
     fun percentile(values: List<Long>, p: Double): Long {
         val v = values.filter { it >= 0 }.sorted()
@@ -62,6 +77,7 @@ internal object OrionSpeedTrace {
         return "SPEED over ${list.size} measured turns (this process):\n" +
             row("context built", { it.contextMs }) + "\n" + row("first word", { it.firstTokenMs }) + "\n" +
             row("first sound", { it.firstAudioMs }) + "\n" + row("whole turn", { it.totalMs }) + "\n" +
-            "by model: $byModel\nslowest turn: ${fmt(slowest.totalMs)} on ${slowest.model.ifBlank { "unknown" }}."
+            "by model: $byModel\nslowest turn: ${fmt(slowest.totalMs)} on ${slowest.model.ifBlank { "unknown" }}." +
+            slowestSections().takeIf { it.isNotEmpty() }?.let { "\nslowest context sections: " + it.joinToString { (l, ms) -> "$l ${ms}ms" } }.orEmpty()
     }
 }

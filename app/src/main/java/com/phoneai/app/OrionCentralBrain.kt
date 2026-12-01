@@ -97,7 +97,12 @@ internal object OrionCentralBrain {
             return try { val value = block(); contextLoadDiagnostics += "$label=${if (value == null) "empty" else "loaded"}"; value }
             catch (failure: Exception) { contextLoadDiagnostics += "$label=failed:${failure.javaClass.simpleName}"; null }
         }
-        fun addObservedSection(label: String, loader: () -> String?) { observedNullable(label, loader)?.takeIf { it.isNotBlank() }?.let { sections += it } }
+        fun addObservedSection(label: String, loader: () -> String?) {
+            val t0 = System.currentTimeMillis()
+            val value = observedNullable(label, loader)
+            OrionSpeedTrace.noteSection(label, System.currentTimeMillis() - t0)
+            value?.takeIf { it.isNotBlank() }?.let { sections += it }
+        }
 
         val activeConversation = observed("active_session", "") { ChatHistoryStore.activeSessionId(app) }.orEmpty()
         if (activeConversation.isNotBlank()) {
