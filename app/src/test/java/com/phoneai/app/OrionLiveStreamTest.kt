@@ -49,6 +49,12 @@ class OrionOneStudioTest {
         listOf("studio", "terminal", "workspace").forEach { assertEquals(CodeSpaceActivity::class.java, OrionPages.find(it)?.cls) }
         assertEquals("terminal", OrionPages.find("terminal")?.startPage)
     }
+    @Test fun trailTellsTwoCommandsApart() {
+        val t = OrionStreamText.trail(listOf(
+            step(1, "Running a command", OrionRunLog.Status.DONE, detail = "node --check js/app.js"),
+            step(2, "Running a command", OrionRunLog.Status.DONE, detail = "ls vendor")))
+        assertEquals(listOf("Running a command · node --check js/app.js", "Running a command · ls vendor"), t)
+    }
     @Test fun everyActivityLaneAndStageHasItsOwnColour() {
         assertEquals(OrionActivityHub.Lane.values().size, OrionActivityHub.Lane.values().map { orionLaneColor(it) }.toSet().size)
         assertEquals(OrionEntityLoop.Stage.values().size, OrionEntityLoop.Stage.values().map { orionStageColor(it) }.toSet().size)
@@ -63,11 +69,5 @@ class OrionThinkingPhraseTest {
     }
     @Test fun aSpecificStatusBeatsTheGenericPhrase() {
         assertEquals("Reading the calendar", OrionStreamText.thinkingPhrase(setOf(OrionEntityLoop.Stage.REASON), "Reading the calendar…"))
-    }
-    @Test fun trailTellsTwoCommandsApart() {
-        val t = OrionStreamText.trail(listOf(
-            step(1, "Running a command", OrionRunLog.Status.DONE, detail = "node --check js/app.js"),
-            step(2, "Running a command", OrionRunLog.Status.DONE, detail = "ls vendor")))
-        assertEquals(listOf("Running a command · node --check js/app.js", "Running a command · ls vendor"), t)
     }
 }
