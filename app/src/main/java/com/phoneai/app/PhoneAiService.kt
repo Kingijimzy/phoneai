@@ -2075,10 +2075,10 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         stopOfflineWakeDetector()
         clearIfStale()
         if (running) {
-            main.post {
-                mainChatListener?.onMessage("ai", "I'm already working on another task. Let that finish, then send this request again.")
-                mainChatListener?.onStatus("Another task is still running", currentMode())
-            }
+            // Never refuse him mid-task: the running loop reads this at its next step (see OrionSteering).
+            OrionSteering.offer(t)
+            appendTranscript("me", t)
+            main.post { mainChatListener?.onStatus("Read your message. Folding it in at my next step", currentMode()) }
             return
         }
         if (Regex("^(goodbye|bye|bye bye|end call|end the call|hang up|stop listening|that's all|that is all)[.!]?$").matches(t.lowercase())) {
@@ -2249,6 +2249,11 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         hideThinkingIndicator()
         running = false
         refreshMode()
+        // A message that arrived too late for the loop to read becomes its own request, never a lost one.
+        if (OrionSteering.hasPending()) {
+            val late = OrionSteering.drain().joinToString("\n")
+            if (late.isNotBlank()) main.post { submit(late) }
+        }
         val last = transcript.lastOrNull { it.first == "ai" }?.second ?: "Done."
         if (panel != null) {
             panelStatus?.text = "Ready"

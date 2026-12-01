@@ -16,6 +16,12 @@ class OrionLiveStreamTest {
         assertEquals("cd /workspace", OrionStreamText.nowLine(step(1, "Running a command", OrionRunLog.Status.RUNNING, detail = "cd /workspace")))
         assertEquals("Running a command", OrionStreamText.nowLine(step(1, "Running a command", OrionRunLog.Status.RUNNING)))
     }
+    @Test fun trailTellsTwoCommandsApart() {
+        val t = OrionStreamText.trail(listOf(
+            step(1, "Running a command", OrionRunLog.Status.DONE, detail = "node --check js/app.js"),
+            step(2, "Running a command", OrionRunLog.Status.DONE, detail = "ls vendor")))
+        assertEquals(listOf("Running a command · node --check js/app.js", "Running a command · ls vendor"), t)
+    }
     @Test fun trailKeepsLastTwoFinishedAndMarksFailures() {
         val t = OrionStreamText.trail(listOf(step(1, "a", OrionRunLog.Status.DONE), step(2, "b", OrionRunLog.Status.FAILED), step(3, "c", OrionRunLog.Status.DONE), step(4, "d", OrionRunLog.Status.RUNNING)))
         assertEquals(listOf("retrying after: b", "c"), t)

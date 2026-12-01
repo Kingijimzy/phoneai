@@ -1302,6 +1302,10 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                         .put("content", coached))
                 }
                 if (!stopped) {
+                    OrionSteering.drain().takeIf { it.isNotEmpty() }?.let { late ->
+                        messages.put(msg("user", OrionSteering.prompt(late)))
+                        ui.note("[STEERING] Read your message mid-task; adjusting.")
+                    }
                     turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
                     if (turn.toolCalls.isEmpty() && bareAckNudges < 1 && OrionBareAcknowledgmentCheck.isBareAcknowledgment(turn.text)) {
                         bareAckNudges++
