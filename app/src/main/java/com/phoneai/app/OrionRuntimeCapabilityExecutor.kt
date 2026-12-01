@@ -260,7 +260,7 @@ internal object OrionRuntimeCapabilityExecutor {
         service: PhoneAiService,
         openBrowser: (String) -> Unit
     ): String? = when (tool) {
-        "open_url" -> service.openUrl(args.optString("url"))
+        "open_url" -> service.openUrl(args.optString("url"), args.optString("dir"))
         "browser_snapshot" -> BrowserAutomation.snapshot().take(6000)
         "browser_find" -> BrowserAutomation.find(args.optString("query")).take(1800)
         "browser_extract" -> BrowserAutomation.extract().take(13000)

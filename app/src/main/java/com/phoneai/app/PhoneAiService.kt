@@ -2754,7 +2754,25 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         else "launch request sent to $bestLabel ($target), but Android has not exposed it as the foreground accessibility window yet; verify the screen before interacting"
     }
 
-    fun openUrl(url: String): String {
+    fun openUrl(url: String, dir: String = ""): String {
+        if (dir.isNotBlank()) {
+            val roots = listOf(android.os.Environment.getExternalStorageDirectory(), filesDir, getExternalFilesDir(null) ?: filesDir)
+            val folder = java.io.File(dir.trim())
+            if (!OrionSiteServer.servable(folder, roots)) {
+                return "error: '$dir' is not a folder in phone storage Orion may serve. Copy the site into shared storage (for example Download/Orion/<name>) and pass that path."
+            }
+            if (!java.io.File(folder, "index.html").isFile) {
+                return "error: $dir has no index.html, so there is nothing to preview. Build or copy the site's index.html there first."
+            }
+            val served = try { OrionSiteServer.urlFor(folder) } catch (e: Exception) { return "error: could not start the local preview server (" + (e.message ?: "failed") + ")" }
+            return openUrl(served) + " (served from $dir)"
+        }
+        val loopback = OrionSiteServer.loopbackPort(url)
+        if (loopback != null && !OrionSiteServer.listening(loopback)) {
+            return "error: nothing is listening on 127.0.0.1:$loopback, so that page would show a connection error. " +
+                "To preview a built site call open_url with dir set to the phone folder holding its index.html (Orion serves it itself), " +
+                "or start your own server first and then open it."
+        }
         val raw = url.trim()
         if (raw.isBlank()) return "error: URL is empty"
         val candidate = if (raw.startsWith("https://", true) || raw.startsWith("http://", true)) raw else "https://$raw"

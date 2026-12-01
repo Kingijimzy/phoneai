@@ -38,6 +38,29 @@ internal object OrionSiteServer {
         return if (f.path == rootCanon.path || f.path.startsWith(rootCanon.path + File.separator)) f else null
     }
 
+    /** Pure: the port when [url] points at this phone's loopback, else null. */
+    internal fun loopbackPort(url: String): Int? = runCatching {
+        val u = java.net.URI(url.trim())
+        val host = u.host?.lowercase()
+        if (host != "127.0.0.1" && host != "localhost") null
+        else if (u.port > 0) u.port else if (u.scheme.equals("https", true)) 443 else 80
+    }.getOrNull()
+
+    /** True when something accepts connections on 127.0.0.1:[port]. */
+    internal fun listening(port: Int, timeoutMs: Int = 400): Boolean = runCatching {
+        Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", port), timeoutMs); true }
+    }.getOrDefault(false)
+
+    /** Pure: only folders in shared storage or Orion's own files may be served. */
+    internal fun servable(dir: File, roots: List<File>): Boolean {
+        val c = runCatching { dir.canonicalFile }.getOrNull() ?: return false
+        if (!c.isDirectory) return false
+        return roots.any { r ->
+            val rc = runCatching { r.canonicalFile }.getOrNull() ?: return@any false
+            c.path == rc.path || c.path.startsWith(rc.path + File.separator)
+        }
+    }
+
     /** Starts (or reuses) a server for [root]; returns the URL to open. */
     @Synchronized fun urlFor(root: File): String {
         val key = root.canonicalPath
