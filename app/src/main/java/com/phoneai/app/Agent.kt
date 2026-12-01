@@ -1166,6 +1166,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             return try {
                 dispatchNativeToolInner(name, args).also { OrionRunLog.finish(stepId, it, OrionReflexion.looksFailed(it)); OrionForesight.record(svc, if (OrionForgedTools.isForged(calledName)) calledName else name, forecast?.level ?: OrionForesight.Level.OK, it, System.currentTimeMillis() - t0) }
                     .also { r -> runCatching { OrionActionLedger.afterCall(svc, calledName, name, args, r) } }
+                    .also { r -> runCatching { OrionWorkProducts.record(svc, name, args, r) } }
                     .also { r -> if (OrionReflexion.looksFailed(r)) runCatching { OrionFailureNotes.record(svc, name, r) } }
                     .let { r -> r + OrionKilledScript.hint(name, r) }
                     .let { r -> forecast?.let { OrionForesight.note(it) }?.takeIf { it.isNotBlank() }?.let { r + "\n" + it } ?: r }
