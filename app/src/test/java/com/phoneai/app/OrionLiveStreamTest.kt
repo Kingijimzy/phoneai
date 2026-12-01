@@ -64,4 +64,10 @@ class OrionThinkingPhraseTest {
     @Test fun aSpecificStatusBeatsTheGenericPhrase() {
         assertEquals("Reading the calendar", OrionStreamText.thinkingPhrase(setOf(OrionEntityLoop.Stage.REASON), "Reading the calendar…"))
     }
+    @Test fun trailTellsTwoCommandsApart() {
+        val t = OrionStreamText.trail(listOf(
+            step(1, "Running a command", OrionRunLog.Status.DONE, detail = "node --check js/app.js"),
+            step(2, "Running a command", OrionRunLog.Status.DONE, detail = "ls vendor")))
+        assertEquals(listOf("Running a command · node --check js/app.js", "Running a command · ls vendor"), t)
+    }
 }

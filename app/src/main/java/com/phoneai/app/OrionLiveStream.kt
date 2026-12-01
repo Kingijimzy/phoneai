@@ -73,7 +73,7 @@ internal object OrionStreamText {
         }
     }
     fun trail(steps: List<OrionRunLog.Step>): List<String> =
-        steps.filter { it.status != OrionRunLog.Status.RUNNING }.takeLast(2).map { (if (it.status == OrionRunLog.Status.FAILED) "retrying after: " else "") + it.title.take(60) }
+        steps.filter { it.status != OrionRunLog.Status.RUNNING }.takeLast(2).map { (if (it.status == OrionRunLog.Status.FAILED) "retrying after: " else "") + (if (it.detail.isNotBlank()) it.title + " · " + it.detail else it.title).take(80) }
 }
 
 /** Our palette, one colour per kind of activity, so the live line says what Orion is doing before you read it. */
