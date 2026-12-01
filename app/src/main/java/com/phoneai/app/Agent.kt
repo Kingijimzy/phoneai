@@ -1167,6 +1167,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 dispatchNativeToolInner(name, args).also { OrionRunLog.finish(stepId, it, OrionReflexion.looksFailed(it)); OrionForesight.record(svc, if (OrionForgedTools.isForged(calledName)) calledName else name, forecast?.level ?: OrionForesight.Level.OK, it, System.currentTimeMillis() - t0) }
                     .also { r -> runCatching { OrionActionLedger.afterCall(svc, calledName, name, args, r) } }
                     .also { r -> runCatching { OrionRouteMemory.step(name, args, OrionReflexion.looksFailed(r)) } }
+                    .also { runCatching { OrionDelegation.noteCall(name) } }
                     .also { r -> runCatching { OrionWorkProducts.record(svc, name, args, r) } }
                     .also { r -> if (OrionReflexion.looksFailed(r)) runCatching { OrionFailureNotes.record(svc, name, r) } }
                     .let { r -> r + OrionKilledScript.hint(name, r) }
@@ -1278,7 +1279,9 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 val priorRoundFailed = OrionReflexion.roundFailed(lastRoundResults)
                 lastRoundResults = outcomes.map { it.content }
                 if (OrionReflexion.roundFailed(lastRoundResults)) failedToolRounds++
-                val paceNote = OrionRoundPacer.note(toolRounds, failedToolRounds, OrionReflexion.deliverableBuilt(calledThisCommand.toList()))
+                val paceNote = OrionRoundPacer.note(toolRounds, failedToolRounds, OrionReflexion.deliverableBuilt(calledThisCommand.toList())) +
+                    OrionDelegation.note(toolRounds, calledThisCommand.toList(), OrionWorkers.runningCount(), OrionWorkers.MAX_PARALLEL,
+                        OrionDelegation.sessionSpawned(), OrionDelegation.sessionAsked())
                 OrionLiveMetrics.onTools(outcomes.size, outcomes.count { OrionReflexion.looksFailed(it.content) })
                 runCatching {
                     OrionModelRegistry.recordToolRound(svc, Nim.lastChatModel(), turn.toolCalls.size,
