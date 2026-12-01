@@ -86,7 +86,7 @@ internal object OrionDevspace {
     fun viewScript(project: String): String? {
         if (!validName(project)) return null
         val d = "/workspace/$project"
-        return "cd $d 2>/dev/null || { echo 'no such project: $project'; exit 1; }; echo '== files =='; find . -maxdepth 3 -not -path './.git/*' -not -path './node_modules/*' -not -path './.venv/*' | head -n 60; " +
+        return "cd $d 2>/dev/null || { echo 'no such project: $project'; exit 1; }; echo '== files =='; find . -maxdepth 3 \\( -name .git -o -name node_modules -o -name '.venv*' -o -name __pycache__ -o -name .gradle -o -name build \\) -prune -o -print | head -n 60; " +
             "echo '== git =='; (git status -sb 2>/dev/null | head -n 15; git log --oneline -n 5 2>/dev/null) || true; echo '== readme =='; head -n 15 README.md 2>/dev/null; echo '== size =='; du -sh . 2>/dev/null"
     }
 

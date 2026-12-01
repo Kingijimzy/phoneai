@@ -1,0 +1,33 @@
+package com.phoneai.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OrionDelegationTest {
+    private val solo = listOf("live_web_search", "fetch_url", "dev_shell")
+
+    @Test fun quietEarly() = assertEquals("", OrionDelegation.note(2, solo, 0, 3, 0, 0))
+
+    @Test fun reportsIdleCapacityAfterWorkingAlone() {
+        val n = OrionDelegation.note(4, solo, 0, 3, 0, 0)
+        assertTrue(n.contains("round 4"))
+        assertTrue(n.contains("3 of 3"))
+        assertTrue(n.contains("spawn_worker"))
+        assertTrue(n.contains("your call"))
+    }
+
+    @Test fun silentOnceHeHasDelegated() =
+        assertEquals("", OrionDelegation.note(5, solo + "spawn_worker", 1, 3, 1, 0))
+
+    @Test fun silentWhenNoCapacityIsFree() =
+        assertEquals("", OrionDelegation.note(5, solo, 3, 3, 3, 0))
+
+    @Test fun lifetimeCountsFeedTheNote() {
+        OrionDelegation.reset()
+        OrionDelegation.noteCall("spawn_worker"); OrionDelegation.noteCall("ask_agent"); OrionDelegation.noteCall("shell")
+        assertEquals(1, OrionDelegation.sessionSpawned())
+        assertEquals(1, OrionDelegation.sessionAsked())
+        OrionDelegation.reset()
+    }
+}
