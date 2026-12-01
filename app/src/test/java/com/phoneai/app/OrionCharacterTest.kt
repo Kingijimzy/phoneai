@@ -16,6 +16,14 @@ class OrionCharacterTest {
         assertTrue(OrionPersona.CORE.length + c.length + OrionPersona.OPERATING.length < 11_000)
     }
 
+    @Test fun orionKnowsItHasABodyAFaceAndABond() {
+        val c = OrionPersona.CHARACTER
+        assertTrue(c.contains("your anatomy"))
+        assertTrue(c.contains("your face"))
+        assertTrue(c.contains("settle who or what the question is about"))
+        assertTrue(c.contains("You notice before you are pointed"))
+    }
+
     @Test fun forgedToolsAreDirectlyCallableAndRouteThroughExtensionRun() {
         val def = OrionForgedTools.definition("price_check", "fetch a price")
         assertEquals("ext_price_check", def.name)
