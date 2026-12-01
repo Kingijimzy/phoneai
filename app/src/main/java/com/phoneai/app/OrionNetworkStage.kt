@@ -253,7 +253,7 @@ internal fun OrionReplyPanel(lines: List<OrionChatLine>, onOpenTranscript: () ->
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Text(
-                        (when (card.kind) { OrionArtifactCards.Kind.CODE -> "▣ "; OrionArtifactCards.Kind.FILE -> "▤ "; OrionArtifactCards.Kind.PREVIEW -> "◉ " }) + card.title + "  ↗",
+                        (when (card.kind) { OrionArtifactCards.Kind.CODE -> "▣ "; OrionArtifactCards.Kind.FILE -> "▤ "; OrionArtifactCards.Kind.PREVIEW, OrionArtifactCards.Kind.SITE -> "◉ " }) + card.title + "  ↗",
                         color = OrionUiPalette.text, fontSize = 12.sp, maxLines = 1
                     )
                 }
@@ -297,7 +297,7 @@ internal fun OrionArtifactCardRow(text: String, modifier: Modifier = Modifier) {
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Text(
-                    (when (card.kind) { OrionArtifactCards.Kind.CODE -> "▣ "; OrionArtifactCards.Kind.FILE -> "▤ "; OrionArtifactCards.Kind.PREVIEW -> "◉ " }) + card.title + "  ↗",
+                    (when (card.kind) { OrionArtifactCards.Kind.CODE -> "▣ "; OrionArtifactCards.Kind.FILE -> "▤ "; OrionArtifactCards.Kind.PREVIEW, OrionArtifactCards.Kind.SITE -> "◉ " }) + card.title + "  ↗",
                     color = OrionUiPalette.text, fontSize = 12.sp, maxLines = 1
                 )
             }

@@ -5,14 +5,16 @@ package com.phoneai.app
  * space (Code Studio editor, file, Orion browser) instead of dumping text into the conversation.
  */
 internal object OrionArtifactCards {
-    enum class Kind { CODE, FILE, PREVIEW }
+    enum class Kind { CODE, FILE, PREVIEW, SITE }
     data class Card(val kind: Kind, val title: String, val target: String, val extra: String = "")
 
     private val fence = Regex("```([A-Za-z0-9+#._-]*)[ \\t]*\\n?([\\s\\S]*?)(```|$)")
     private val filePath = Regex("/workspace/([A-Za-z0-9._-][A-Za-z0-9._/-]{0,100}\\.[A-Za-z0-9]{1,8})")
+    private val sitePath = Regex("(/(?:sdcard|storage/emulated/0)/[^\\s`'\")]*?)/?index\\.html")
+    private val dirPath = Regex("(/(?:sdcard|storage/emulated/0)/[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*)")
     private val localUrl = Regex("https?://(?:127\\.0\\.0\\.1|localhost)(?::\\d{2,5})?(?:/[^\\s)\\]\"'>]*)?")
 
-    fun extract(text: String): List<Card> {
+    fun extract(text: String, hasIndex: (String) -> Boolean = { java.io.File(it, "index.html").isFile }): List<Card> {
         if (text.isBlank()) return emptyList()
         val cards = ArrayList<Card>()
         fence.findAll(text).take(3).forEach { m ->
@@ -24,6 +26,11 @@ internal object OrionArtifactCards {
             }
         }
         val rest = fence.replace(text, " ")
+        // A site is named either by its index.html path or just by its folder ("delivered to /sdcard/.../car-site/").
+        val siteDirs = (sitePath.findAll(rest).map { it.groupValues[1] } +
+            dirPath.findAll(rest).map { it.groupValues[1] }.filter { !it.substringAfterLast('/').contains('.') && hasIndex(it) })
+            .filterNot { it.contains("..") }.distinct().take(2).toList()
+        siteDirs.forEach { cards += Card(Kind.SITE, "Open site · " + it.substringAfterLast('/'), it) }
         filePath.findAll(rest).map { it.groupValues[1] }.filterNot { it.contains("..") }.distinct().take(4).forEach {
             cards += Card(Kind.FILE, it.substringAfterLast('/'), it)
         }
@@ -39,6 +46,11 @@ internal object OrionArtifactCards {
             Kind.CODE -> android.content.Intent(c, CodeSpaceActivity::class.java).putExtra("snippet", card.target).putExtra("lang", card.extra)
             Kind.FILE -> android.content.Intent(c, CodeSpaceActivity::class.java).putExtra("file", card.target)
             Kind.PREVIEW -> android.content.Intent(c, BrowserActivity::class.java).putExtra(BrowserActivity.EXTRA_URL, card.target)
+            Kind.SITE -> {
+                val root = java.io.File(card.target)
+                val url = runCatching { OrionSiteServer.urlFor(root) }.getOrNull() ?: return
+                android.content.Intent(c, BrowserActivity::class.java).putExtra(BrowserActivity.EXTRA_URL, url)
+            }
         }
         runCatching { c.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
