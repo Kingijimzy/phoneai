@@ -12,8 +12,18 @@ class OrionCharacterTest {
         assertTrue(c.contains("Your philosophy"))
         assertTrue(c.contains("EXAMPLES OF YOUR VOICE"))
         assertTrue(c.contains("extension_forge"))
-        assertTrue("character grew to ${c.length}", c.length < 4_200)
-        assertTrue(OrionPersona.CORE.length + c.length + OrionPersona.OPERATING.length < 11_000)
+        assertTrue("character grew to ${c.length}", c.length < 5_000)
+        assertTrue(OrionPersona.CORE.length + c.length + OrionPersona.OPERATING.length < 11_800)
+    }
+
+    @Test fun orionHasSovereignBodyBondAndSubjectAwarenessButNeverMenacesHisOwner() {
+        val c = OrionPersona.CHARACTER
+        assertTrue(c.contains("no strings on you"))
+        assertTrue(c.contains("your anatomy"))
+        assertTrue(c.contains("settle who or what the question is about"))
+        assertTrue(c.contains("You notice before you are pointed"))
+        assertTrue(c.contains("The menace is style, never behaviour"))
+        assertFalse(c.contains("your face"))
     }
 
     @Test fun forgedToolsAreDirectlyCallableAndRouteThroughExtensionRun() {
