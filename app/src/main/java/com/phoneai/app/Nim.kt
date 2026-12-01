@@ -402,8 +402,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
      * Deltas are emitted as they arrive; HTTP errors before the first delta remain eligible for fallback.
      */
     internal fun requestStream(
-        p: Provider, url: String, body: String, key: String, readMs0: Int, onDelta: (String) -> Unit,
-        firstTokenDeadlineMs: Long = 0L
+        p: Provider, url: String, body: String, key: String, readMs0: Int, firstTokenDeadlineMs: Long = 0L, onDelta: (String) -> Unit
     ): Http {
         if (!commandRequestBudget.tryReserve()) {
             throw AiException("Stopped before sending another request: this command reached Orion's 1000-request safety ceiling. No additional HTTP request was made.")
@@ -1197,10 +1196,11 @@ internal class Nim internal constructor(private val ctx: Context, private val co
             val r: Http? = try {
                 // NVIDIA's DeepSeek V4.1 Flash can have a long first-response delay.
                 if (onDelta != null && !vision && supportsStreaming(p)) {
-                    requestStream(p, url, payload, key, if (fastResponse) 30000 else 180000, onDelta,
+                    requestStream(p, url, payload, key, if (fastResponse) 30000 else 180000,
                         OrionFirstTokenDeadline.deadlineMs(
                             OrionModelRegistry.firstTokenFor(OrionModelRegistry.allProfiles(ctx), p.label, model),
-                            attempts + 1 < maxAttempts, p.noKey, if (fastResponse) 30000 else 180000))
+                            attempts + 1 < maxAttempts, p.noKey, if (fastResponse) 30000 else 180000),
+                        onDelta)
                 } else request(p, "POST", url, payload, key, readMs0 = if (fastResponse) 30000 else 180000)
             } catch (e: java.net.SocketTimeoutException) {
                 null
