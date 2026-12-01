@@ -1420,6 +1420,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
         if (checkedAnswer.isNotBlank()) checkedAnswer += runCatching { OrionJobLedger.resumeNote(svc) }.getOrDefault("")
         val called = calledThisCommand.toList()
         if (checkedAnswer.isNotBlank()) checkedAnswer = OrionClaimCheck.annotate(OrionHonesty.scrub(checkedAnswer, called.map { it.lowercase() }.toSet()), called)
+        if (checkedAnswer.isNotBlank()) checkedAnswer = runCatching { OrionPathGate.annotate(checkedAnswer, called) }.getOrDefault(checkedAnswer)
         val safeAnswer = inOrionVoice(checkedAnswer.takeIf { it.isNotBlank() }
             ?: "I'm here. What would you like to talk about?")
         chatHist.put(msg("user", command))
