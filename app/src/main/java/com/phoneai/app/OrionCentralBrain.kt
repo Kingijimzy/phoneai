@@ -130,6 +130,7 @@ internal object OrionCentralBrain {
         addObservedSection("conversation_pattern_awareness") { OrionConversationPatternAwareness.summary(ChatHistoryStore.load(app)) }
         addObservedSection("recent_source_changes") { OrionRecentChanges.summary(app) }
         addObservedSection("capability_map") { OrionCapabilityMap.summary() }
+        addObservedSection("recent_routes") { OrionRouteMemory.summary(app) }
         addObservedSection("chronos_awareness") { OrionChronosAwareness.summary(app) }
         addObservedSection("proactive_awareness") {
             val item = OrionProactiveEngine.evaluate(app)
