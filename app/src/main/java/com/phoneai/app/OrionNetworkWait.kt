@@ -23,6 +23,10 @@ internal object OrionNetworkWait {
 
     /** Pure: an honest one-line cause for the owner. */
     fun explain(online: Boolean, error: String?): String {
+        if (online && error?.contains("empty response", ignoreCase = true) == true) {
+            return "The AI answered with nothing, twice: the connection is fine, the model itself returned an empty reply. " +
+                if (error.contains("Auto-switch is off", ignoreCase = true)) "Auto-switch is off so I kept your chosen model; turn it on and I will move to another model or provider myself." else "Trying another model usually fixes it."
+        }
         val onlyOne = error?.contains("Tried 1 provider", ignoreCase = true) == true
         return when {
             !online -> "Your phone reports no working internet right now, so this is the connection, not Orion. I keep your progress and will carry on when it returns."
