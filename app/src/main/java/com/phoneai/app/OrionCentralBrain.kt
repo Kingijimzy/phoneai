@@ -241,6 +241,7 @@ internal object OrionCentralBrain {
             .asReversed().map { hit ->
                 (if (hit.role == "ai" || hit.role == "assistant") "assistant" else "user") to hit.snippet
             }
+        runCatching { OrionLastExchange.block(recentTurns, request) }.getOrNull()?.takeIf { it.isNotBlank() }?.let { sections += it }
         val continuity = runCatching {
             val current = OrionContextualIntentInterpreter.resolve(request, recentTurns, activeObjective)
             if (current.needsClarification && savedSoulGoal.isNotBlank())

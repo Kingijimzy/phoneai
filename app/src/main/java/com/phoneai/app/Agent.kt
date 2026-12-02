@@ -1375,13 +1375,15 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             if (toolRounds > 0) {
                 preserveToolTranscript("The model follow-up failed after tool execution. Review the recorded tool results before retrying; do not repeat non-idempotent actions without checking their outcome.")
             }
-            if (OrionChatFlood.isTransient(e.message) && transientRetries < 3) {
+            if (OrionChatFlood.isTransient(e.message) && transientRetries < OrionChatFlood.retryBudget(toolRounds)) {
                 // Fix it, don't report it: back off, let the next attempt pick another route, and carry on from the preserved state.
                 transientRetries++
+                if (toolRounds > 0) ui.note("[RECOVERY] The AI connection dropped mid-task. Work so far is kept; retrying on the next healthy route (attempt $transientRetries of ${OrionChatFlood.retryBudget(toolRounds)}).")
                 Thread.sleep(OrionRetryPolicy.delayMs(transientRetries, 0))
                 if (!stopped) { runConversationBody("Continue exactly where you left off; the connection dropped for a moment. Original request: " + command.take(400)); return }
             }
-            ui.say("I couldn't reach the AI just now after retrying. " + OrionChatFlood.cleanError(e.message))
+            ui.say("I couldn't reach the AI just now after retrying. " + OrionChatFlood.cleanError(e.message) +
+                (if (toolRounds > 0) " Everything done so far is saved; say continue and I will pick up from there." else ""))
             return
         }
         if (stopped) return

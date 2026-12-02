@@ -28,6 +28,7 @@ internal object ContextWindowBudget {
             "capability map (live" in s -> 96
             "recent routes (real history" in s -> 94
             "watcher (live evidence" in s -> 95
+            "last exchange (what was just said" in s -> 103
             "orion central brain" in s || "shared executive contract" in s -> 105
             "relevant persistent memory" in s || "long-term memory" in s || "things you have learned about how this user" in s -> 100
             "multimodal evidence index" in s -> 82

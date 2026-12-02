@@ -29,4 +29,9 @@ class OrionChatFloodTest {
     @Test fun plainErrorsPassThroughTrimmed() {
         assertEquals("rate limited", OrionChatFlood.cleanError("  rate\n limited "))
     }
+
+    @Test fun midTaskConnectionLossGetsMorePatienceThanAFreshChat() {
+        org.junit.Assert.assertEquals(3, OrionChatFlood.retryBudget(0))
+        org.junit.Assert.assertEquals(6, OrionChatFlood.retryBudget(4))
+    }
 }
