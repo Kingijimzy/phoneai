@@ -7,7 +7,7 @@ import android.content.Context
  * repeated failures, delegation and how the app last ended without the owner opening any screen.
  */
 internal object OrionLook {
-    val parts = listOf("world", "watcher", "capabilities", "routes", "failures", "team", "ends")
+    val parts = listOf("world", "watcher", "health", "capabilities", "routes", "failures", "team", "ends")
 
     /** Pure: chooses which parts to render; unknown names fall back to a short menu instead of failing. */
     fun render(what: String, loaders: Map<String, () -> String>): String {
@@ -25,6 +25,7 @@ internal object OrionLook {
         return render(what, linkedMapOf(
             "world" to { OrionWorldState.section(app) },
             "watcher" to { OrionWatcherEvidence.section(app) },
+            "health" to { OrionToolHealth.section(app) },
             "capabilities" to { OrionCapabilityMap.summary() },
             "routes" to { OrionRouteMemory.summary(app) },
             "failures" to { OrionFailureMemory.section(app) },

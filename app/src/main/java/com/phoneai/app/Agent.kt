@@ -1166,6 +1166,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     .also { r -> runCatching { OrionActionLedger.afterCall(svc, calledName, name, args, r) } }
                     .also { r -> runCatching { OrionRouteMemory.step(name, args, OrionReflexion.looksFailed(r)) } }
                     .also { runCatching { OrionDelegation.noteCall(name) } }
+                    .also { r -> runCatching { OrionToolHealth.record(svc, name, OrionReflexion.looksFailed(r), r) } }
                     .also { r -> runCatching { OrionWorkProducts.record(svc, name, args, r) } }
                     .also { r -> if (OrionReflexion.looksFailed(r)) runCatching { OrionFailureNotes.record(svc, name, r) } }
                     .let { r -> r + OrionKilledScript.hint(name, r) }
@@ -1298,6 +1299,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                         val diag = runCatching { ToolResultPolicy.diagnose(outcome.content) }.getOrNull()
                         if (diag != null && diag.kind != ToolResultPolicy.FailureKind.UNKNOWN)
                             durableNote = "\nCAUSE (classified from the result): ${diag.kind.name.lowercase().replace('_', ' ')}. ${diag.safeNextStep}"
+                        if (seenBefore < 2) durableNote += runCatching { OrionToolHealth.notice(outcome.call.name) }.getOrDefault("")
                         if (seenBefore >= 2) durableNote += "\nCOACH: this exact failure on ${outcome.call.name} has now happened $seenBefore times, including in earlier sessions. Repeating the same call will not change the outcome — change the approach now."
                     }
                     val coached = outcome.content + retryCoach.after(outcome.call.name, failed) +

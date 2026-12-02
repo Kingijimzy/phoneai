@@ -27,6 +27,7 @@ internal object ContextWindowBudget {
             "memory layers" in s -> 98
             "capability map (live" in s -> 96
             "recent routes (real history" in s -> 94
+            "route health (measured" in s -> 97
             "watcher (live evidence" in s -> 95
             "last exchange (what was just said" in s -> 103
             "orion central brain" in s || "shared executive contract" in s -> 105
