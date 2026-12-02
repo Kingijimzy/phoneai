@@ -21,11 +21,4 @@ internal object OrionObjectiveRelevance {
             r.kind != OrionContextualIntentInterpreter.Kind.HISTORICAL_LOOKUP
         return followUp || tokens(goal).intersect(tokens(request)).isNotEmpty()
     }
-
-    /** A message becomes the standing mission only when it asks for work, not when it chats or asks how Orion is. */
-    fun isMissionWorthy(request: String): Boolean {
-        val t = request.trim()
-        if (t.length < 12) return false
-        return ConversationAutoRoutePolicy.requiresToolAgent(t) || OrionCommandIntentPolicy.requiresDirectActionRouting(t)
-    }
 }

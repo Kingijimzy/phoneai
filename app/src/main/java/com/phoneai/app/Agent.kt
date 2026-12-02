@@ -1034,9 +1034,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
                     OrionContextualIntentInterpreter.Kind.CORRECT_PREVIOUS,
                     OrionContextualIntentInterpreter.Kind.TEST_OBJECTIVE,
                     OrionContextualIntentInterpreter.Kind.AMBIGUOUS_REFERENCE
-                ) ||
-                OrionCommandIntentPolicy.requiresDirectActionRouting(command) ||
-                ConversationAutoRoutePolicy.requiresToolAgent(command)
+                )
         // Historical recall, ordinary actions and multi-step objectives all use the same
         // model-facing native-tool loop. The model chooses recall when conversation memory
         // is needed; no parallel execution path owns the same request.
