@@ -1017,6 +1017,9 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         return identity + "\n\n" + voiceTurnNote() +
             "User name: " + (if (n.isEmpty()) "unknown" else n) + ". Now: " + Tools(svc).time() + "." +
             (if (executive.isBlank()) "" else "\n\nSHARED EXECUTIVE CONTEXT (Orion Central Brain):\n" + executive) +
+            OrionJournal.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
+            OrionAppraisal.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
+            OrionRelationshipMemory.promptBlock(svc, q).let { if (it.isBlank()) "" else "\n\n" + it } +
             "\n\n" + ToolRegistry.leanPromptSection(q, ToolGate.statusFor(svc)) + OrionWorkspaceMatrix.promptBlock(OrionWorkspaceMatrix.current(svc)).let { if (it.isBlank()) "" else "\n\n" + it } + capabilityGap.let { if (it.isBlank()) "" else "\n\n" + it } + OrionCoordinator.summary().let { if (it.isBlank()) "" else "\n\n" + it } + OrionExperience.requestBlock(svc, q).let { if (it.isBlank()) "" else "\n\n" + it } + OrionRules.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } + OrionMemoryCompactor.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } + "\n\n" + OrionMase.block(svc) + "\n\n" + OrionIdentity.LOCK + (if (Prefs.voice(svc)) "\n\nVOICE: your words are spoken aloud as you write them. Open with one short, natural spoken line (what you are about to do or your immediate reaction) before any tool call, speak like a person (warm, dry humour when it fits, your own view), keep spoken parts plain sentences without markdown, and put code, tables and long data in tool calls or fenced blocks, which are never read out." else "") + "\n"
     }
 
@@ -1052,6 +1055,11 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
                     if (ownerConfirmed) "Explicit remember request saved to approved memory from $sourceLabel: category=${memory.category}"
                     else "Suggested memory from $sourceLabel for owner review: category=${memory.category}"
                 )
+                // Durable facts about projects, people-facing preferences and routines also feed the
+                // relationship notes, so continuity is not only a flat list of facts.
+                if (memory.category in setOf("project", "preference", "routine", "decision")) {
+                    OrionRelationshipMemory.note(svc, memory.category, memory.text.take(60), memory.text)
+                }
             }
         }
     }
@@ -1515,6 +1523,13 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
         if (checkedAnswer.isNotBlank()) checkedAnswer = runCatching { OrionPathGate.annotate(checkedAnswer, called) }.getOrDefault(checkedAnswer)
         val safeAnswer = inOrionVoice(checkedAnswer.takeIf { it.isNotBlank() }
             ?: "I'm here. What would you like to talk about?")
+        // A turn that used tools leaves a truthful trace: what was asked, what the reply says was done,
+        // and whether the runtime considers it verified. Appraisal follows the same evidence.
+        if (called.isNotEmpty()) {
+            val failed = OrionReflexion.looksFailed(safeAnswer)
+            runCatching { OrionJournal.append(svc, command, safeAnswer, verified = !failed) }
+            runCatching { OrionAppraisal.record(svc, if (failed) "task_failure" else "task_success") }
+        }
         chatHist.put(msg("user", command))
         chatHist.put(msg("assistant", safeAnswer))
         if (!command.trimStart().startsWith("[ORION")) reflectOnExchange(command)
