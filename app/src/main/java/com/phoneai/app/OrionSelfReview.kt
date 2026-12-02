@@ -1,55 +1,33 @@
 package com.phoneai.app
 
 /**
- * The values, made checkable.
- *
- * The entity doctrine lists principles; until now nothing measured a reply against them, so they
- * were decoration. This is a deterministic review of a finished turn — no model call, no opinion —
- * that produces at most a few plain findings. The findings become a journal lesson and a UI hint,
- * never a silent rewrite of something already shown.
+ * The evaluation and self-correction loop. Before a finished piece of work reaches the owner, the draft is graded against
+ * a fixed rubric by a second pass; if it fails, the same pass returns the corrected version. Pure text rules so it is testable.
  */
 internal object OrionSelfReview {
+    data class Verdict(val ok: Boolean, val text: String, val reason: String)
 
-    data class Finding(val principle: String, val detail: String)
+    private val jobWords = Regex("(?i)\\b(build|code|write|create|implement|fix|research|analy[sz]e|compare|plan|design|review|debug|refactor|summari[sz]e|report|strategy|setup|set up)\\b")
 
-    private val stockOpeners = Regex(
-        "(?i)^(sure|certainly|of course|great question|absolutely|no problem|happy to help|i'?d be happy)[!,.]"
-    )
-    private val machinery = Regex(
-        "(?i)\\b(calling|invoking|dispatching)\\b.{0,40}\\b(tool|function|api)\\b|\\bas an ai\\b|\\blanguage model\\b"
-    )
-    private val permissionSeeking = Regex(
-        "(?i)\\b(shall i|should i|would you like me to|do you want me to|may i)\\b"
-    )
-
-    fun review(command: String, reply: String, toolsCalled: Collection<String>): List<Finding> {
-        if (reply.isBlank()) return emptyList()
-        val findings = mutableListOf<Finding>()
-
-        if (toolsCalled.isEmpty() && reply.length > 40 && stockOpeners.containsMatchIn(reply.trim())) {
-            findings += Finding("VOICE", "opened with a stock phrase instead of the answer")
-        }
-        if (machinery.containsMatchIn(reply)) {
-            findings += Finding("QUIET OPERATION", "narrated tool machinery or described itself as a model")
-        }
-        if (permissionSeeking.containsMatchIn(reply) && toolsCalled.isNotEmpty()) {
-            findings += Finding("AGENCY", "asked permission after already acting")
-        }
-        if (toolsCalled.isNotEmpty() && reply.contains("?") && reply.trim().endsWith("?") &&
-            permissionSeeking.containsMatchIn(reply)
-        ) {
-            findings += Finding("DECISIVENESS", "ended on a question when the next step was clear")
-        }
-        OrionClaimCheck.unbacked(reply, toolsCalled)?.let {
-            findings += Finding("TRUTH", "unbacked claim: $it")
-        }
-        if (command.isNotBlank() && reply.length > 1800 && toolsCalled.isEmpty()) {
-            findings += Finding("BREVITY", "long answer with no work behind it")
-        }
-        return findings
+    /** Greetings and one-liners are not reviewed; jobs and long answers are. */
+    fun worthReviewing(request: String, answer: String): Boolean {
+        val q = request.trim(); val a = answer.trim()
+        if (q.length < 25 || a.length < 220) return false
+        return jobWords.containsMatchIn(q) || a.length >= 700
     }
 
-    /** One line for the journal: the first finding, or empty when the turn was clean. */
-    fun lesson(command: String, reply: String, toolsCalled: Collection<String>): String =
-        review(command, reply, toolsCalled).firstOrNull()?.let { it.principle + ": " + it.detail }.orEmpty()
+    fun prompt(request: String, draft: String): String =
+        "You are the reviewer. Grade the DRAFT against the REQUEST. Rubric: (1) does it do exactly what was asked, fully; (2) every claim is backed by something actually done or read, none invented; " +
+            "(3) uncertainty and what is unverified are stated plainly; (4) it chose the best option and says why in one line; (5) nothing important is missing, and it is concise.\n" +
+            "Reply with exactly one first line: `VERDICT: OK` or `VERDICT: REVISE: <the main flaw in one short sentence>`. If REVISE, follow with the complete corrected answer, ready to give the owner, with no commentary about the review. If OK, write nothing else.\n\n" +
+            "REQUEST:\n" + request.take(1500) + "\n\nDRAFT:\n" + draft.take(6000)
+
+    fun parse(reply: String, draft: String): Verdict {
+        val r = reply.trim()
+        val first = r.lineSequence().firstOrNull().orEmpty().trim()
+        val m = Regex("(?i)^verdict\\s*:\\s*(ok|revise)\\b[:\\s-]*(.*)$").find(first) ?: return Verdict(true, draft, "")
+        if (m.groupValues[1].equals("ok", true)) return Verdict(true, draft, "")
+        val body = r.lineSequence().drop(1).joinToString("\n").trim()
+        return if (body.length < 40) Verdict(true, draft, "") else Verdict(false, body, m.groupValues[2].trim())
+    }
 }
