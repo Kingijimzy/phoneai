@@ -12,7 +12,7 @@ internal object OrionWatcherEvidence {
 
     fun ago(ms: Long): String = when {
         ms < 90_000 -> "${ms / 1000}s"
-        ms < 90 * 60_000 -> "${ms / 60_000}m"
+        ms < 60 * 60_000 -> "${ms / 60_000}m"
         ms < 48 * 3_600_000L -> "${ms / 3_600_000}h"
         else -> "${ms / 86_400_000L}d"
     }
