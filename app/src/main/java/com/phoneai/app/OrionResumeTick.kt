@@ -22,10 +22,12 @@ internal object OrionResumeTick {
 
     /** Pure selection, so the policy can be tested without a device. */
     fun choose(loops: List<OrionOpenLoops.Loop>, now: Long): Decision {
-        val due = loops.firstOrNull { it.status == "open" && (it.dueAt == 0L || it.dueAt <= now) }
+        val due = loops
+            .filter { it.status == "open" && (it.dueAt == 0L || it.dueAt <= now) }
+            .filter { it.objective.trim().length >= 8 }
+            .sortedBy { if (it.dueAt == 0L) Long.MAX_VALUE else it.dueAt }
+            .firstOrNull()
             ?: return Decision(null, if (loops.isEmpty()) "nothing pending" else "nothing due")
-        val objective = due.objective.trim()
-        if (objective.length < 8) return Decision(null, "pending loop is not actionable")
         return Decision(due, "due")
     }
 
