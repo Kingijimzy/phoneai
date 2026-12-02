@@ -1197,7 +1197,9 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                 } else if (p.id == "nvidia" && model.lowercase().contains("deepseek-v4")) {
                     requestBody.put("chat_template_kwargs", JSONObject().put("thinking", false))
                 }
-                payload = requestBody.toString()
+                payload = OrionReasoningEffort.applyToPayload(
+                    ctx, p.id, model, tier, requestBody.toString(), toolSpecs.isNotEmpty()
+                )
             }
             val r: Http? = try {
                 // NVIDIA's DeepSeek V4.1 Flash can have a long first-response delay.
@@ -1217,6 +1219,15 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                     if (p.noKey) "${p.label}: not running. In Termux run: ollama serve"
                     else "${p.label}: cannot connect (${e.javaClass.simpleName}). Check internet."
                 )
+            }
+            if (r != null && r.code in 200..299) OrionReasoningReceipt.acceptPending(ctx)
+            if (r != null && !OrionReasoningEffort.isBlacklisted(ctx, p.id, model) &&
+                OrionReasoningEffort.isParamRejection(r.code, r.body)) {
+                // The provider does not accept the explicit effort; remember that and retry once
+                // without it rather than failing the owner's request for a preference.
+                OrionReasoningEffort.blacklist(ctx, p.id, model)
+                lastNote = "$model rejected reasoning_effort; retrying without it"
+                continue
             }
             if (r == null) {
                 lastNote = "$model -> no response before timeout"
