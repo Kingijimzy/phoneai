@@ -58,4 +58,19 @@ class ProviderFallbackPolicyTest {
         assertFalse(ProviderFallbackPolicy.shouldTryBackup(AiException("HTTP 503", 503), false))
         assertFalse(ProviderFallbackPolicy.shouldTryBackup(AiException("HTTP 413", 413), false))
     }
+
+    @Test fun unreachableHostRotatesWhenThePhoneIsOnline() {
+        val e = AiException("deepseek 100m: cannot connect (SocketException). Check internet.")
+        assertTrue(ProviderFallbackPolicy.shouldTryBackup(e, true, true))
+    }
+
+    @Test fun offlinePhoneDoesNotBurnOtherProvidersQuota() {
+        val e = AiException("deepseek 100m: cannot connect (SocketException). Check internet.")
+        assertFalse(ProviderFallbackPolicy.shouldTryBackup(e, true, false))
+    }
+
+    @Test fun autoSwitchOffStillMeansNoRotation() {
+        val e = AiException("x: cannot connect (SocketException). Check internet.")
+        assertFalse(ProviderFallbackPolicy.shouldTryBackup(e, false, true))
+    }
 }

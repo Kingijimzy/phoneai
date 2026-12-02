@@ -20,7 +20,7 @@ internal object ProviderFallbackPolicy {
         402, 404, 408, 410, 413, 422, 425, 429, 500, 502, 503, 504
     )
 
-    fun shouldTryBackup(error: Throwable, autoSwitchEnabled: Boolean = true): Boolean {
+    fun shouldTryBackup(error: Throwable, autoSwitchEnabled: Boolean = true, deviceOnline: Boolean = true): Boolean {
         if (!autoSwitchEnabled || error is InterruptedException) return false
         val message = error.message.orEmpty().lowercase()
         if (message == "stopped." ||
@@ -30,11 +30,13 @@ internal object ProviderFallbackPolicy {
             message.contains("invalid api key") ||
             message.contains("unauthorized") ||
             message.contains("authentication") ||
-            message.contains("cannot connect") ||
-            message.contains("check internet") ||
             message.contains("reached orion's 15-request budget") ||
             message.contains("paid-provider use is off") ||
             message.contains("blocked the request")) return false
+
+        // One host that cannot be reached while the phone itself is online says nothing about the other providers' hosts, so rotate.
+        // With the phone offline every provider would fail the same way, so keep the quota.
+        if (message.contains("cannot connect") || message.contains("check internet")) return deviceOnline && error is AiException
 
         // Rotate only for known provider/model failures. A generic exception or an
         // unclassified 400 must not silently spend another provider's quota.

@@ -12,16 +12,21 @@ class OrionFirstTokenDeadlineTest {
         assertEquals(0L, OrionFirstTokenDeadline.deadlineMs(2000.0, true, true, 600000))
 
     @Test fun fastProviderGetsFloor() =
-        assertEquals(12_000L, OrionFirstTokenDeadline.deadlineMs(500.0, true, false, 180000))
+        assertEquals(20_000L, OrionFirstTokenDeadline.deadlineMs(500.0, true, false, 180000))
 
     @Test fun slowProviderScalesButIsCapped() {
-        assertEquals(20_000L, OrionFirstTokenDeadline.deadlineMs(5000.0, true, false, 180000))
-        assertEquals(25_000L, OrionFirstTokenDeadline.deadlineMs(40000.0, true, false, 180000))
+        assertEquals(24_000L, OrionFirstTokenDeadline.deadlineMs(6000.0, true, false, 180000))
+        assertEquals(60_000L, OrionFirstTokenDeadline.deadlineMs(45000.0, true, false, 180000))
     }
 
     @Test fun unmeasuredUsesModerateDefault() =
-        assertTrue(OrionFirstTokenDeadline.deadlineMs(null, true, false, 180000) in 12_000L..25_000L)
+        assertTrue(OrionFirstTokenDeadline.deadlineMs(null, true, false, 180000) in 20_000L..60_000L)
 
     @Test fun deadlineNeverExceedsReadTimeout() =
         assertEquals(0L, OrionFirstTokenDeadline.deadlineMs(null, true, false, 10_000))
+
+    @Test fun aTypicallySlowProviderIsNeverCutBeforeItsUsualFirstToken() {
+        val mean = 45_000.0
+        assertTrue(OrionFirstTokenDeadline.deadlineMs(mean, true, false, 180000) >= mean)
+    }
 }
