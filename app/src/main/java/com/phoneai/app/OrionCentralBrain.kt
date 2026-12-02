@@ -131,6 +131,7 @@ internal object OrionCentralBrain {
         addObservedSection("recent_source_changes") { OrionRecentChanges.summary(app) }
         addObservedSection("capability_map") { OrionCapabilityMap.summary() }
         addObservedSection("recent_routes") { OrionRouteMemory.summary(app) }
+        addObservedSection("watcher") { OrionWatcherEvidence.section(app) }
         addObservedSection("chronos_awareness") { OrionChronosAwareness.summary(app) }
         addObservedSection("proactive_awareness") {
             val item = OrionProactiveEngine.evaluate(app)
