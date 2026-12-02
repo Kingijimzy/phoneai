@@ -1295,7 +1295,10 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     var durableNote = ""
                     if (failed) {
                         val seenBefore = runCatching { OrionFailureMemory.record(svc, outcome.call.name, outcome.content) }.getOrDefault(0)
-                        if (seenBefore >= 2) durableNote = "\nCOACH: this exact failure on ${outcome.call.name} has now happened $seenBefore times, including in earlier sessions. Repeating the same call will not change the outcome — change the approach now."
+                        val diag = runCatching { ToolResultPolicy.diagnose(outcome.content) }.getOrNull()
+                        if (diag != null && diag.kind != ToolResultPolicy.FailureKind.UNKNOWN)
+                            durableNote = "\nCAUSE (classified from the result): ${diag.kind.name.lowercase().replace('_', ' ')}. ${diag.safeNextStep}"
+                        if (seenBefore >= 2) durableNote += "\nCOACH: this exact failure on ${outcome.call.name} has now happened $seenBefore times, including in earlier sessions. Repeating the same call will not change the outcome — change the approach now."
                     }
                     val coached = outcome.content + retryCoach.after(outcome.call.name, failed) +
                         retryCoach.discovery(outcome.call.name) + durableNote +

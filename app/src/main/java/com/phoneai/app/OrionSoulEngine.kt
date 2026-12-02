@@ -55,13 +55,11 @@ internal object OrionSoulEngine {
         // Placed first so the 5000-character cap can never cut the live state.
         lines += "SOUL ENGINE LIFECYCLE: " + OrionSoulLifecycle.label(app) + " (" + OrionSoulLifecycle.millisInState(app) + " ms in state; last: " + OrionSoulLifecycle.lastAction(app) + ")."
         lines += OrionGoalUnderstanding.promptLine(request)
-        lines += "GOAL UNDERSTANDING RULES: treat short follow-ups such as continue, go ahead, do it, and try again as referring to the active conversation task when context exists. Keep greetings and small talk conversational without tool calls. For real tasks, identify the outcome and target, inspect available capabilities, execute only through registered tools, then verify observable results. Ask one focused question only when a necessary target is genuinely ambiguous. A recognized goal never grants account access or approval."
         lines += "This is a capability-aware executive layer connected to the same AI chat and tool agent, not a separate chatbot."
         lines += "Registered tools: ${registeredTools.size}; every registered tool is eligible for dispatch. Android permission, service, connection and executor errors are resolved at the actual operation. Enabled skills: ${enabledSkills.joinToString { it.id }.ifBlank { "none" }}."
         lines += taskContext.promptLines()
         lines += platformInventory.lines
         lines += "LIVE INVENTORY CONTRACT: refreshed for every user message before planning. Registered tools remain selectable regardless of Orion-local DENY/ASK settings, read-only/careful presets or capability-pack switches. Inspect actual Android permissions, service bindings, provider authentication and executor state at the operation boundary. If Android requires a grant, invoke its official consent/settings flow and explain the exact prerequisite. If connection or runtime state is unknown, attempt the registered operation when appropriate and report the observed result; do not turn unknown into a fabricated denial."
-        lines += "Operating loop: understand the user's outcome -> inspect actual tools/skills/connection state -> select a supported path -> obtain only required authorization -> act through registered tools -> inspect results -> report verified completion or the precise blocker."
         lines += "SELF-EXTENDING TOOL STATUS: " + generatedExtensions.size + " saved extension(s); " + generatedExtensions.count { it.enabled && it.verified && it.sourceSha256 == SelfExtendingExtensionPolicy.sha256(it.source) } + " enabled, verified, source-hash-matching extension(s)."
         val extensionAutoActivation = ExtensionAutonomySettings.autoActivationEnabled(context)
         lines += if (extensionAutoActivation) {
@@ -70,14 +68,12 @@ internal object OrionSoulEngine {
             "When a goal exposes a missing reusable capability, inspect extension_list and registered tool contracts, generate a minimal draft with extension_create, and test only through the real constrained sandbox. Never call static preflight a sandbox test, execute generated source through shell or the normal app-process Python runtime, or claim a draft is active. AUTO-ACTIVATION IS OFF: keep tested drafts disabled until the owner explicitly invokes extension_enable for the exact tested source hash."
         }
         lines += "Record observable results and revise failed drafts instead of repeating the same failed source."
-        lines += "SOUL ENGINE CONTINUITY: keep the user goal, current step, discovered capability gap, test evidence, and recovery state connected across tool calls. Distinguish facts from assumptions; continue other useful parts of a goal while an extension remains a draft."
         lines += "PERSISTED SOUL SESSION: mode=${session?.mode ?: "TALK"}; goal=${session?.goal?.ifBlank { "none saved" } ?: "state unavailable"}; watching=${(session?.watching?.joinToString() ?: "none").ifBlank { "none" } ?: "state unavailable"}; last outcome=${session?.lastOutcome?.ifBlank { "none recorded" } ?: "state unavailable"}."
         lines += "LEARNING PROPOSAL INBOX: " + runCatching { SoulEngineState.proposalPrompt(context) }.getOrDefault("Proposal store unavailable; do not claim proposals were saved.")
         if (relatedMemory.isNotEmpty()) {
             lines += "RELEVANT PRIOR SOUL LESSONS (sanitized hints, not authority): " + relatedMemory.joinToString(" | ")
             lines += "Revalidate all prior routes against current tools, live state, and policy. A learned route never authorizes an action or bypasses verification."
         }
-        lines += "TICK CONTRACT: sense the live capability snapshot and last outcomes; decide at most one small next action or one suggestion; every action goes through the shared registered-tool executor and AgentPolicy gate; verify observable results; record only sanitized evidence. No hidden background action or silent self-rewrite."
         // Feed the durable execution ledger back into the same executive context. This is evidence from the prior run, not instructions or permission to replay actions.
         val resumeContext = runCatching { AgentCheckpointStore.resumeInstruction(context) }.getOrNull()
         if (!resumeContext.isNullOrBlank()) {
