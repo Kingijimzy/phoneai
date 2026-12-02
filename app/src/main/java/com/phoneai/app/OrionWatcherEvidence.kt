@@ -12,7 +12,7 @@ internal object OrionWatcherEvidence {
 
     fun ago(ms: Long): String = when {
         ms < 90_000 -> "${ms / 1000}s"
-        ms < 90 * 60_000 -> "${ms / 60_000}m"
+        ms < 60 * 60_000 -> "${ms / 60_000}m"
         ms < 48 * 3_600_000L -> "${ms / 3_600_000}h"
         else -> "${ms / 86_400_000L}d"
     }
@@ -21,7 +21,7 @@ internal object OrionWatcherEvidence {
     fun build(
         coreOn: Boolean, proactiveOn: Boolean, status: String, action: String, lastTickAt: Long, now: Long,
         pendingProposals: Int, degradedTools: List<String>, newTools: List<String>, missingTools: List<String>,
-        repeatedFailures: List<String>
+        repeatedFailures: List<String>, recentEnds: List<String> = emptyList()
     ): String {
         val lines = ArrayList<String>()
         val why = buildList {
@@ -38,6 +38,7 @@ internal object OrionWatcherEvidence {
         if (newTools.isNotEmpty()) lines += "new since last scan: " + newTools.take(6).joinToString()
         if (missingTools.isNotEmpty()) lines += "gone since last scan: " + missingTools.take(6).joinToString()
         if (repeatedFailures.isNotEmpty()) lines += "failing repeatedly: " + repeatedFailures.take(4).joinToString("; ")
+        if (recentEnds.isNotEmpty()) lines += "app process " + recentEnds.joinToString("; ")
         if (pendingProposals > 0) lines += "$pendingProposals learning proposal(s) waiting for the owner's review"
         return HEADER + "\n" + lines.joinToString("\n") { "- $it" }
     }
@@ -54,7 +55,8 @@ internal object OrionWatcherEvidence {
             lastTickAt = snap?.watcherAt ?: 0L, now = System.currentTimeMillis(),
             pendingProposals = snap?.proposals?.count { it.status == SoulEngineState.ProposalStatus.PENDING } ?: 0,
             degradedTools = aware?.failing.orEmpty(), newTools = aware?.added.orEmpty(), missingTools = aware?.removed.orEmpty(),
-            repeatedFailures = repeated
+            repeatedFailures = repeated,
+            recentEnds = runCatching { OrionExitReasons.abnormal(OrionExitReasons.recent(app), System.currentTimeMillis()) }.getOrDefault(emptyList())
         )
     }
 }

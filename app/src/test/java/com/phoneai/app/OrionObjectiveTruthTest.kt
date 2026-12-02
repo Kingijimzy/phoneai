@@ -25,12 +25,6 @@ class OrionObjectiveTruthTest {
         assertFalse(OrionObjectiveRelevance.related("", "continue", fresh))
     }
 
-    @Test fun onlyWorkRequestsBecomeTheStandingMission() {
-        assertFalse(OrionObjectiveRelevance.isMissionWorthy("Hey bro"))
-        assertFalse(OrionObjectiveRelevance.isMissionWorthy("How are you doing today"))
-        assertTrue(OrionObjectiveRelevance.isMissionWorthy("open youtube and play afro beats"))
-    }
-
     @Test fun unrelatedMessageSeesTheOldObjectiveOnlyAsBackground() {
         OrionMissionControl.clearForTest()
         val block = OrionMissionControl.evidenceBlock("", emptyList(), emptyList(), goal)

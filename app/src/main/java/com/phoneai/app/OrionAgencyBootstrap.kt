@@ -31,8 +31,8 @@ internal object OrionAgencyBootstrap {
             else -> raw
         }
 
-        // Only real work becomes the standing mission. A greeting or "how are you" must not overwrite or resume it.
-        val worthy = isContinue || OrionObjectiveRelevance.isMissionWorthy(goal)
+        // Only a resumed objective is re-locked here; a fresh mission is recorded from evidence (tools actually run), never from word lists.
+        val worthy = isContinue
         if (worthy && goal.isNotBlank() && !OrionMissionLock.isBackgroundNoise(goal)) {
             OrionMissionLock.setActive(context, goal)
         }

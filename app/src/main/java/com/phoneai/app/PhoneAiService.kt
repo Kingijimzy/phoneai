@@ -2030,41 +2030,6 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             .containsMatchIn(normalized)
     }
 
-    /**
-     * Central chat intent router. UI surfaces pass the user's mode preference; this
-     * service owns the decision about whether an explicit request needs the tool agent.
-     * Keep live voice on its separate wake-phrase guard below.
-     */
-    private fun shouldAutoRouteToAgent(message: String): Boolean {
-        val text = message.trim().lowercase(java.util.Locale.ROOT)
-        if (text.isBlank()) return false
-        // Deterministic research routing takes precedence over a model's unsupported claim that it lacks tools.
-        if (OrionResearchRoutingPolicy.requiresToolAgent(text)) return true
-        // Explicit runtime checks and named public-repository/site requests must reach
-        // the guarded agent even when the chat is currently in Talk mode.
-        if (ConversationAutoRoutePolicy.requiresToolAgent(text)) return true
-        // Routing is deliberately conservative: a request must read like an instruction
-        // or a direct question, not a sentence merely discussing an action.
-        val patterns = listOf(
-            Regex("^(\\s*(please\\s+)?(can you|could you|would you|will you)?\\s*(open|launch|start|close|switch to|tap|click|press|scroll|swipe|type into|enter into|navigate to)\\b)"),
-            Regex("^(\\s*(please\\s+)?(i want you to|i need you to|help me)\\s+(open|launch|start|close|switch to|tap|click|press|scroll|swipe|type into|enter into|navigate to)\\b)"),
-            Regex("^(\\s*(please\\s+)?(can you|could you|would you|please)?\\s*(search (the )?web|look up|google|browse to|visit (the )?website|go to (the )?website|find (online|on the web)|research (online|the latest))\\b)"),
-            Regex("^(what('?s| is)\\s+(the )?(current |latest |today'?s |live )?(weather|news|price|rate|score|forecast|exchange rate|market|time in|model|release|version)\\b)"),
-            Regex("^(what is|what's|check|find|show me|compare|look up)\\b.*\\b(current price|price of|price|weather|news|exchange rate|market price|latest update|live score|forecast)\\b"),
-            Regex("^(check|look up|find|show me)\\b.*\\b([a-z0-9]{2,}(usdt|usd|btc|eth)?|bitcoin|ethereum|btc|eth)('?s)?\\s+(price|quote|value)\\b"),
-            Regex("^(search|look up|find|research)\\b.*\\b(latest|newest|current|available)\\b.*\\b(model|nvidia|ai model|release|version)\\b|^(search|look up|find|research)\\b.*\\b(nvidia|nemotron|model catalog)\\b"),
-            Regex("^(save|remember|keep|store)\\b.*\\b(this preference|my preference|preference|prefer|i like|i want you to)\\b|^(from now on|going forward)\\b.*\\b(always|prefer|remember)\\b"),
-            Regex("^(remember this|save this|save to memory|remember that|recall my|search my memories|show my memories|update my memory|forget this|forget my|delete memory)\\b"),
-            Regex("^(list my tasks|show my tasks|create a task|add a task|update my task|complete my task|delete my task|list my skills|show my skills|run skill)\\b"),
-            Regex("^(send (a )?(message|sms|telegram)|draft (a )?(text|sms|message)|call [a-z0-9+]|set (an )?alarm|set (a )?timer|turn (on|off) (the )?(flashlight|torch)|change (my )?volume|check my battery|read my screen|take a screenshot|record my screen)\\b"),
-            Regex("^(check|show|open) (my )?(connected services|integrations|browser|task list|skills|memory manager|saved tasks)\\b")
-        )
-        return patterns.any { it.containsMatchIn(text) } ||
-            FastIntents.parse(text) != null ||
-            LiveSports.isScoreRequest(text) || WeatherService.isWeatherRequest(text) ||
-            LiveNews.isNewsRequest(text) || LiveWebSearch.isLiveInfoRequest(text) || LiveWebSearch.isSearchRequest(text)
-    }
-
     private fun submit(
         text: String,
         conversationOnly: Boolean = false,

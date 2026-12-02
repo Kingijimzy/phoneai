@@ -1034,9 +1034,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
                     OrionContextualIntentInterpreter.Kind.CORRECT_PREVIOUS,
                     OrionContextualIntentInterpreter.Kind.TEST_OBJECTIVE,
                     OrionContextualIntentInterpreter.Kind.AMBIGUOUS_REFERENCE
-                ) ||
-                OrionCommandIntentPolicy.requiresDirectActionRouting(command) ||
-                ConversationAutoRoutePolicy.requiresToolAgent(command)
+                )
         // Historical recall, ordinary actions and multi-step objectives all use the same
         // model-facing native-tool loop. The model chooses recall when conversation memory
         // is needed; no parallel execution path owns the same request.
@@ -1168,6 +1166,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     .also { r -> runCatching { OrionActionLedger.afterCall(svc, calledName, name, args, r) } }
                     .also { r -> runCatching { OrionRouteMemory.step(name, args, OrionReflexion.looksFailed(r)) } }
                     .also { runCatching { OrionDelegation.noteCall(name) } }
+                    .also { r -> runCatching { OrionToolHealth.record(svc, name, OrionReflexion.looksFailed(r), r) } }
                     .also { r -> runCatching { OrionWorkProducts.record(svc, name, args, r) } }
                     .also { r -> if (OrionReflexion.looksFailed(r)) runCatching { OrionFailureNotes.record(svc, name, r) } }
                     .let { r -> r + OrionKilledScript.hint(name, r) }
@@ -1230,6 +1229,8 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
         var autoNudges = 0
         var claimNudges = 0
         var pushbackNudges = 0
+        var reviewNudges = 0
+        val commandStartedAt = System.currentTimeMillis()
         var bareAckNudges = 0
         val retryCoach = OrionRetryCoach()
         var lastRoundResults: List<String> = emptyList()
@@ -1298,6 +1299,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                         val diag = runCatching { ToolResultPolicy.diagnose(outcome.content) }.getOrNull()
                         if (diag != null && diag.kind != ToolResultPolicy.FailureKind.UNKNOWN)
                             durableNote = "\nCAUSE (classified from the result): ${diag.kind.name.lowercase().replace('_', ' ')}. ${diag.safeNextStep}"
+                        if (seenBefore < 2) durableNote += runCatching { OrionToolHealth.notice(outcome.call.name) }.getOrDefault("")
                         if (seenBefore >= 2) durableNote += "\nCOACH: this exact failure on ${outcome.call.name} has now happened $seenBefore times, including in earlier sessions. Repeating the same call will not change the outcome — change the approach now."
                     }
                     val coached = outcome.content + retryCoach.after(outcome.call.name, failed) +
@@ -1345,6 +1347,15 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                             turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
                         }
                     }
+                    if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && reviewNudges < 2) {
+                        val note = OrionDelegation.reviewNote(OrionWorkers.uncollected(commandStartedAt).map { Triple(it.id, it.label, it.state.name.lowercase()) })
+                        if (note.isNotBlank()) {
+                            reviewNudges++
+                            messages.put(msg("assistant", turn.text))
+                            messages.put(msg("user", note))
+                            turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
+                        }
+                    }
                     if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && pushbackNudges < 1 &&
                         OrionCognitivePushback.isWeightyProposal(command) && OrionCognitivePushback.looksLikeBareAgreement(turn.text)) {
                         pushbackNudges++
@@ -1377,13 +1388,15 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             if (toolRounds > 0) {
                 preserveToolTranscript("The model follow-up failed after tool execution. Review the recorded tool results before retrying; do not repeat non-idempotent actions without checking their outcome.")
             }
-            if (OrionChatFlood.isTransient(e.message) && transientRetries < 3) {
+            if (OrionChatFlood.isTransient(e.message) && transientRetries < OrionChatFlood.retryBudget(toolRounds)) {
                 // Fix it, don't report it: back off, let the next attempt pick another route, and carry on from the preserved state.
                 transientRetries++
+                if (toolRounds > 0) ui.note("[RECOVERY] The AI connection dropped mid-task. Work so far is kept; retrying on the next healthy route (attempt $transientRetries of ${OrionChatFlood.retryBudget(toolRounds)}).")
                 Thread.sleep(OrionRetryPolicy.delayMs(transientRetries, 0))
                 if (!stopped) { runConversationBody("Continue exactly where you left off; the connection dropped for a moment. Original request: " + command.take(400)); return }
             }
-            ui.say("I couldn't reach the AI just now after retrying. " + OrionChatFlood.cleanError(e.message))
+            ui.say("I couldn't reach the AI just now after retrying. " + OrionChatFlood.cleanError(e.message) +
+                (if (toolRounds > 0) " Everything done so far is saved; say continue and I will pick up from there." else ""))
             return
         }
         if (stopped) return

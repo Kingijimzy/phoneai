@@ -26,6 +26,9 @@ internal object OrionChatFlood {
             .joinToString("\n").trim()
 
     /** True for failures a retry or another route will usually cure: timeouts, 408/429/5xx, dropped connections. */
+    /** Mid-task connection loss deserves more patience than a fresh chat: finished work is at stake. */
+    fun retryBudget(toolRoundsDone: Int): Int = if (toolRoundsDone > 0) 6 else 3
+
     fun isTransient(message: String?): Boolean {
         val m = message.orEmpty().lowercase()
         if (Regex("\\b(408|425|429|500|502|503|504)\\b").containsMatchIn(m)) return true
