@@ -1529,7 +1529,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
         // and whether the runtime considers it verified. Appraisal follows the same evidence.
         runCatching {
             val failed = OrionReflexion.looksFailed(safeAnswer)
-            val lesson = OrionSelfReview.lesson(command, safeAnswer, called)
+            val lesson = OrionValuesCheck.lesson(command, safeAnswer, called)
             if (called.isNotEmpty() || lesson.isNotEmpty()) {
                 OrionJournal.append(svc, command, safeAnswer, lesson = lesson, verified = called.isNotEmpty() && !failed)
                 OrionAppraisal.record(svc, if (failed) "task_failure" else if (called.isNotEmpty()) "task_success" else "conversation")

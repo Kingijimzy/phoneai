@@ -18,21 +18,21 @@ class OrionPresenceAndReviewTest {
     }
 
     @Test fun stockOpenerIsAVoiceFinding() {
-        val findings = OrionSelfReview.review(
+        val findings = OrionValuesCheck.review(
             "hello", "Sure! Here is what I found in the logs: nothing unusual, all quiet today.", emptyList()
         )
         assertTrue(findings.any { it.principle == "VOICE" })
     }
 
     @Test fun askingPermissionAfterActingIsAnAgencyFinding() {
-        val findings = OrionSelfReview.review(
+        val findings = OrionValuesCheck.review(
             "fix the build", "Fixed it and the build is green. Shall I push it now?", listOf("shell")
         )
         assertTrue(findings.any { it.principle == "AGENCY" })
     }
 
     @Test fun aCleanAnswerHasNoFindings() {
-        val findings = OrionSelfReview.review(
+        val findings = OrionValuesCheck.review(
             "what is the battery", "Sixty one percent, charging.", listOf("battery")
         )
         assertFalse(findings.any { it.principle == "TRUTH" })
@@ -40,7 +40,7 @@ class OrionPresenceAndReviewTest {
     }
 
     @Test fun anUnbackedClaimIsATruthFinding() {
-        val findings = OrionSelfReview.review(
+        val findings = OrionValuesCheck.review(
             "push it", "I pushed it and the release is published.", emptyList()
         )
         assertTrue(findings.any { it.principle == "TRUTH" })
