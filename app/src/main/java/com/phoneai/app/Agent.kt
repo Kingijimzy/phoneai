@@ -1392,10 +1392,16 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 // Fix it, don't report it: back off, let the next attempt pick another route, and carry on from the preserved state.
                 transientRetries++
                 if (toolRounds > 0) ui.note("[RECOVERY] The AI connection dropped mid-task. Work so far is kept; retrying on the next healthy route (attempt $transientRetries of ${OrionChatFlood.retryBudget(toolRounds)}).")
-                Thread.sleep(OrionRetryPolicy.delayMs(transientRetries, 0))
+                var waited = 0L
+                var announced = false
+                while (!stopped && OrionNetworkWait.remainingWaitMs(OrionNetworkWait.isOnline(svc), waited) > 0L) {
+                    if (!announced) { announced = true; ui.note("[RECOVERY] The phone has no working internet right now. Waiting for it to return; I will continue by myself.") }
+                    Thread.sleep(OrionNetworkWait.POLL_MS); waited += OrionNetworkWait.POLL_MS
+                }
+                if (!announced) Thread.sleep(OrionRetryPolicy.delayMs(transientRetries, 0))
                 if (!stopped) { runConversationBody("Continue exactly where you left off; the connection dropped for a moment. Original request: " + command.take(400)); return }
             }
-            ui.say("I couldn't reach the AI just now after retrying. " + OrionChatFlood.cleanError(e.message) +
+            ui.say("I couldn't reach the AI just now after retrying. " + OrionNetworkWait.explain(OrionNetworkWait.isOnline(svc), e.message) + " (" + OrionChatFlood.cleanError(e.message) + ")" +
                 (if (toolRounds > 0) " Everything done so far is saved; say continue and I will pick up from there." else ""))
             return
         }

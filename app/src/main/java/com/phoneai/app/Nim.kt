@@ -420,10 +420,12 @@ internal class Nim internal constructor(private val ctx: Context, private val co
         val toolAcc = OrionSseToolAccumulator()
         val firstByteSeen = java.util.concurrent.atomic.AtomicBoolean(false)
         val watchdogDone = java.util.concurrent.atomic.AtomicBoolean(false)
+        val deadlineHit = java.util.concurrent.atomic.AtomicBoolean(false)
         if (firstTokenDeadlineMs > 0) {
             Thread {
                 try { Thread.sleep(firstTokenDeadlineMs) } catch (_: InterruptedException) { return@Thread }
                 if (!firstByteSeen.get() && !watchdogDone.get()) {
+                    deadlineHit.set(true)
                     try { conn.disconnect() } catch (_: Exception) { }
                 }
             }.apply { isDaemon = true }.start()
@@ -535,6 +537,10 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                     .put("finish_reason", if (streamFinishReason.isBlank()) JSONObject.NULL else streamFinishReason))).toString()
             }
             return Http(200, synthetic, -1)
+        } catch (e: java.io.IOException) {
+            // Our own deadline closed the socket: that is a slow provider, not a dead network, so it must rotate like a timeout.
+            if (deadlineHit.get()) throw java.net.SocketTimeoutException("no first token before the deadline")
+            throw e
         } finally {
             watchdogDone.set(true)
             try { conn.disconnect() } catch (_: Exception) { }
@@ -1060,7 +1066,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                 OrionProviderHealth.record(ctx, p.id, false, msg)
                 if (!vision) OrionModelRegistry.record(ctx, p.label, selectedModel(p, vision), OrionModelRegistry.Dim.ERROR_RECOVERY, 0.0)
                 failures.add(msg)
-                if (!ProviderFallbackPolicy.shouldTryBackup(e, Prefs.autoSwitch(ctx)) || i == order.size - 1) {
+                if (!ProviderFallbackPolicy.shouldTryBackup(e, Prefs.autoSwitch(ctx), OrionNetworkWait.isOnline(ctx)) || i == order.size - 1) {
                     val tried = if (order.size > 1) " Tried ${i + 1} provider(s): ${order.take(i + 1).joinToString { it.label }}." else
                         " No other compatible saved provider is available to rotate to; add a second key in Settings."
                     throw RuntimeException(failures.joinToString(" | ") + tried, e)

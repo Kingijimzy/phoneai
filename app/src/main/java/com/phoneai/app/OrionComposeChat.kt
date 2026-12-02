@@ -742,10 +742,15 @@ internal fun OrionComposeChatScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 14.dp, bottom = 22.dp)
             ) {
+                // Pictures come back after you leave and return: the stored copies are shown unless this session already shows them inline.
+                val pictures = if (lines.any { it.imageUri != null }) emptyList() else attachments.filter { OrionChatAttachmentPolicy.isImage(it) }.distinctBy { it.sha256.ifBlank { it.id } }
+                val pictureAnchors = OrionPicturePlacement.anchors(visibleLines.map { it.id }, visibleLines.map { it.kind == "me" }, pictures.map { it.createdAt })
+                val picturesByLine = pictures.indices.groupBy({ pictureAnchors[it] }, { pictures[it] })
                 itemsIndexed(visibleLines, key = { _, item -> item.id }) { index, item ->
                     val previousUserMessage = if (item.kind == "ai") {
                         visibleLines.take(index).lastOrNull { it.kind == "me" }?.text
                     } else null
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     androidx.compose.foundation.layout.Box(Modifier.orionEnter()) { ChatBubble(
                         item = item,
                         onOpenBrowser = { url -> inlineBrowserUrl = url ?: "https://duckduckgo.com/" },
@@ -762,24 +767,14 @@ internal fun OrionComposeChatScreen(
                             keyboardController?.show()
                         } else null
                     ) }
+                    picturesByLine[index]?.let { OrionPictureStrip(it, onOpenAttachment) }
+                    }
                 }
                 val inlineArtifactIds = lines.flatMap { line ->
                     line.content.blocks.filterIsInstance<OrionMessageBlock.GeneratedFile>().map { it.artifactId }
                 }.toSet()
-                // Pictures come back after you leave and return: the stored copies are shown unless this session already shows them inline.
-                val pictures = if (lines.any { it.imageUri != null }) emptyList() else attachments.filter { OrionChatAttachmentPolicy.isImage(it) }.distinctBy { it.sha256.ifBlank { it.id } }
-                if (pictures.isNotEmpty()) {
-                    item(key = "orion-chat-pictures") {
-                        val ctx = androidx.compose.ui.platform.LocalContext.current
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("PICTURES IN THIS CHAT · ${pictures.size}", color = OrionUiPalette.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .9.sp)
-                            Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                pictures.forEach { a ->
-                                    ImageThumbnail(Uri.fromFile(OrionChatAttachmentStore.file(ctx, a)), Modifier.size(width = 168.dp, height = 168.dp).clip(RoundedCornerShape(14.dp)).clickable { onOpenAttachment(a) })
-                                }
-                            }
-                        }
-                    }
+                picturesByLine[-1]?.takeIf { it.isNotEmpty() }?.let { orphaned ->
+                    item(key = "orion-chat-pictures") { OrionPictureStrip(orphaned, onOpenAttachment) }
                 }
                 val unattached = OrionChatAttachmentPolicy.listed(attachments, inlineArtifactIds)
                 if (unattached.isNotEmpty()) {
@@ -1252,6 +1247,20 @@ internal fun OrionChatHistoryScreen(
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Thumbnails stored for this chat, shown directly under the message they were sent with. */
+@Composable
+private fun OrionPictureStrip(pictures: List<OrionChatAttachmentStore.Attachment>, onOpenAttachment: (OrionChatAttachmentStore.Attachment) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("PICTURES · ${pictures.size}", color = OrionUiPalette.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .9.sp)
+        Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            pictures.forEach { a ->
+                ImageThumbnail(Uri.fromFile(OrionChatAttachmentStore.file(ctx, a)), Modifier.size(width = 168.dp, height = 168.dp).clip(RoundedCornerShape(14.dp)).clickable { onOpenAttachment(a) })
             }
         }
     }
