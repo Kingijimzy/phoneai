@@ -25,6 +25,7 @@ internal object OrionWorkers {
 
     private val live = ConcurrentHashMap<String, Agent>()
     private val jobs = ConcurrentHashMap<String, Job>()
+    private val collected: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     private class WorkerUi(val id: String) : AgentUi {
         @Volatile var last = ""
@@ -45,6 +46,10 @@ internal object OrionWorkers {
     private fun state0(cancelled: Boolean, failure: String) = !cancelled && failure.isEmpty()
 
     fun running(): List<Job> = jobs.values.filter { it.state == State.RUNNING }.sortedBy { it.startedAt }
+
+    /** Workers started since [sinceMs] whose report Orion has not read yet (running ones included). */
+    fun uncollected(sinceMs: Long): List<Job> =
+        jobs.values.filter { it.startedAt >= sinceMs && it.id !in collected }.sortedBy { it.startedAt }
 
     fun runningCount(): Int = jobs.values.count { it.state == State.RUNNING }
 
@@ -123,7 +128,7 @@ internal object OrionWorkers {
         val j = jobs[id.trim()] ?: return "error: no worker '$id'. worker_list shows them."
         return when (j.state) {
             State.RUNNING -> "Worker ${j.id} \"${j.label}\" is still running (${j.steps} steps, ${seconds(j)}s)."
-            else -> "Worker ${j.id} ${j.state.name.lowercase()} after ${seconds(j)}s:\n" + j.result.ifBlank { "(no report)" }
+            else -> { collected += j.id; "Worker ${j.id} ${j.state.name.lowercase()} after ${seconds(j)}s:\n" + j.result.ifBlank { "(no report)" } }
         }
     }
 

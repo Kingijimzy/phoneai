@@ -1228,6 +1228,8 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
         var autoNudges = 0
         var claimNudges = 0
         var pushbackNudges = 0
+        var reviewNudges = 0
+        val commandStartedAt = System.currentTimeMillis()
         var bareAckNudges = 0
         val retryCoach = OrionRetryCoach()
         var lastRoundResults: List<String> = emptyList()
@@ -1340,6 +1342,15 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                             claimNudges++
                             messages.put(msg("assistant", turn.text))
                             messages.put(msg("user", OrionClaimCheck.prompt(claim)))
+                            turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
+                        }
+                    }
+                    if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && reviewNudges < 2) {
+                        val note = OrionDelegation.reviewNote(OrionWorkers.uncollected(commandStartedAt).map { Triple(it.id, it.label, it.state.name.lowercase()) })
+                        if (note.isNotBlank()) {
+                            reviewNudges++
+                            messages.put(msg("assistant", turn.text))
+                            messages.put(msg("user", note))
                             turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
                         }
                     }

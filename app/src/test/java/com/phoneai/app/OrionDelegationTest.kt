@@ -31,3 +31,14 @@ class OrionDelegationTest {
         OrionDelegation.reset()
     }
 }
+
+class OrionDelegationReviewTest {
+    @Test fun nothingOutstandingIsSilent() = assertEquals("", OrionDelegation.reviewNote(emptyList()))
+
+    @Test fun namesTheWorkersNotYetRead() {
+        val n = OrionDelegation.reviewNote(listOf(Triple("w1", "research prices", "running"), Triple("w2", "build site", "done")))
+        assertTrue(n.contains("2 worker(s)"))
+        assertTrue(n.contains("w1") && n.contains("w2"))
+        assertTrue(n.contains("worker_result"))
+    }
+}
