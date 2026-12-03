@@ -91,10 +91,12 @@ internal object OrionReasoningEffort {
         if (id == "local" || id == "ollama" || id == "lmstudio") return false
         val base = Providers.all.firstOrNull { it.id.equals(id, true) }?.base.orEmpty().lowercase()
         if (base.contains("127.0.0.1") || base.contains("localhost") || base.contains("10.0.2.2")) return false
+        // Plain chat models are explicitly named as such; "deepseek-chat" must not be probed just
+        // because the provider is called DeepSeek.
+        if (listOf("chat", "instruct", "flash-lite", "coder", "embed").any { model.contains(it) }) return false
         // A hosted model that never advertises reasoning is not worth an invented parameter.
-        val thinks = listOf("reason", "think", "r1", "o1", "o3", "o4", "deepseek", "qwq", "qwen3", "v4",
+        return listOf("reason", "think", "r1", "o1", "o3", "o4", "deepseek", "qwq", "qwen3", "v4",
             "gpt-5", "gpt-6", "gpt-7", "nemotron-3-ultra", "magistral").any { model.contains(it) }
-        return thinks
     }
 
     /**
@@ -102,11 +104,9 @@ internal object OrionReasoningEffort {
      * gets High, because a rejected High is cheap to detect and a never-sent High teaches nothing.
      */
     private fun probe(m: String): List<Level> {
-        // canProbe() has already established this model advertises reasoning, so the strongest
-        // level is a fair thing to ask for and a refusal steps down from there.
-        val maxWorthy = listOf("deepseek", "r1", "o3", "o4", "v4", "gpt-5", "gpt-6", "gpt-7", "qwq", "ultra")
-            .any { m.contains(it) }
-        return if (maxWorthy) listOf(Level.HIGH, Level.MAX) else listOf(Level.HIGH)
+        // canProbe() has already established this model advertises reasoning, so asking for the
+        // strongest level is fair; a refusal steps down and is remembered for that model.
+        return listOf(Level.HIGH, Level.MAX)
     }
 
     /** Levels this provider/model pair is known to accept. Null only when nothing can be sent. */

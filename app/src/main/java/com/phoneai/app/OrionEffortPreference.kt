@@ -23,11 +23,20 @@ internal object OrionEffortPreference {
         return OrionReasoningEffort.Level.values().firstOrNull { it.wire == raw }
     }
 
-    /** Store AUTO with a null level. Forcing a level the provider does not accept is refused. */
+    /**
+     * Store AUTO with a null level.
+     *
+     * A level the owner picks is not dropped just because our table is unsure — the provider is the
+     * authority and a rejection steps down and is remembered. Only a level this exact model has
+     * already refused, or one outside a confirmed set, is rejected here.
+     */
     fun set(context: Context, providerId: String, model: String, level: OrionReasoningEffort.Level?): Boolean {
+        if (model.isBlank()) return false
         if (level != null) {
-            val supported = OrionReasoningEffort.capabilityFor(providerId, model, context) ?: return false
-            if (level !in supported) return false
+            if (OrionReasoningEffort.wireFor(providerId, level) in
+                OrionReasoningReceipt.rejectedFor(context, providerId, model)) return false
+            val support = OrionReasoningEffort.supportFor(providerId, model, context)
+            if (support.confirmed && level !in support.levels) return false
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(key(providerId, model), level?.wire ?: AUTO).apply()
@@ -48,8 +57,10 @@ internal object OrionEffortPreference {
         val supported = support.levels
         if (supported.isEmpty()) return Decision(null, support.source)
         forced(context, providerId, model)?.let { forced ->
-            if (forced in supported) return Decision(forced, "set by you")
-            return Decision(null, "your saved level is not supported by this model")
+            val rejected = OrionReasoningEffort.wireFor(providerId, forced) in
+                OrionReasoningReceipt.rejectedFor(context, providerId, model)
+            if (!rejected) return Decision(forced, "set by you")
+            return Decision(null, "your saved level was refused by this model")
         }
         val chosen = OrionReasoningEffort.choose(tier, consequential, supported)
             ?: return Decision(null, "no level available")
