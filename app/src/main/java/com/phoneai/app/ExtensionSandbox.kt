@@ -20,9 +20,10 @@ internal class RestrictedPythonSandbox(private val run: (source: String, inputJs
         val hash = SelfExtendingExtensionPolicy.sha256(extension.source)
         fun fail(summary: String, output: String = "") = ExtensionTestReport(false, hash, summary, output.take(SelfExtendingExtensionPolicy.MAX_OUTPUT_CHARS))
         if (extension.runtime != "python") return fail("Only Python extensions can be tested in this build; JavaScript has no sandbox.")
-        if (testCases.isEmpty()) return fail("At least one test case with an input and an expected result is required.")
-        if (testCases.size > SelfExtendingExtensionPolicy.MAX_TESTS) return fail("At most ${SelfExtendingExtensionPolicy.MAX_TESTS} test cases are allowed.")
         if (testCases.any { !it.has("expect") }) return fail("Every test case needs an \"expect\" value; a run that only avoids errors proves nothing.")
+        SelfExtendingExtensionPolicy
+            .testSuiteProblem(testCases.map { render(it.opt("expect")) }, testCases.size)
+            ?.let { return fail(it) }
         var passed = 0
         for ((i, case) in testCases.withIndex()) {
             val input = case.opt("input")

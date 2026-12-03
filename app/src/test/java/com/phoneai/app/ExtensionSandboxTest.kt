@@ -48,6 +48,39 @@ class ExtensionSandboxTest {
         assertFalse(sb.test(ext(), List(SelfExtendingExtensionPolicy.MAX_TESTS + 1) { case("{\"values\":[1]}", 1) }).passed)
     }
 
+    /** RESULT = 6 passes one case that expects 6 exactly as well as a real sum does. */
+    @Test fun aSingleTestCaseIsNotEvidenceOfATransform() {
+        val report = RestrictedPythonSandbox(fake).test(ext(), listOf(case("{\"values\":[1,2,3]}", 6)))
+        assertFalse(report.passed)
+        assertTrue(report.summary, report.summary.contains("Two test cases"))
+    }
+
+    /** Two cases that agree can be satisfied by returning that answer, so they prove nothing either. */
+    @Test fun casesThatAllExpectTheSameResultAreRejected() {
+        val report = RestrictedPythonSandbox(fake).test(
+            ext(),
+            listOf(case("{\"values\":[1,2,3]}", 6), case("{\"values\":[4,2]}", 6))
+        )
+        assertFalse(report.passed)
+        assertTrue(report.summary, report.summary.contains("expects the same result"))
+    }
+
+    /** The discriminating pair is what actually measures the transform. */
+    @Test fun casesWithDifferentExpectationsStillPass() {
+        val report = RestrictedPythonSandbox(fake).test(
+            ext(),
+            listOf(case("{\"values\":[1,2,3]}", 6), case("{\"values\":[]}", 0))
+        )
+        assertTrue(report.summary, report.passed)
+    }
+
+    @Test fun theFullPythonSandboxAppliesTheSameRuleAboutWeakSuites() {
+        val sb = FullPythonSandbox(restricted = RestrictedPythonSandbox(fake), runFull = { _, _ -> "{\"ok\":true,\"result\":6}" })
+        val full = ext().copy(runtime = "python_full")
+        assertFalse("one case cannot test a transform", sb.test(full, listOf(case("{\"values\":[1,2,3]}", 6))).passed)
+        assertFalse("identical expectations cannot test a transform", sb.test(full, listOf(case("{}", 6), case("{}", 6))).passed)
+    }
+
     @Test fun javascriptHasNoSandboxInThisBuild() {
         val report = RestrictedPythonSandbox(fake).test(ext("RESULT = 1", runtime = "javascript"), listOf(case("{}", 1)))
         assertFalse(report.passed)

@@ -27,6 +27,21 @@ internal object SelfExtendingExtensionPolicy {
         Regex("\\b(open|input)\\s*\\(")
     )
 
+    /**
+     * A test suite only proves something if it could have failed. One case, or several cases that all expect
+     * the same answer, are both satisfied by an extension that ignores its input entirely — so the promotion
+     * gate would read a pass as proof of a working transform when it is proof of nothing. Shared by both
+     * sandboxes because the rule is about the evidence, not about which interpreter produced it.
+     */
+    fun testSuiteProblem(expectations: List<String>, size: Int): String? = when {
+        size == 0 -> "At least two test cases with an input and an expected result are required."
+        size < 2 -> "Two test cases are required: a single expected result can be satisfied by an extension that ignores its input."
+        size > MAX_TESTS -> "At most $MAX_TESTS test cases are allowed."
+        expectations.toSet().size == 1 ->
+            "Every test case expects the same result, so an extension that ignores its input would pass. Add a case whose expected result differs."
+        else -> null
+    }
+
     fun validateIdentity(id: String, displayName: String): String? = when {
         !idPattern.matches(id) -> "Extension id must be a lowercase identifier (3–48 characters)."
         displayName.isBlank() || displayName.length > 80 -> "Extension name must be 1–80 characters."

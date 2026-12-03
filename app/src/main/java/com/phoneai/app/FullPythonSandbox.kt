@@ -21,11 +21,10 @@ internal class FullPythonSandbox(
         val hash = SelfExtendingExtensionPolicy.sha256(extension.source)
         fun fail(summary: String, output: String = "") =
             ExtensionTestReport(false, hash, summary, output.take(SelfExtendingExtensionPolicy.MAX_OUTPUT_CHARS))
-        if (testCases.isEmpty()) return fail("At least one test case with an input and expected result is required.")
-        if (testCases.size > SelfExtendingExtensionPolicy.MAX_TESTS) {
-            return fail("At most " + SelfExtendingExtensionPolicy.MAX_TESTS + " test cases are allowed.")
-        }
         if (testCases.any { !it.has("expect") }) return fail("Every test case needs an expected result.")
+        SelfExtendingExtensionPolicy
+            .testSuiteProblem(testCases.map { render(it.opt("expect")) }, testCases.size)
+            ?.let { return fail(it) }
         var passed = 0
         val output = StringBuilder()
         for ((index, case) in testCases.withIndex()) {
