@@ -4,7 +4,7 @@ package com.phoneai.app
  * Decides how long to wait for the FIRST byte of a streamed reply before abandoning a stalled
  * provider so the fallback path can answer instead. Derived from measured latency, never a script.
  */
-object OrionFirstTokenDeadline {
+internal object OrionFirstTokenDeadline {
     const val FLOOR_MS = 20_000L
     const val CEILING_MS = 60_000L
 
