@@ -2179,7 +2179,9 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 val uri = try { java.net.URI(raw) } catch (_: Exception) { null }
                 if (uri != null && uri.scheme?.lowercase() in setOf("http", "https") && !uri.host.isNullOrBlank())
                     "VALID: URL uses HTTP or HTTPS and has a host."
-                else "INVALID: only complete HTTP or HTTPS URLs are allowed."
+                else if (OrionSiteServer.localTarget(raw, ShellRunner.workspace(svc.applicationContext)) != null)
+                    "VALID: that is a page in the workspace; Orion serves it locally and opens it."
+                else "INVALID: only complete HTTP or HTTPS URLs or an existing workspace page are allowed."
             }
             "type" -> {
                 val value = a.optString("text")

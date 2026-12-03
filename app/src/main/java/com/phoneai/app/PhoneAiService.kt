@@ -2732,6 +2732,12 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             val served = try { OrionSiteServer.urlFor(folder) } catch (e: Exception) { return "error: could not start the local preview server (" + (e.message ?: "failed") + ")" }
             return openUrl(served) + " (served from $dir)"
         }
+        OrionSiteServer.localTarget(url, ShellRunner.workspace(this))?.let { (folder, page) ->
+            val roots = listOf(android.os.Environment.getExternalStorageDirectory(), filesDir, getExternalFilesDir(null) ?: filesDir)
+            if (!OrionSiteServer.servable(folder, roots)) return "error: '$url' is outside the folders Orion may serve. Copy it into the workspace first."
+            val served = try { OrionSiteServer.urlFor(folder) } catch (e: Exception) { return "error: could not start the local preview server (" + (e.message ?: "failed") + ")" }
+            return openUrl(OrionSiteServer.pageUrl(served, page)) + " (served from " + folder.path + ")"
+        }
         val loopback = OrionSiteServer.loopbackPort(url)
         if (loopback != null && !OrionSiteServer.listening(loopback)) {
             return "error: nothing is listening on 127.0.0.1:$loopback, so that page would show a connection error. " +
