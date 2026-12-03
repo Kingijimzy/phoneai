@@ -1394,7 +1394,10 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                         if (seenBefore < 2) durableNote += runCatching { OrionToolHealth.notice(outcome.call.name) }.getOrDefault("")
                         if (seenBefore >= 2) durableNote += "\nCOACH: this exact failure on ${outcome.call.name} has now happened $seenBefore times, including in earlier sessions. Repeating the same call will not change the outcome — change the approach now."
                     }
-                    val coached = outcome.content + retryCoach.after(outcome.call.name, failed) +
+                    val routeWarning = runCatching {
+                        OrionRouteLedger.warningFor(OrionToolHealth.snapshot(app), outcome.call.name)
+                    }.getOrNull().orEmpty()
+                    val coached = outcome.content + routeWarning + retryCoach.after(outcome.call.name, failed) +
                         retryCoach.discovery(outcome.call.name) + durableNote +
                         (if (outcome === outcomes.last()) paceNote else "")
                     messages.put(JSONObject()
