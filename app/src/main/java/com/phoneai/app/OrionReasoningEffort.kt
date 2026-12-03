@@ -71,7 +71,11 @@ internal object OrionReasoningEffort {
         hasTools: Boolean
     ): String {
         val supported = capabilityFor(providerId, model, context) ?: return payload
-        val level = choose(tier, consequential = hasTools, supported = supported) ?: return payload
+        // The owner's explicit choice wins over the automatic policy, but only within what the
+        // provider actually accepts.
+        val level = OrionEffortPreference.forced(context, providerId, model)?.takeIf { it in supported }
+            ?: choose(tier, consequential = hasTools, supported = supported)
+            ?: return payload
         return runCatching {
             val body = JSONObject(payload)
             body.put("reasoning_effort", level.wire)
