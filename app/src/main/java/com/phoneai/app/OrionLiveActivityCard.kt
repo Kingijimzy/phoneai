@@ -120,12 +120,12 @@ internal class OrionLiveActivityCard(
     }
 
     private fun statusLabel(status: OrionActivityStatus) = when (status) {
-        OrionActivityStatus.ACTIVE -> "RUNNING"
-        OrionActivityStatus.WAITING -> "WAITING"
-        OrionActivityStatus.SUCCEEDED -> "DONE"
-        OrionActivityStatus.FAILED -> "FAILED"
-        OrionActivityStatus.CANCELLED -> "CANCELLED"
-        OrionActivityStatus.INTERRUPTED -> "INTERRUPTED"
+        OrionActivityStatus.ACTIVE -> "In progress"
+        OrionActivityStatus.WAITING -> "Waiting"
+        OrionActivityStatus.SUCCEEDED -> "Done"
+        OrionActivityStatus.FAILED -> "Didn't work"
+        OrionActivityStatus.CANCELLED -> "Cancelled"
+        OrionActivityStatus.INTERRUPTED -> "Interrupted"
     }
 
     private fun statusColor(status: OrionActivityStatus): Int = when (status) {

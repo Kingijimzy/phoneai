@@ -146,9 +146,10 @@ internal fun OrionLiveStream(status: String, mode: OrbView.Mode, modifier: Modif
     val steps = OrionRunLog.currentRun()
     val running = steps.lastOrNull { it.status == OrionRunLog.Status.RUNNING }
     val confidence = OrionConfidenceView.label(grade, now)
-    if (!busy && running == null && confidence == null && steps.isEmpty()) { OrionEnvironmentSheet(hud, false) { hud = false }; return }
+    if (!busy && running == null && confidence == null && steps.isEmpty() && OrionThoughts.text.isBlank()) { OrionEnvironmentSheet(hud, false) { hud = false }; return }
     val caret by rememberInfiniteTransition(label = "caret").animateFloat(0.15f, 1f, infiniteRepeatable(tween(520), RepeatMode.Reverse), label = "c")
     Column(modifier.fillMaxWidth().animateContentSize(tween(240)).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        OrionThoughtsPanel(busy)
         if (busy) {
             OrionStreamText.trail(steps).forEach { Crossfade(it, animationSpec = tween(300), label = "trail") { t -> Text(t, color = OrionUiPalette.muted.copy(alpha = 0.6f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 40.dp)) } }
         }

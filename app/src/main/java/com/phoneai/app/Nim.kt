@@ -498,6 +498,10 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                                 if (finish.isNotBlank() && finish != "null") streamFinishReason = finish
                                 val d = choice?.optJSONObject("delta")
                                 toolAcc.feed(d?.optJSONArray("tool_calls"))
+                                d?.let { dd ->
+                                    val thought = dd.optString("reasoning_content", "").ifEmpty { dd.optString("reasoning", "") }
+                                    if (thought.isNotEmpty() && thought != "null") OrionThoughts.append(thought)
+                                }
                                 d?.optString("content", "")?.takeIf { it != "null" } ?: ""
                             }
                         }
@@ -1319,6 +1323,14 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                 // Retired catalog models must never be persisted as the provider's active choice.
                 // Put distinct known fallbacks immediately after the failed model so quota-saver mode
                 // still makes a real recovery attempt instead of failing on a single stale default.
+                if (!Prefs.autoSwitch(ctx) && !refilled) {
+                    // Auto-switch is off, so never change the model: a free model returning nothing is usually a blip, so ask it once more.
+                    refilled = true
+                    tried.remove(model)
+                    queue.add(0, model)
+                    onStatus?.invoke("${p.label} returned nothing; asking the same model once more...")
+                    continue
+                }
                 if (Prefs.autoSwitch(ctx) && !refilled) {
                     refilled = true
                     val backups = candidates(p, vision).filter { it != model && it !in tried }

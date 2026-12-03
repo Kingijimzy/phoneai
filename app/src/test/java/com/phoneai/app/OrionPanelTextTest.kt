@@ -25,9 +25,9 @@ class OrionPanelTextTest {
     @Test fun taskStripWording() {
         assertEquals("3 of 3 steps", OrionPanelText.stepsLabel(3, 3))
         assertEquals("1 of 1 step", OrionPanelText.stepsLabel(1, 1))
-        assertEquals("COMPLETED", OrionPanelText.chip(3, 3, 0, false))
-        assertEquals("PARTIAL", OrionPanelText.chip(3, 3, 1, false))
-        assertEquals("RUNNING", OrionPanelText.chip(1, 3, 0, true))
+        assertEquals("Done", OrionPanelText.chip(3, 3, 0, false))
+        assertEquals("Partly done", OrionPanelText.chip(3, 3, 1, false))
+        assertEquals("Working", OrionPanelText.chip(1, 3, 0, true))
     }
 
     @Test fun runBoundaryOnlyCountsTheCurrentRun() {
