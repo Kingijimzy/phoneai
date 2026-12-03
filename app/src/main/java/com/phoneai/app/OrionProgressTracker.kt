@@ -34,6 +34,7 @@ internal class OrionProgressTracker {
     data class Approach(val signature: String, val tool: String, var attempts: Int, var failures: Int, var lastOutcome: String)
 
     private var objective: String = ""
+    private var started: Boolean = false
     private var startedAt: Long = 0
     private var budgetMs: Long = INTERACTIVE_BUDGET_MS
     private var rounds: Int = 0
@@ -52,6 +53,7 @@ internal class OrionProgressTracker {
         if (text.isBlank()) return
         if (text == objective) return
         objective = text
+        started = true
         startedAt = now
         this.budgetMs = budgetMs
         rounds = 0
@@ -63,6 +65,7 @@ internal class OrionProgressTracker {
 
     fun reset() {
         objective = ""
+        started = false
         startedAt = 0
         rounds = 0
         lastRoundHash = ""
@@ -75,7 +78,7 @@ internal class OrionProgressTracker {
 
     fun round(now: Long = System.currentTimeMillis()): Int {
         rounds++
-        if (startedAt == 0L) startedAt = now
+        if (!started) { started = true; startedAt = now }
         return rounds
     }
 
@@ -117,7 +120,7 @@ internal class OrionProgressTracker {
         }
     }
 
-    fun elapsedMs(now: Long = System.currentTimeMillis()): Long = if (startedAt == 0L) 0L else (now - startedAt).coerceAtLeast(0L)
+    fun elapsedMs(now: Long = System.currentTimeMillis()): Long = if (!started) 0L else (now - startedAt).coerceAtLeast(0L)
 
     fun remainingMs(now: Long = System.currentTimeMillis()): Long = (budgetMs - elapsedMs(now)).coerceAtLeast(0L)
 

@@ -16,12 +16,19 @@ class OrionProgressTrackerTest {
     @Test fun repeatingTheSameOutcomeBecomesStuckThenStops() {
         val t = tracker()
         var now = 0L
-        repeat(OrionProgressTracker.NO_PROGRESS_STOP) {
+        // The first observation establishes the round hash; each identical one after it counts.
+        repeat(OrionProgressTracker.NO_PROGRESS_WARN + 1) {
             now += 1000
             t.round(now)
             t.record("shell", JSONObject().put("command", "ls"), "same output", failed = false, now = now)
         }
-        assertTrue(t.verdict(now) == OrionProgressTracker.Verdict.STOP)
+        assertEquals(OrionProgressTracker.Verdict.CHANGE_ROUTE, t.verdict(now))
+        repeat(3) {
+            now += 1000
+            t.round(now)
+            t.record("shell", JSONObject().put("command", "ls"), "same output", failed = false, now = now)
+        }
+        assertEquals(OrionProgressTracker.Verdict.STOP, t.verdict(now))
     }
 
     @Test fun aChangingResultCountsAsProgress() {
@@ -43,12 +50,12 @@ class OrionProgressTrackerTest {
     }
 
     @Test fun budgetExhaustionStopsTheRunEvenWithProgress() {
-        val t = OrionProgressTracker().apply { beginIfNew("long job", budgetMs = 1000, now = 0L) }
-        t.round(500)
-        t.record("shell", JSONObject().put("c", "a"), "one", false, 500)
-        t.round(1200)
-        t.record("shell", JSONObject().put("c", "b"), "two", false, 1200)
-        assertEquals(OrionProgressTracker.Verdict.STOP, t.verdict(1200))
+        val t = OrionProgressTracker().apply { beginIfNew("long job", budgetMs = 1000, now = 500L) }
+        t.round(600)
+        t.record("shell", JSONObject().put("c", "a"), "one", false, 600)
+        t.round(1600)
+        t.record("shell", JSONObject().put("c", "b"), "two", false, 1600)
+        assertEquals(OrionProgressTracker.Verdict.STOP, t.verdict(1600))
     }
 
     @Test fun theStatusBlockIsAPictureNotAPile() {
