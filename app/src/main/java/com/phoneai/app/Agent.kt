@@ -412,6 +412,12 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
     // Adaptive recovery: never repeat the exact same failed tool call in one task.
     // A different tool/argument set may still be attempted after inspecting the failure.
     private val failedCallGuard = AgentHooks.FailedCallGuard()
+
+    /**
+     * The live picture of how the current task is going. Read before every round, written from real
+     * observations, never from what the model says about itself.
+     */
+    private val progress = OrionProgressTracker()
     // nanoMuse-derived sliding-window detector; one instance per Agent conversation.
     private val toolLoopDetector = ToolLoopDetector()
     private val pythonExecutor = OrionPythonCapabilityExecutor(svc, tools)
@@ -1043,6 +1049,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         lastScreenSnapshot = ""
         lastScreenBeforeAction = ""
         failedCallGuard.clear()
+        progress.reset()
         OrionObjectiveGraph.clear(svc)
     }
 
@@ -1330,8 +1337,15 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 messages.put(msg("user", OrionBareAcknowledgmentCheck.PROMPT))
                 turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
             }
+            progress.beginIfNew(command, OrionProgressTracker.INTERACTIVE_BUDGET_MS)
             while (turn.toolCalls.isNotEmpty() && !stopped && toolRounds < OrionNativeToolDispatcher.MAX_ROUNDS_PER_COMMAND) {
                 toolRounds++
+                progress.round()
+                if (progress.verdict() == OrionProgressTracker.Verdict.STOP) {
+                    // Code has decided: do not start another round. Hand the model the closing instruction.
+                    messages.put(msg("user", progress.stopInstruction()))
+                    break
+                }
                 turn.toolCalls.firstOrNull()?.let { ui.narrate(OrionVoice.line(turn.text, it.name, it.arguments)) }
                 val callEnvelope = JSONArray()
                 turn.toolCalls.forEach { call ->
@@ -1356,7 +1370,8 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 val priorRoundFailed = OrionReflexion.roundFailed(lastRoundResults)
                 lastRoundResults = outcomes.map { it.content }
                 if (OrionReflexion.roundFailed(lastRoundResults)) failedToolRounds++
-                val paceNote = OrionRoundPacer.note(toolRounds, failedToolRounds, OrionReflexion.deliverableBuilt(calledThisCommand.toList())) +
+                val paceNote = progress.statusBlock() +
+                    OrionRoundPacer.note(toolRounds, failedToolRounds, OrionReflexion.deliverableBuilt(calledThisCommand.toList())) +
                     OrionDelegation.note(toolRounds, calledThisCommand.toList(), OrionWorkers.runningCount(), OrionWorkers.MAX_PARALLEL,
                         OrionDelegation.sessionSpawned(), OrionDelegation.sessionAsked())
                 OrionLiveMetrics.onTools(outcomes.size, outcomes.count { OrionReflexion.looksFailed(it.content) })
@@ -1369,6 +1384,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 outcomes.forEach { outcome ->
                     ui.note(activityNote(outcome.call.name, outcome.call.arguments, outcome.content))
                     val failed = OrionReflexion.looksFailed(outcome.content)
+                    progress.record(outcome.call.name, outcome.call.arguments, outcome.content, failed)
                     var durableNote = ""
                     if (failed) {
                         val seenBefore = runCatching { OrionFailureMemory.record(svc, outcome.call.name, outcome.content) }.getOrDefault(0)
