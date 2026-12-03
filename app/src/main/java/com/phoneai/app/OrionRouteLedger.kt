@@ -73,9 +73,6 @@ internal object OrionRouteLedger {
     fun promptBlock(all: Map<String, OrionToolHealth.Stat>, registered: Int = 0): String {
         val good = reliable(all)
         val bad = unreliable(all)
-        // Only a genuinely empty picture stays silent. A store with nothing measured still has something
-        // worth saying when the registry is advertising far more tools than have ever been run.
-        if (good.isEmpty() && bad.isEmpty() && (registered <= 0 || all.isNotEmpty())) return ""
         val lines = ArrayList<String>()
         if (good.isNotEmpty()) lines += "RELIABLE (has worked here): " + good.joinToString(", ") { "${it.tool} ${it.percent}% of ${it.attempts}" }
         if (bad.isNotEmpty()) lines += "UNRELIABLE (mostly fails here): " + bad.joinToString(", ") { "${it.tool} ${it.percent}% of ${it.attempts}" }
@@ -92,6 +89,10 @@ internal object OrionRouteLedger {
             "is not evidence that a tool works — do not describe one as available on that basis alone."
         lines += "RULE: choose RELIABLE routes first. For an UNRELIABLE route, do not repeat the same call — " +
             "change route, or report the missing capability as the blocker. These are your own measured outcomes, not a policy."
+        // Silence only when there is genuinely nothing to report: no outcomes, no unproven routes and no
+        // registry to compare against. Checking the inputs instead of the built lines was a bug — an
+        // UNPROVEN row appeared in neither good nor bad, so the block returned empty and hid it.
+        if (good.isEmpty() && bad.isEmpty() && unproven.isEmpty() && never <= 0) return ""
         return "\nWHAT I KNOW ABOUT MY OWN ROUTES (measured on this device)\n" + lines.joinToString("\n") { "- $it" }
     }
 
