@@ -29,6 +29,7 @@ class ModelSettingsActivity : Activity() {
     private lateinit var chatModel: TextView
     private lateinit var visionModel: TextView
     private lateinit var chatStatus: TextView
+    private lateinit var effortLine: TextView
     private lateinit var visionStatus: TextView
     private lateinit var commandProvider: TextView
     private lateinit var autoSwitch: Switch
@@ -198,6 +199,13 @@ class ModelSettingsActivity : Activity() {
             addView(label("When off, providers marked paid or metered are blocked before a request is sent. Enabling this accepts that usage may incur charges.", 11f, Theme.MUTED))
         }
 
+        card(root, "REASONING EFFORT") {
+            addView(label("How hard the model is asked to think, per provider and model. Auto lets Orion choose from the task.", 11f, Theme.MUTED))
+            effortLine = label("", 12f, Theme.TEXT).also { addView(it) }
+            rowButton(this, "Set effort for the chat model", "Auto, or a level this model actually accepts.") { chooseEffort(false) }
+            rowButton(this, "Set effort for the command model", "Applies to the model that runs tools and device commands.") { chooseEffort(true) }
+        }
+
         card(root, "PROVIDER MANAGEMENT") {
             rowButton(this, "Connect Codex or Antigravity", "Complete official account sign-in and verify the real model session.") {
                 startActivity(Intent(this@ModelSettingsActivity, AccountConnectionsActivity::class.java))
@@ -264,6 +272,40 @@ class ModelSettingsActivity : Activity() {
         visionProvider.text = vision.label
         visionModel.text = "Model: " + Prefs.model(this, vision, true)
         visionStatus.text = providerStatus(vision)
+        refreshEffort()
+    }
+
+    /** Shows capability, the owner's choice, and the level the provider actually accepted. */
+    private fun refreshEffort() {
+        if (!::effortLine.isInitialized) return
+        val chat = Prefs.provider(this, false)
+        val command = Prefs.commandProviderId(this)?.let { Providers.find(it) } ?: chat
+        val commandModel = Prefs.commandModelId(this) ?: command.textModel
+        effortLine.text = OrionEffortPreference.describe(this, chat.id, Prefs.model(this, chat, false)) +
+            "\n" + OrionEffortPreference.describe(this, command.id, commandModel)
+    }
+
+    private fun chooseEffort(command: Boolean) {
+        val provider = if (command) Prefs.commandProviderId(this)?.let { Providers.find(it) } ?: Prefs.provider(this, false)
+            else Prefs.provider(this, false)
+        val model = if (command) Prefs.commandModelId(this) ?: provider.textModel else Prefs.model(this, provider, false)
+        val levels = OrionEffortPreference.options(this, provider.id, model)
+        if (levels.size <= 1 && levels.firstOrNull() == null) {
+            Toast.makeText(this, "${provider.label} / $model does not expose a reasoning effort setting.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val current = OrionEffortPreference.forced(this, provider.id, model)
+        val labels = levels.map { level -> if (level == null) "Auto — Orion decides" else level.wire + (if (level == current) "  (current)" else "") }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Effort · ${provider.label} / $model")
+            .setItems(labels) { _, index ->
+                val level = levels[index]
+                val saved = OrionEffortPreference.set(this, provider.id, model, level)
+                if (!saved) Toast.makeText(this, "This model does not accept that level; nothing was saved.", Toast.LENGTH_LONG).show()
+                refresh()
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun chooseCommandProvider() {
