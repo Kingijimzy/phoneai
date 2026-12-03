@@ -1341,8 +1341,35 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             while (turn.toolCalls.isNotEmpty() && !stopped && toolRounds < OrionNativeToolDispatcher.MAX_ROUNDS_PER_COMMAND) {
                 toolRounds++
                 progress.round()
-                if (progress.verdict() == OrionProgressTracker.Verdict.STOP) {
+                val verdict = progress.verdict()
+                val stuck = progress.stuckApproach()
+                    ?.let { "${it.tool} failed ${it.failures} times on the same approach" }
+                    ?.take(200)
+                    .orEmpty()
+                if (verdict == OrionProgressTracker.Verdict.CHANGE_ROUTE) {
+                    // A route was declared dead. Carry that verdict into the next session too, so a
+                    // restart does not send him back down the same path with no memory of it.
+                    runCatching {
+                        OrionJournal.append(
+                            svc,
+                            goal = command.take(200),
+                            outcome = "route change demanded",
+                            lesson = stuck,
+                            verified = false
+                        )
+                    }
+                }
+                if (verdict == OrionProgressTracker.Verdict.STOP) {
                     // Code has decided: do not start another round. Hand the model the closing instruction.
+                    runCatching {
+                        OrionJournal.append(
+                            svc,
+                            goal = command.take(200),
+                            outcome = "stopped: no progress, budget or repeat limit reached",
+                            lesson = stuck,
+                            verified = false
+                        )
+                    }
                     messages.put(msg("user", progress.stopInstruction()))
                     break
                 }
