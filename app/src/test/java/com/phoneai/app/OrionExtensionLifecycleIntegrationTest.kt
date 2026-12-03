@@ -205,7 +205,7 @@ class OrionExtensionLifecycleIntegrationTest {
         ExtensionAutonomySettings.setAutoActivationEnabled(context, true)
         val fullRuntimeSandbox = object : ExtensionSandbox {
             override fun test(extension: GeneratedExtension, testCases: List<JSONObject>) =
-                ExtensionTestReport(true, extension.sourceSha256, "full runtime tests passed")
+                ExtensionTestReport(true, extension.sourceSha256, "full runtime tests passed", provesTransform = true)
             override fun execute(extension: GeneratedExtension, input: JSONObject, grantedCapabilities: Set<String>) =
                 JSONObject().put("ok", true).put("result", "executed")
         }
@@ -218,7 +218,9 @@ class OrionExtensionLifecycleIntegrationTest {
         assertTrue(created.orEmpty().contains("Saved disabled extension draft"))
         val approvalRequests = mutableListOf<String>()
         val tested = guarded.execute("extension_test", JSONObject().put("id", id).put("tests", JSONArray().put(
-            JSONObject().put("input", JSONObject()).put("expect", 4)
+            JSONObject().put("input", JSONObject().put("n", 16)).put("expect", 4)
+        ).put(
+            JSONObject().put("input", JSONObject().put("n", 36)).put("expect", 6)
         )), { question -> approvalRequests += question; true }, stopped)
         assertEquals(0, approvalRequests.size)
         assertTrue(tested.orEmpty().contains("FULL CPYTHON TEST PASSED"))

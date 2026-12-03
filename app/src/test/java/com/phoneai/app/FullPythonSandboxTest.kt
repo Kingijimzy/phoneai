@@ -41,9 +41,11 @@ class FullPythonSandboxTest {
         val sandbox = FullPythonSandbox(restricted, fullRunner)
         val report = sandbox.test(
             ext("python", "RESULT = 1"),
+            // The stub interpreter always yields 1, so both cases expect 1: this test is about routing, and a
+            // suite that cannot discriminate is still a legitimate run (it just cannot earn activation).
             listOf(
                 JSONObject().put("input", JSONObject()).put("expect", 1),
-                JSONObject().put("input", JSONObject()).put("expect", 2)
+                JSONObject().put("input", JSONObject().put("n", 1)).put("expect", 1)
             )
         )
         assertTrue(report.passed)

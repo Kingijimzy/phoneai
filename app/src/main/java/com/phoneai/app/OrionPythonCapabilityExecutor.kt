@@ -137,10 +137,18 @@ internal class OrionPythonCapabilityExecutor(
                 provesTransform = false
             )
             if (!testReceipts.record(id, report)) return "error: first run worked but its receipt could not be saved; $id stays disabled"
-            if (ExtensionAutonomySettings.autoActivationEnabled(context)) activateVerifiedVersion(extension, report, approved = false)
+            // Deliberately not activated. The owner's switch means "activate after tests"; with no tests there is
+            // nothing to activate on, and enabling here would make forging without cases the cheapest way past
+            // the gate. The receipt is still recorded so the smoke run is visible, carrying provesTransform=false
+            // so nothing downstream reads it as tested.
         }
         if (runCatching { extensionStore.enabled(id) }.getOrNull() == null) {
-            return "Forged $id and it passed, but it is not enabled because the owner turned auto-activation off. Call extension_enable to turn it on."
+            return if (hasTests) {
+                "Forged $id and it passed, but it is not enabled because the owner turned auto-activation off. Call extension_enable to turn it on."
+            } else {
+                "Forged $id and its first run succeeded, but it is not enabled: one run shows it did not crash, not that it computes the right thing. " +
+                    "Call extension_forge again with tests (at least two cases whose expected results differ) to have it enabled, or extension_enable to accept it as is."
+            }
         }
         runCatching { OrionLessons.learn(context, "Forged tool '$id' (${extension.displayName}): ${extension.description.take(100)}. Reuse it via extension_run before building anything similar.") }
         return "FORGED and enabled $id. " + runExtension(JSONObject().put("id", id).put("input", input), stopped)
