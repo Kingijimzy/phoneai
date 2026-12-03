@@ -71,4 +71,9 @@ class OrionRouteLedgerTest {
         assertEquals("untested", scored.last().model)
         assertEquals("chat", OrionRouteLedger.best(p)?.model)
     }
+
+    @Test fun aRouteWithNoSuccessAtAllIsStillJudgedByRatioNotByHope() {
+        assertEquals(OrionRouteLedger.Grade.UNRELIABLE, OrionRouteLedger.grade(0, 30))
+        assertTrue(OrionRouteLedger.promptBlock(mapOf("click_text" to stat(0, 30))).contains("0% of 30"))
+    }
 }
