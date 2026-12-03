@@ -34,11 +34,21 @@ internal object SelfExtendingExtensionPolicy {
      * sandboxes because the rule is about the evidence, not about which interpreter produced it.
      */
     fun testSuiteProblem(expectations: List<String>, size: Int): String? = when {
-        size == 0 -> "At least two test cases with an input and an expected result are required."
-        size < 2 -> "Two test cases are required: a single expected result can be satisfied by an extension that ignores its input."
+        size == 0 -> "At least one test case with an input and an expected result is required."
         size > MAX_TESTS -> "At most $MAX_TESTS test cases are allowed."
+        else -> null
+    }
+
+    /**
+     * Whether a passing suite is strong enough to justify activation. Separate from testSuiteProblem on
+     * purpose: a one-case suite is a legitimate check ('does this return 6'), so refusing to run it would take
+     * away a diagnostic the owner can still use. It is not evidence that the extension computes anything,
+     * because 'RESULT = 6' passes it, so it must not be the thing that flips verified=true.
+     */
+    fun suiteCanProveATransform(expectations: List<String>, size: Int): String? = when {
+        size < 2 -> "Two or more test cases are required before activation: a single expected result can be satisfied by an extension that ignores its input."
         expectations.toSet().size == 1 ->
-            "Every test case expects the same result, so an extension that ignores its input would pass. Add a case whose expected result differs."
+            "The test cases all expect the same result, so an extension that ignores its input would pass. Add a case whose expected result differs before activating."
         else -> null
     }
 
@@ -79,8 +89,25 @@ internal object SelfExtendingExtensionPolicy {
         userApproved: Boolean,
         autoActivateSafePython: Boolean = false,
         runtime: String = ""
+    ): Boolean = mayPromote(testPassed, sourceHash, testedHash, userApproved, autoActivateSafePython, runtime, suiteProvesTransform = true)
+
+    /**
+     * [suiteProvesTransform] is false when the passing suite could not have failed — one case, or several
+     * agreeing cases. The run still counts as a real check, but it is not evidence that the extension computes
+     * anything, so it cannot be what sets verified=true. Defaults to true so callers that have no suite
+     * information (archived receipts, older paths) keep their existing behaviour rather than silently
+     * regressing to "never promotes".
+     */
+    fun mayPromote(
+        testPassed: Boolean,
+        sourceHash: String,
+        testedHash: String,
+        userApproved: Boolean,
+        autoActivateSafePython: Boolean,
+        runtime: String,
+        suiteProvesTransform: Boolean
     ): Boolean =
-        testPassed && sourceHash.isNotBlank() && sourceHash == testedHash &&
+        testPassed && suiteProvesTransform && sourceHash.isNotBlank() && sourceHash == testedHash &&
             (userApproved || autoActivateSafePython)
 }
 
@@ -119,7 +146,13 @@ internal data class ExtensionTestReport(
     val passed: Boolean,
     val testedSourceSha256: String,
     val summary: String,
-    val output: String = ""
+    val output: String = "",
+    /**
+     * Whether this suite could have failed. One case, or several cases expecting the same answer, can be
+     * satisfied by an extension that ignores its input, so a pass there is a check but not proof. Defaults to
+     * true so receipts written before this distinction existed keep their original meaning.
+     */
+    val provesTransform: Boolean = true
 )
 
 /**
@@ -197,7 +230,8 @@ internal class SelfExtendingExtensionStore(context: Context) {
             testedHash = report.testedSourceSha256,
             userApproved = userApproved,
             autoActivateSafePython = ExtensionAutonomySettings.autoActivationEnabled(appContext),
-            runtime = target.runtime
+            runtime = target.runtime,
+            suiteProvesTransform = report.provesTransform
         )
         if (!allowed) return@synchronized false
         persist(current.map { if (it.id == id) it.copy(enabled = true, verified = true) else it })
@@ -211,7 +245,8 @@ internal class SelfExtendingExtensionStore(context: Context) {
                 testedHash = report.testedSourceSha256,
                 userApproved = approved,
                 autoActivateSafePython = ExtensionAutonomySettings.autoActivationEnabled(appContext),
-                runtime = version.runtime
+                runtime = version.runtime,
+                suiteProvesTransform = report.provesTransform
             )) return@synchronized false
         if (SelfExtendingExtensionPolicy.validateIdentity(version.id, version.displayName) != null ||
             SelfExtendingExtensionPolicy.validateSource(version.runtime, version.source) != null ||

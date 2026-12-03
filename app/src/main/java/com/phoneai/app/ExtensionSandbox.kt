@@ -24,6 +24,10 @@ internal class RestrictedPythonSandbox(private val run: (source: String, inputJs
         SelfExtendingExtensionPolicy
             .testSuiteProblem(testCases.map { render(it.opt("expect")) }, testCases.size)
             ?.let { return fail(it) }
+        // A weak suite may still run: it is a real check of the cases it names. It simply cannot earn
+        // activation, which is enforced where the report is spent rather than by refusing to measure.
+        val weakSuite = SelfExtendingExtensionPolicy
+            .suiteCanProveATransform(testCases.map { render(it.opt("expect")) }, testCases.size)
         var passed = 0
         for ((i, case) in testCases.withIndex()) {
             val input = case.opt("input")
@@ -37,7 +41,13 @@ internal class RestrictedPythonSandbox(private val run: (source: String, inputJs
             }
             passed++
         }
-        return ExtensionTestReport(true, hash, "$passed/${testCases.size} test cases passed in the restricted sandbox.")
+        val verdict = "$passed/${testCases.size} test cases passed in the restricted sandbox."
+        return ExtensionTestReport(
+            passed = true,
+            testedSourceSha256 = hash,
+            summary = if (weakSuite == null) verdict else "$verdict — but this suite cannot prove a transform: $weakSuite",
+            provesTransform = weakSuite == null
+        )
     }
 
     override fun execute(extension: GeneratedExtension, input: JSONObject, grantedCapabilities: Set<String>): JSONObject {

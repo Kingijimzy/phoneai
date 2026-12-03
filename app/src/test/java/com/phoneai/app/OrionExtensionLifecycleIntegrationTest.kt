@@ -168,6 +168,8 @@ class OrionExtensionLifecycleIntegrationTest {
             .put("id", id)
             .put("tests", JSONArray().put(
                 JSONObject().put("input", JSONObject().put("greeting", "hello")).put("expect", "echo:hello")
+            ).put(
+                JSONObject().put("input", JSONObject().put("greeting", "bye")).put("expect", "echo:bye")
             )))
         assertTrue("v2 extension_test should pass: $v2TestResult", v2TestResult.contains("SANDBOX TEST PASSED"))
 
@@ -240,6 +242,8 @@ class OrionExtensionLifecycleIntegrationTest {
         val prompts = mutableListOf<String>()
         val tested = executor.execute("extension_test", JSONObject().put("id", id).put("tests", JSONArray().put(
             JSONObject().put("input", JSONObject().put("greeting", "HELLO")).put("expect", "echo:HELLO")
+        ).put(
+            JSONObject().put("input", JSONObject().put("greeting", "BYE")).put("expect", "echo:BYE")
         )), { question -> prompts += question; false }, stopped)
         assertTrue(tested.orEmpty().contains("SANDBOX TEST PASSED"))
         assertTrue(tested.orEmpty().contains("AUTO-ACTIVATED"))
@@ -295,6 +299,8 @@ class OrionExtensionLifecycleIntegrationTest {
             .put("id", id)
             .put("tests", JSONArray().put(
                 JSONObject().put("input", JSONObject().put("values", JSONArray(listOf(2, 3)))).put("expect", 5)
+            ).put(
+                JSONObject().put("input", JSONObject().put("values", JSONArray(listOf(7)))).put("expect", 7)
             )))
         runTool("extension_enable", JSONObject().put("id", id))
 

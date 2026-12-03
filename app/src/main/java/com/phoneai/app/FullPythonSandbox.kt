@@ -25,6 +25,8 @@ internal class FullPythonSandbox(
         SelfExtendingExtensionPolicy
             .testSuiteProblem(testCases.map { render(it.opt("expect")) }, testCases.size)
             ?.let { return fail(it) }
+        val weakSuite = SelfExtendingExtensionPolicy
+            .suiteCanProveATransform(testCases.map { render(it.opt("expect")) }, testCases.size)
         var passed = 0
         val output = StringBuilder()
         for ((index, case) in testCases.withIndex()) {
@@ -40,7 +42,14 @@ internal class FullPythonSandbox(
             output.append(reply.optString("printed"))
             passed++
         }
-        return ExtensionTestReport(true, hash, "$passed/" + testCases.size + " test cases passed in full CPython.", output.toString())
+        val verdict = "$passed/" + testCases.size + " test cases passed in full CPython."
+        return ExtensionTestReport(
+            passed = true,
+            testedSourceSha256 = hash,
+            summary = if (weakSuite == null) verdict else verdict + " — but this suite cannot prove a transform: " + weakSuite,
+            output = output.toString(),
+            provesTransform = weakSuite == null
+        )
     }
 
     override fun execute(extension: GeneratedExtension, input: JSONObject, grantedCapabilities: Set<String>): JSONObject {
