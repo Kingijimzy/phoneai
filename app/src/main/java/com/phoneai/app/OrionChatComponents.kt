@@ -451,24 +451,24 @@ internal fun ChatBubble(
                         if ((primaryBlock as? OrionMessageBlock.Terminal)?.state == "running") TaskGlyph(OrionTaskMotion.Kind.CODE)
                         Text(
                             when (primaryBlock) {
-                                is OrionMessageBlock.Approval -> "APPROVAL REQUIRED"
-                                is OrionMessageBlock.Terminal -> "TERMINAL EXECUTION"
-                                is OrionMessageBlock.TaskReceipt -> "TASK RECEIPT"
-                                is OrionMessageBlock.GeneratedFile -> "GENERATED FILE"
-                                is OrionMessageBlock.ToolResult -> "TOOL RESULT"
-                                is OrionMessageBlock.Research -> "RESEARCH"
-                                is OrionMessageBlock.Thinking -> "WORK STATUS"
-                                is OrionMessageBlock.Image -> "IMAGE RESULT"
-                                is OrionMessageBlock.Preview -> "LIVE PREVIEW"
-                                is OrionMessageBlock.Chart -> "CHART"
-                                is OrionMessageBlock.Code -> "CODE OUTPUT"
+                                is OrionMessageBlock.Approval -> "Needs your approval"
+                                is OrionMessageBlock.Terminal -> "Running a command"
+                                is OrionMessageBlock.TaskReceipt -> "Task summary"
+                                is OrionMessageBlock.GeneratedFile -> "File created"
+                                is OrionMessageBlock.ToolResult -> "Tool result"
+                                is OrionMessageBlock.Research -> "Research"
+                                is OrionMessageBlock.Thinking -> "Working"
+                                is OrionMessageBlock.Image -> "Image"
+                                is OrionMessageBlock.Preview -> "Preview"
+                                is OrionMessageBlock.Chart -> "Chart"
+                                is OrionMessageBlock.Code -> "Writing code"
                                 else -> when (replyType) {
-                                    OrionReplyType.RESEARCH -> "RESEARCH"
-                                    OrionReplyType.CODE -> "CODE OUTPUT"
-                                    OrionReplyType.TASK -> "TASK UPDATE"
-                                    OrionReplyType.MCP -> "MCP TOOL RESULT"
-                                    OrionReplyType.DIAGRAM -> "VISUAL EXPLANATION"
-                                    OrionReplyType.NORMAL -> "ACTIVITY"
+                                    OrionReplyType.RESEARCH -> "Research"
+                                    OrionReplyType.CODE -> "Writing code"
+                                    OrionReplyType.TASK -> "Update"
+                                    OrionReplyType.MCP -> "Tool result"
+                                    OrionReplyType.DIAGRAM -> "Diagram"
+                                    OrionReplyType.NORMAL -> "Activity"
                                 }
                             },
                             color = when (primaryBlock) {
@@ -477,10 +477,10 @@ internal fun ChatBubble(
                                 is OrionMessageBlock.Terminal -> OrionUiPalette.secondaryText
                                 else -> if (replyType == OrionReplyType.NORMAL) ChatMint else OrionUiPalette.secondaryText
                             },
-                            fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp
+                            fontSize = 12.sp, fontWeight = FontWeight.Medium
                         )
                         Spacer(Modifier.weight(1f))
-                        Text("ORION", color = ChatMuted, fontSize = 8.sp, letterSpacing = 1.sp)
+                        // no brand tag: the assistant name already identifies the speaker
                         if (collapsible) Icon(if (openBlock) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = ChatMuted, modifier = Modifier.size(16.dp))
                     }
                     Spacer(Modifier.height(7.dp))
@@ -657,10 +657,10 @@ private fun ShellActivityCard(raw: String) {
     val code = transcript.code
     val output = transcript.output
     val title = when {
-        command.startsWith("python", true) -> "ORION PYTHON"
-        command.startsWith("write ", true) -> "ORION CODE"
-        command.startsWith("cat ", true) -> "ORION FILE"
-        else -> "ORION TERMINAL"
+        command.startsWith("python", true) -> "Running Python"
+        command.startsWith("write ", true) -> "Writing code"
+        command.startsWith("cat ", true) -> "Reading a file"
+        else -> "Running a command"
     }
     val stateColor = when {
         failed -> OrionUiPalette.danger
@@ -669,10 +669,10 @@ private fun ShellActivityCard(raw: String) {
         else -> OrionUiPalette.secondaryText
     }
     val stateLabel = when {
-        failed -> "FAILED"
-        running -> "RUNNING"
-        transcript.phase in setOf("COMPLETE", "DONE", "SUCCESS") -> "DONE"
-        else -> transcript.phase
+        failed -> "Didn't work"
+        running -> "In progress"
+        transcript.phase in setOf("COMPLETE", "DONE", "SUCCESS") -> "Done"
+        else -> OrionActivityWords.status(transcript.phase)
     }
     val clipboard = LocalClipboardManager.current
     var expanded by remember(raw) { mutableStateOf(false) }
@@ -690,7 +690,7 @@ private fun ShellActivityCard(raw: String) {
             Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(stateColor))
             Text(title, color = ChatCopy, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
             Spacer(Modifier.weight(1f))
-            Text(stateLabel, color = stateColor, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text(stateLabel, color = stateColor, fontSize = 11.sp)
             Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = ChatMuted, modifier = Modifier.size(16.dp))
         }
         if (!open) Text(command.take(100), color = ChatMuted, fontSize = 11.sp, fontFamily = mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -752,32 +752,24 @@ private fun ShellActivityCard(raw: String) {
 private fun BrowserActivityCard(raw: String, onOpenBrowser: (String?) -> Unit) {
     val failed = raw.startsWith("[BROWSER:FAILED]")
     val url = Regex("(?m)^URL: (https?://\\S+)").find(raw)?.groupValues?.getOrNull(1).orEmpty()
-    val result = raw.substringAfter("RESULT:", "").trim().take(700)
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .background(OrionUiPalette.panel).border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(12.dp))
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    val result = OrionChatFlood.cleanResult(raw.substringAfter("RESULT:", "").trim().take(700))
+    val hasUrl = url.startsWith("https://") || url.startsWith("http://")
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(OrionUiPalette.panel)
+            .then(if (hasUrl) Modifier.clickable { onOpenBrowser(url) } else Modifier)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Icon(Icons.Rounded.Public, contentDescription = null, tint = OrionUiPalette.secondaryText, modifier = Modifier.size(16.dp))
-            Text("ORION BROWSER", color = ChatCopy, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
-            Spacer(Modifier.weight(1f))
-            Text(if (failed) "FAILED" else "PAGE ACTIVITY", color = if (failed) OrionUiPalette.danger else OrionUiPalette.secondaryText, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-        }
-        if (url.startsWith("https://") || url.startsWith("http://")) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Rounded.Public, contentDescription = null, tint = ChatMuted, modifier = Modifier.size(13.dp))
-                Text(url, color = ChatMuted, fontSize = 10.sp, maxLines = 1, modifier = Modifier.weight(1f))
-                Text("OPEN", color = ChatCopy, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(OrionUiPalette.raised).clickable { onOpenBrowser(url) }.padding(horizontal = 9.dp, vertical = 6.dp))
-            }
+        Icon(Icons.Rounded.Public, contentDescription = null, tint = if (failed) OrionUiPalette.danger else OrionUiPalette.secondaryText, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(if (hasUrl) OrionActivityWords.site(url) else "Browsing", color = ChatCopy, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                "Page activity is summarised here to keep the conversation light. Open the page for interactive controls.",
-                color = OrionUiPalette.muted, fontSize = 10.sp, lineHeight = 14.sp
+                if (failed) "Couldn't open this page" + result.takeIf { it.isNotBlank() }?.let { ": " + it.take(90) }.orEmpty()
+                else result.takeIf { it.isNotBlank() }?.take(110) ?: "Reading the page…",
+                color = ChatMuted, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
             )
         }
-        OrionChatFlood.cleanResult(result).takeIf { it.isNotBlank() }?.let { Text(it.take(600), color = ChatMuted, fontSize = 11.sp, lineHeight = 16.sp, maxLines = 6, overflow = TextOverflow.Ellipsis) }
     }
 }
 
@@ -815,10 +807,10 @@ private fun ToolActivityCard(raw: String) {
         else -> CompanionMood.Mood.CALM
     }
     val title = when {
-        warning -> "RISK WARNING"
-        result -> "TOOL RESULT"
-        marker.startsWith("[TOOL:") -> "TOOL ACTIVITY"
-        else -> "ORION EVENT"
+        warning -> "Needs your approval"
+        result -> "Tool result"
+        marker.startsWith("[TOOL:") -> "Using a tool"
+        else -> "Activity"
     }
     val accent = when {
         failed -> OrionUiPalette.danger
@@ -903,39 +895,39 @@ private fun TaskActivityCard(raw: String) {
     val recovering = state == "RECOVER"
     val detail = raw.substringAfter("\n", raw).trim()
     val label = when {
-        failed -> "STEP FAILED"
-        running -> "STEP RUNNING"
-        blocked -> "WAITING · NEEDS ATTENTION"
-        cancelled -> "TASK CANCELLED"
-        recovering -> "RECOVERING · REPLANNING"
-        state == "APPROVAL" -> "RISK WARNING · CONTINUING"
-        state == "APPROVED" -> "CONTINUING"
-        state == "DENIED" -> "ACTION FAILED"
-        state == "PLANNED" -> "PLAN"
-        state == "PLAN" -> "PLANNING"
-        state == "CHECK_CAPABILITIES" -> "CHECKING CAPABILITIES"
-        state == "AUTHORIZE" -> "CHECKING PLATFORM ACCESS"
-        state == "VERIFY" -> "VERIFYING OUTCOME"
-        state == "COMPLETE" -> "TASK COMPLETE"
-        state == "RECORD" -> "RECORDING OUTCOME"
-        state == "RESULT" -> "STEP RESULT"
-        else -> "TASK UPDATE"
+        failed -> "Step didn't work"
+        running -> "Working on a step"
+        blocked -> "Waiting for you"
+        cancelled -> "Stopped"
+        recovering -> "Trying another way"
+        state == "APPROVAL" -> "Continuing with care"
+        state == "APPROVED" -> "Continuing"
+        state == "DENIED" -> "Action didn't go through"
+        state == "PLANNED" -> "Plan"
+        state == "PLAN" -> "Planning"
+        state == "CHECK_CAPABILITIES" -> "Checking what's available"
+        state == "AUTHORIZE" -> "Checking access"
+        state == "VERIFY" -> "Checking the result"
+        state == "COMPLETE" -> "Done"
+        state == "RECORD" -> "Saving what happened"
+        state == "RESULT" -> "Step finished"
+        else -> "Update"
     }
     val accent = if (failed || blocked) OrionUiPalette.danger else OrionUiPalette.secondaryText
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-            .background(OrionUiPalette.panel).border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(10.dp))
-            .padding(horizontal = 10.dp, vertical = 9.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .background(OrionUiPalette.panel)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(9.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Icon(
             if (failed || cancelled) Icons.Rounded.Stop else if (running || recovering) Icons.Rounded.Bolt else Icons.Rounded.TaskAlt,
             contentDescription = null, tint = accent, modifier = Modifier.size(16.dp)
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(label, color = ChatCopy, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
-            Text(detail.take(if (state == "PLANNED") 560 else 300), color = ChatMuted, fontSize = 11.sp, lineHeight = 15.sp)
+            Text(label, color = ChatCopy, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(OrionActivityWords.cleanNote(detail).take(if (state == "PLANNED") 560 else 300), color = ChatMuted, fontSize = 12.sp, lineHeight = 17.sp)
         }
     }
 }

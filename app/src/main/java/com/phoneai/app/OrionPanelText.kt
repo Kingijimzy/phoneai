@@ -30,10 +30,10 @@ internal object OrionPanelText {
     fun stepsLabel(done: Int, total: Int): String = if (total == 0) "" else "$done of $total step${if (total == 1) "" else "s"}"
 
     fun chip(done: Int, total: Int, failed: Int, running: Boolean): String = when {
-        running -> "RUNNING"
-        failed > 0 && failed == total -> "FAILED"
-        failed > 0 -> "PARTIAL"
-        total > 0 -> "COMPLETED"
+        running -> "Working"
+        failed > 0 && failed == total -> "Didn't work"
+        failed > 0 -> "Partly done"
+        total > 0 -> "Done"
         else -> ""
     }
 }

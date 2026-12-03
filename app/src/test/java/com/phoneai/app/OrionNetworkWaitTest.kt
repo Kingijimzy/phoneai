@@ -23,4 +23,11 @@ class OrionNetworkWaitTest {
         assertTrue(t.contains("internet is up") && t.contains("Only one provider"))
         assertFalse(OrionNetworkWait.explain(true, "x. Tried 3 provider(s)").contains("Only one provider"))
     }
+
+    @Test fun emptyReplyIsNotBlamedOnTheNetwork() {
+        val text = OrionNetworkWait.explain(true, "deepseek: selected model x returned an empty response; Auto-switch is off, so Orion kept the selected model.")
+        org.junit.Assert.assertFalse(text.contains("could not be reached"))
+        org.junit.Assert.assertTrue(text.contains("Auto-switch"))
+    }
 }
+

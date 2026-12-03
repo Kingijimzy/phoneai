@@ -38,6 +38,30 @@ internal object OrionSiteServer {
         return if (f.path == rootCanon.path || f.path.startsWith(rootCanon.path + File.separator)) f else null
     }
 
+    /**
+     * Pure: a local page the model named instead of a URL ("/workspace/site/index.html", "file:///...", "site/index.html").
+     * Returns the folder to serve and the page inside it, or null when [raw] is a web address or names nothing that exists.
+     */
+    internal fun localTarget(raw: String, workspace: File): Pair<File, String>? {
+        val t = raw.trim().removePrefix("file://")
+        if (t.isBlank() || t.startsWith("http://", true) || t.startsWith("https://", true)) return null
+        val mapped = when {
+            t == "/workspace" || t.startsWith("/workspace/") -> File(workspace, t.removePrefix("/workspace").trimStart('/'))
+            t.startsWith("/") -> File(t)
+            else -> File(workspace, t)
+        }
+        val f = runCatching { mapped.canonicalFile }.getOrNull() ?: return null
+        return when {
+            f.isFile -> (f.parentFile ?: return null) to f.name
+            f.isDirectory -> f to ""
+            else -> null
+        }
+    }
+
+    /** Pure: the URL to open for [page] under a served root URL. */
+    internal fun pageUrl(rootUrl: String, page: String): String =
+        if (page.isBlank() || page == "index.html") rootUrl else rootUrl.trimEnd('/') + "/" + page
+
     /** Pure: the port when [url] points at this phone's loopback, else null. */
     internal fun loopbackPort(url: String): Int? = runCatching {
         val u = java.net.URI(url.trim())

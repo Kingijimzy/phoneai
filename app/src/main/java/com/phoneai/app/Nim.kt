@@ -18,6 +18,8 @@ internal class Nim internal constructor(private val ctx: Context, private val co
     // Structured tool calls are scoped to one synchronous chatTurn invocation.
     private val activeNativeTools = ThreadLocal<List<ToolDefinition>?>()
     private val nativeToolCalls = ThreadLocal<List<OrionModelToolCall>>()
+    /** True on the waiting rounds after every provider was busy: no first-token cutoff, so a slow answer can land. */
+    private val patientRound = ThreadLocal.withInitial { false }
 
     companion object {
         /** provider id -> time (ms) until which it is skipped (rate limited or bad key) */
@@ -421,7 +423,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
         val firstByteSeen = java.util.concurrent.atomic.AtomicBoolean(false)
         val watchdogDone = java.util.concurrent.atomic.AtomicBoolean(false)
         val deadlineHit = java.util.concurrent.atomic.AtomicBoolean(false)
-        if (firstTokenDeadlineMs > 0) {
+        if (firstTokenDeadlineMs > 0 && !patientRound.get()) {
             Thread {
                 try { Thread.sleep(firstTokenDeadlineMs) } catch (_: InterruptedException) { return@Thread }
                 if (!firstByteSeen.get() && !watchdogDone.get()) {
@@ -498,6 +500,10 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                                 if (finish.isNotBlank() && finish != "null") streamFinishReason = finish
                                 val d = choice?.optJSONObject("delta")
                                 toolAcc.feed(d?.optJSONArray("tool_calls"))
+                                d?.let { dd ->
+                                    val thought = dd.optString("reasoning_content", "").ifEmpty { dd.optString("reasoning", "") }
+                                    if (thought.isNotEmpty() && thought != "null") OrionThoughts.append(thought)
+                                }
                                 d?.optString("content", "")?.takeIf { it != "null" } ?: ""
                             }
                         }
@@ -1052,6 +1058,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
         }
         // A provider known to be out of credit or without a chat model goes last: working routes answer first.
         val order = if ((deadUntil[primary.id] ?: 0L) > now && backups.isNotEmpty()) backups + primary else listOf(primary) + backups
+        fun runOnce(): String {
         for ((i, p) in order.withIndex()) {
             try {
                 return attempt(p, i < order.size - 1)
@@ -1076,6 +1083,28 @@ internal class Nim internal constructor(private val ctx: Context, private val co
             }
         }
         throw RuntimeException(failures.joinToString(" | "))
+        }
+        // Every provider failing only because it is busy, slow or rate limited is a reason to wait, not to give up.
+        patientRound.set(false)
+        var round = 0
+        var waited = 0L
+        while (true) {
+            try {
+                return runOnce()
+            } catch (e: RuntimeException) {
+                if (cancelled || emitted.get()) throw e
+                val busy = failures.isNotEmpty() && failures.all { OrionProviderPatience.isBusyFailure(it) } && OrionNetworkWait.isOnline(ctx)
+                val pause = if (busy) OrionProviderPatience.delayMs(round, waited) else 0L
+                if (pause <= 0L) throw e
+                onStatus?.invoke("The provider is busy or slow. Waiting ${pause / 1000}s, then trying again...")
+                try {
+                    var slept = 0L
+                    while (slept < pause && !cancelled) { Thread.sleep(500); slept += 500 }
+                } catch (_: InterruptedException) { Thread.currentThread().interrupt(); throw e }
+                if (cancelled) throw RuntimeException("Stopped.", e)
+                waited += pause; round++; patientRound.set(true); failures.clear()
+            }
+        }
     }
 
     private fun chatOne(
@@ -1215,11 +1244,10 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                 null
             } catch (e: java.io.IOException) {
                 if (cancelled) throw RuntimeException("Stopped.")
-                cooldown[p.id] = System.currentTimeMillis() + (if (p.noKey) 30000L else 8000L)
-                throw AiException(
-                    if (p.noKey) "${p.label}: not running. In Termux run: ollama serve"
-                    else "${p.label}: cannot connect (${e.javaClass.simpleName}). Check internet."
-                )
+                val kind = OrionProviderFailure.classify(e, OrionNetworkWait.isOnline(ctx))
+                cooldown[p.id] = System.currentTimeMillis() + (if (p.noKey) 30000L else if (kind == OrionProviderFailure.Kind.BUSY) 15000L else 8000L)
+                if (p.noKey) throw AiException("${p.label}: not running. In Termux run: ollama serve")
+                throw AiException(OrionProviderFailure.message(p.label, e, kind), OrionProviderFailure.status(kind))
             }
             if (r != null && r.code in 200..299) OrionReasoningReceipt.acceptPending(ctx)
             if (r != null && !OrionReasoningEffort.isBlacklisted(ctx, p.id, model) &&
@@ -1252,7 +1280,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                 throw AiException(
                     if (p.id == "nvidia")
                         "NVIDIA timed out waiting for $model. The request was sent, but no response arrived in time. Check NVIDIA model access/status and try again."
-                    else "${p.label}: request timed out. Retry later or use the one configured backup.",
+                    else "${p.label}: the provider is slow or busy and gave no answer in time. Your internet is fine.",
                     504
                 )
             }
@@ -1331,6 +1359,14 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                 // Retired catalog models must never be persisted as the provider's active choice.
                 // Put distinct known fallbacks immediately after the failed model so quota-saver mode
                 // still makes a real recovery attempt instead of failing on a single stale default.
+                if (!Prefs.autoSwitch(ctx) && !refilled) {
+                    // Auto-switch is off, so never change the model: a free model returning nothing is usually a blip, so ask it once more.
+                    refilled = true
+                    tried.remove(model)
+                    queue.add(0, model)
+                    onStatus?.invoke("${p.label} returned nothing; asking the same model once more...")
+                    continue
+                }
                 if (Prefs.autoSwitch(ctx) && !refilled) {
                     refilled = true
                     val backups = candidates(p, vision).filter { it != model && it !in tried }
