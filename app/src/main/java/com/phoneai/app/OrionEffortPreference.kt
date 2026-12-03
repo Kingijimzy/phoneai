@@ -71,12 +71,16 @@ internal object OrionEffortPreference {
     fun describe(context: Context, providerId: String, model: String): String {
         val support = OrionReasoningEffort.supportFor(providerId, model, context)
         if (support.levels.isEmpty()) return "Effort: not available — ${support.source}"
+        // A level this exact model refused is reported as such, so a choice that did not stick is
+        // never left looking like it did.
+        val refused = OrionReasoningReceipt.rejectedFor(context, providerId, model)
+        val note = if (refused.isEmpty()) "" else " · refused here: ${refused.joinToString("/")}"
         val supported = support.levels
         if (!support.confirmed) {
             // Be explicit that this is a probe, not a promise. The first real request settles it.
             return "Effort: ${supported.joinToString("/") { it.wire }} (unconfirmed) · yours: " +
                 (forced(context, providerId, model)?.wire ?: "auto") +
-                " · sent as a trial; a provider error steps it down and remembers"
+                " · sent as a trial; a provider error steps it down and remembers" + note
         }
         val levels = supported.joinToString("/") { it.wire }
         val forced = forced(context, providerId, model)
@@ -84,7 +88,7 @@ internal object OrionEffortPreference {
         val receipt = OrionReasoningReceipt.accepted(context)
         val accepted = if (receipt != null && receipt.provider.equals(providerId, true) && receipt.model == model)
             "last accepted: ${receipt.level.wire}" else "no accepted level yet"
-        return "Effort: $levels · yours: $choice · $accepted"
+        return "Effort: $levels · yours: $choice · $accepted" + note
     }
 
     fun options(context: Context, providerId: String, model: String): List<OrionReasoningEffort.Level?> {
