@@ -17,9 +17,17 @@ class OrionReasoningEffortTest {
         assertTrue(levels != null && levels.contains(OrionReasoningEffort.Level.MAX))
     }
 
-    @Test fun unknownProviderModelSendsNothing() {
-        assertNull(OrionReasoningEffort.capabilityFor("ollama", "llama3"))
+    @Test fun aPlainModelWithoutReasoningAdvertisingSendsNothing() {
+        // deepseek-chat is a fast chat model with no thinking mode; it must not receive the parameter.
         assertNull(OrionReasoningEffort.capabilityFor("deepseek", "deepseek-chat"))
+        assertNull(OrionReasoningEffort.capabilityFor("groq", "llama-3.3-70b"))
+    }
+
+    @Test fun localRuntimesAreNeverSentAnEffortParameter() {
+        // A local llama endpoint has no concept of reasoning_effort; probing it is noise.
+        assertNull(OrionReasoningEffort.capabilityFor("local", "llama3.2:3b"))
+        assertNull(OrionReasoningEffort.capabilityFor("ollama", "deepseek-r1:7b"))
+        assertTrue(OrionReasoningEffort.supportFor("local", "llama3.2:3b", null).confirmed)
     }
 
     @Test fun consequentialWorkAsksForMaxAndRoutineChatStaysCheap() {
@@ -63,9 +71,9 @@ class OrionReasoningEffortTest {
         assertEquals(0L, OrionFirstTokenDeadline.deadlineMs(6000.0, false, false, 180000, OrionReasoningEffort.Level.MAX))
     }
 
-    @Test fun anUnknownRouterModelIsProbedInsteadOfDeclaredUnsupported() {
-        val support = OrionReasoningEffort.supportFor("openrouter", "some/new-thinking-model", null)
-        assertTrue("unknown models must be tried, not refused", support.levels.isNotEmpty())
+    @Test fun anUnknownHostedThinkingModelIsProbedInsteadOfDeclaredUnsupported() {
+        val support = OrionReasoningEffort.supportFor("openrouter", "acme/thinking-v9", null)
+        assertTrue("a hosted thinking model must be tried, not refused", support.levels.isNotEmpty())
         assertFalse(support.confirmed)
     }
 
@@ -76,6 +84,9 @@ class OrionReasoningEffortTest {
 
     @Test fun knownModelsAreReportedAsConfirmed() {
         assertTrue(OrionReasoningEffort.supportFor("deepseek", "deepseek-reasoner", null).confirmed)
+        // A router is per-model: recognising deepseek through it is knowledge, an arbitrary
+        // model through the same router is only a guess.
+        assertTrue(OrionReasoningEffort.supportFor("openrouter", "deepseek/deepseek-r1", null).confirmed)
     }
 
     @Test fun blankModelSendsNothing() {
@@ -87,5 +98,10 @@ class OrionReasoningEffortTest {
         assertEquals("high", OrionReasoningEffort.wireFor("openai", OrionReasoningEffort.Level.MAX))
         assertEquals("max", OrionReasoningEffort.wireFor("deepseek", OrionReasoningEffort.Level.MAX))
         assertEquals("low", OrionReasoningEffort.wireFor("openai", OrionReasoningEffort.Level.LOW))
+    }
+
+    @Test fun aHostedModelWithoutReasoningAdvertisingIsNotProbed() {
+        // gpt-4.1-mini predates the effort parameter; sending it would be invented traffic.
+        assertNull(OrionReasoningEffort.capabilityFor("openai", "gpt-4.1-mini"))
     }
 }

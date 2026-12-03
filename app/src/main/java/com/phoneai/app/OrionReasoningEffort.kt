@@ -44,6 +44,11 @@ internal object OrionReasoningEffort {
             }
         }
         known(id, m)?.let { return Support(it, true, "known to ${prettyProvider(providerId)}") }
+        // Do not spray the parameter at raw local runtimes: quotation marks differ, and a local
+        // llama endpoint has no idea what reasoning_effort means. Probe only where it can exist.
+        if (!canProbe(providerId, m)) {
+            return Support(emptyList(), true, "${prettyProvider(providerId)} does not publish an effort setting")
+        }
         return Support(probe(m), false, "unconfirmed — the strongest level is tried on the next request")
     }
 
@@ -68,9 +73,28 @@ internal object OrionReasoningEffort {
         id == "groq" && (m.contains("gpt-oss") || m.contains("qwen3") || m.contains("reasoning")) ->
             listOf(Level.LOW, Level.MEDIUM, Level.HIGH)
         id == "gemini" && (m.contains("flash") || m.contains("pro")) -> listOf(Level.MEDIUM, Level.HIGH)
-        id == "openrouter" -> listOf(Level.HIGH, Level.MAX)
-        id == "opencode-zen" -> listOf(Level.MEDIUM, Level.HIGH, Level.MAX)
+        // Routers are per-model, not per-provider: a specific family we recognise is known, an
+        // arbitrary one falls through to the probe rather than being vouched for blanket-wise.
+        id == "openrouter" && (m.contains("deepseek") || m.contains("o3") || m.contains("gpt-5")) ->
+            listOf(Level.HIGH, Level.MAX)
+        id == "opencode-zen" && (m.contains("gpt-6") || m.contains("thinking")) ->
+            listOf(Level.MEDIUM, Level.HIGH, Level.MAX)
         else -> null
+    }
+
+    /**
+     * Whether trying the parameter on this pair is worth a request. Local runtimes and providers we
+     * know ignore it are excluded; anything hosted and OpenAI-compatible may still accept it.
+     */
+    private fun canProbe(providerId: String, model: String): Boolean {
+        val id = providerId.lowercase()
+        if (id == "local" || id == "ollama" || id == "lmstudio") return false
+        val base = Providers.all.firstOrNull { it.id.equals(id, true) }?.base.orEmpty().lowercase()
+        if (base.contains("127.0.0.1") || base.contains("localhost") || base.contains("10.0.2.2")) return false
+        // A hosted model that never advertises reasoning is not worth an invented parameter.
+        val thinks = listOf("reason", "think", "r1", "o1", "o3", "o4", "deepseek", "qwq", "qwen3", "v4",
+            "gpt-5", "gpt-6", "gpt-7", "nemotron-3-ultra", "magistral").any { model.contains(it) }
+        return thinks
     }
 
     /**
@@ -78,9 +102,11 @@ internal object OrionReasoningEffort {
      * gets High, because a rejected High is cheap to detect and a never-sent High teaches nothing.
      */
     private fun probe(m: String): List<Level> {
-        val thinks = listOf("reason", "think", "r1", "o3", "o4", "deepseek", "qwq", "v4", "gpt-5", "gpt-6")
+        // canProbe() has already established this model advertises reasoning, so the strongest
+        // level is a fair thing to ask for and a refusal steps down from there.
+        val maxWorthy = listOf("deepseek", "r1", "o3", "o4", "v4", "gpt-5", "gpt-6", "gpt-7", "qwq", "ultra")
             .any { m.contains(it) }
-        return if (thinks) listOf(Level.HIGH, Level.MAX) else listOf(Level.HIGH)
+        return if (maxWorthy) listOf(Level.HIGH, Level.MAX) else listOf(Level.HIGH)
     }
 
     /** Levels this provider/model pair is known to accept. Null only when nothing can be sent. */
