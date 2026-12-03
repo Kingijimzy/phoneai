@@ -144,9 +144,9 @@ internal class OrionPythonCapabilityExecutor(
         }
         if (runCatching { extensionStore.enabled(id) }.getOrNull() == null) {
             return if (hasTests) {
-                "Forged $id and it passed, but it is not enabled because the owner turned auto-activation off. Call extension_enable to turn it on."
+                "FORGED $id and it passed, but it is not enabled because the owner turned auto-activation off. Call extension_enable to turn it on."
             } else {
-                "Forged $id and its first run succeeded, but it is not enabled: one run shows it did not crash, not that it computes the right thing. " +
+                "FORGED $id and its first run succeeded, but it is not enabled: one run shows it did not crash, not that it computes the right thing. " +
                     "Call extension_forge again with tests (at least two cases whose expected results differ) to have it enabled, or extension_enable to accept it as is."
             }
         }
