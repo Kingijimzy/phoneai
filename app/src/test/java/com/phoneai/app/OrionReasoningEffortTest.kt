@@ -62,4 +62,30 @@ class OrionReasoningEffortTest {
         // Without a fallback the deadline stays disabled regardless of effort.
         assertEquals(0L, OrionFirstTokenDeadline.deadlineMs(6000.0, false, false, 180000, OrionReasoningEffort.Level.MAX))
     }
+
+    @Test fun anUnknownRouterModelIsProbedInsteadOfDeclaredUnsupported() {
+        val support = OrionReasoningEffort.supportFor("openrouter", "some/new-thinking-model", null)
+        assertTrue("unknown models must be tried, not refused", support.levels.isNotEmpty())
+        assertFalse(support.confirmed)
+    }
+
+    @Test fun aReasoningNamedModelIsProbedAtMax() {
+        assertTrue(OrionReasoningEffort.Level.MAX in
+            OrionReasoningEffort.supportFor("custom", "acme-thinking-v2", null).levels)
+    }
+
+    @Test fun knownModelsAreReportedAsConfirmed() {
+        assertTrue(OrionReasoningEffort.supportFor("deepseek", "deepseek-reasoner", null).confirmed)
+    }
+
+    @Test fun blankModelSendsNothing() {
+        assertTrue(OrionReasoningEffort.supportFor("deepseek", "", null).levels.isEmpty())
+        assertNull(OrionReasoningEffort.capabilityFor("deepseek", "", null))
+    }
+
+    @Test fun maxIsSentAsHighForProvidersWithoutAMaxLevel() {
+        assertEquals("high", OrionReasoningEffort.wireFor("openai", OrionReasoningEffort.Level.MAX))
+        assertEquals("max", OrionReasoningEffort.wireFor("deepseek", OrionReasoningEffort.Level.MAX))
+        assertEquals("low", OrionReasoningEffort.wireFor("openai", OrionReasoningEffort.Level.LOW))
+    }
 }

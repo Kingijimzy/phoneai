@@ -1225,13 +1225,25 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                     else "${p.label}: cannot connect (${e.javaClass.simpleName}). Check internet."
                 )
             }
-            if (r != null && r.code in 200..299) OrionReasoningReceipt.acceptPending(ctx)
-            if (r != null && !OrionReasoningEffort.isBlacklisted(ctx, p.id, model) &&
-                OrionReasoningEffort.isParamRejection(r.code, r.body)) {
-                // The provider does not accept the explicit effort; remember that and retry once
-                // without it rather than failing the owner's request for a preference.
-                OrionReasoningEffort.blacklist(ctx, p.id, model)
-                lastNote = "$model rejected reasoning_effort; retrying without it"
+            if (r != null && r.code in 200..299) {
+                OrionReasoningReceipt.acceptPending(ctx)
+                // Raise this model's proven ceiling: the level that just worked is now a fact.
+                OrionReasoningEffort.inFlightLevel(ctx)?.let { level ->
+                    OrionReasoningReceipt.rememberAccepted(ctx, p.id, model, level)
+                }
+            }
+            if (r != null && OrionReasoningEffort.isParamRejection(r.code, r.body)) {
+                // The provider does not accept this effort value. Downgrade that one level for this
+                // model and retry, rather than killing effort support for the model forever.
+                val rejectedLevel = OrionReasoningEffort.inFlightLevel(ctx)
+                OrionReasoningReceipt.clearPending(ctx)
+                if (rejectedLevel != null) {
+                    OrionReasoningReceipt.rememberRejected(ctx, p.id, model, rejectedLevel)
+                    lastNote = "$model rejected ${rejectedLevel.wire} effort; retrying one level lower"
+                } else {
+                    OrionReasoningEffort.blacklist(ctx, p.id, model)
+                    lastNote = "$model rejected reasoning_effort; retrying without it"
+                }
                 continue
             }
             if (r == null) {

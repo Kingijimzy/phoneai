@@ -19,22 +19,84 @@ internal object OrionReasoningEffort {
 
     enum class Level(val wire: String) { LOW("low"), MEDIUM("medium"), HIGH("high"), MAX("max") }
 
-    /** Levels this provider/model pair is known to accept. Null means "do not send anything". */
-    fun capabilityFor(providerId: String, model: String, context: Context? = null): List<Level>? {
+    /**
+     * What we believe this provider/model accepts, and whether that belief is proven.
+     *
+     * The old version only recognised four hardcoded pairs and returned null for everything else, so
+     * a model that really does offer Max reported "not exposed" and no parameter was ever sent. The
+     * default is now to try: an unproven model gets the strongest level offered, the provider's own
+     * 400 is what proves it does not want it, and an accepted level is remembered as fact.
+     */
+    data class Support(val levels: List<Level>, val confirmed: Boolean, val source: String)
+
+    fun supportFor(providerId: String, model: String, context: Context? = null): Support {
         val id = providerId.lowercase()
         val m = model.lowercase()
-        if (m.isBlank()) return null
-        if (context != null && isBlacklisted(context, providerId, model)) return null
+        if (m.isBlank()) return Support(emptyList(), false, "no model chosen")
+        if (context != null && isBlacklisted(context, providerId, model)) {
+            return Support(emptyList(), true, "this model returned an error for the effort parameter")
+        }
+        // Proof beats table: once the provider has accepted a level, that is the strongest evidence.
+        if (context != null) {
+            OrionReasoningReceipt.acceptedFor(context, providerId, model)?.let { accepted ->
+                val upTo = Level.values().filter { order.indexOf(it) <= order.indexOf(accepted) }
+                return Support(upTo, true, "accepted by ${prettyProvider(providerId)} on this device")
+            }
+        }
+        known(id, m)?.let { return Support(it, true, "known to ${prettyProvider(providerId)}") }
+        return Support(probe(m), false, "unconfirmed — the strongest level is tried on the next request")
+    }
+
+    private val order = listOf(Level.LOW, Level.MEDIUM, Level.HIGH, Level.MAX)
+
+    private fun prettyProvider(providerId: String): String =
+        Providers.all.firstOrNull { it.id.equals(providerId, true) }?.label ?: providerId
+
+    /**
+     * Models we can name with confidence. Everything absent from this table is still tried rather
+     * than declared impossible: routers like OpenRouter pass the parameter straight through, and a
+     * provider adding support should not need an app release to be noticed.
+     */
+    private fun known(id: String, m: String): List<Level>? = when {
+        id == "openai" && (m.startsWith("o1") || m.startsWith("o3") || m.startsWith("o4") ||
+            m.startsWith("gpt-5") || m.startsWith("gpt-6") || m.startsWith("gpt-7")) ->
+            listOf(Level.LOW, Level.MEDIUM, Level.HIGH)
+        id == "deepseek" && (m.contains("reasoner") || m.contains("r1") || m.contains("v4") || m.contains("think")) ->
+            listOf(Level.HIGH, Level.MAX)
+        id == "nvidia" && (m.contains("deepseek") || m.contains("nemotron-3-ultra")) ->
+            listOf(Level.HIGH, Level.MAX)
+        id == "groq" && (m.contains("gpt-oss") || m.contains("qwen3") || m.contains("reasoning")) ->
+            listOf(Level.LOW, Level.MEDIUM, Level.HIGH)
+        id == "gemini" && (m.contains("flash") || m.contains("pro")) -> listOf(Level.MEDIUM, Level.HIGH)
+        id == "openrouter" -> listOf(Level.HIGH, Level.MAX)
+        id == "opencode-zen" -> listOf(Level.MEDIUM, Level.HIGH, Level.MAX)
+        else -> null
+    }
+
+    /**
+     * Best guess for an unclassified model. Names that advertise thinking get Max; everything else
+     * gets High, because a rejected High is cheap to detect and a never-sent High teaches nothing.
+     */
+    private fun probe(m: String): List<Level> {
+        val thinks = listOf("reason", "think", "r1", "o3", "o4", "deepseek", "qwq", "v4", "gpt-5", "gpt-6")
+            .any { m.contains(it) }
+        return if (thinks) listOf(Level.HIGH, Level.MAX) else listOf(Level.HIGH)
+    }
+
+    /** Levels this provider/model pair is known to accept. Null only when nothing can be sent. */
+    fun capabilityFor(providerId: String, model: String, context: Context? = null): List<Level>? =
+        supportFor(providerId, model, context).levels.takeIf { it.isNotEmpty() }
+
+    /**
+     * The wire value for a level. OpenAI rejects "max" and calls its top level "high", so the
+     * strongest level has to be translated per provider rather than sent verbatim.
+     */
+    fun wireFor(providerId: String, level: Level): String {
+        val id = providerId.lowercase()
         return when {
-            id == "openai" && (m.startsWith("o1") || m.startsWith("o3") || m.startsWith("o4") || m.startsWith("gpt-5")) ->
-                listOf(Level.LOW, Level.MEDIUM, Level.HIGH)
-            id == "deepseek" && (m.contains("reasoner") || m.contains("v4")) ->
-                listOf(Level.HIGH, Level.MAX)
-            id == "openrouter" && (m.contains("deepseek") || m.contains("o3") || m.contains("gpt-5")) ->
-                listOf(Level.HIGH, Level.MAX)
-            id == "nvidia" && m.contains("deepseek-v4") ->
-                listOf(Level.HIGH, Level.MAX)
-            else -> null
+            level == Level.MAX && (id == "openai" || id == "groq" || id == "gemini") -> "high"
+            level == Level.MAX && id == "deepseek" -> "max"
+            else -> level.wire
         }
     }
 
@@ -70,15 +132,21 @@ internal object OrionReasoningEffort {
         payload: String,
         hasTools: Boolean
     ): String {
-        val supported = capabilityFor(providerId, model, context) ?: return payload
+        val support = supportFor(providerId, model, context)
+        val supported = support.levels
+        if (supported.isEmpty()) return payload
+        // Skip levels this model already pushed back on, so a known-bad request is not retried forever.
+        val rejected = OrionReasoningReceipt.rejectedFor(context, providerId, model)
+        val usable = supported.filter { wireFor(providerId, it) !in rejected }
+        if (usable.isEmpty()) return payload
         // The owner's explicit choice wins over the automatic policy, but only within what the
         // provider actually accepts.
-        val level = OrionEffortPreference.forced(context, providerId, model)?.takeIf { it in supported }
-            ?: choose(tier, consequential = hasTools, supported = supported)
+        val level = OrionEffortPreference.forced(context, providerId, model)?.takeIf { it in usable }
+            ?: choose(tier, consequential = hasTools, supported = usable)
             ?: return payload
         return runCatching {
             val body = JSONObject(payload)
-            body.put("reasoning_effort", level.wire)
+            body.put("reasoning_effort", wireFor(providerId, level))
             OrionReasoningReceipt.pending(context, providerId, model, level)
             body.toString()
         }.getOrDefault(payload)
@@ -119,8 +187,9 @@ internal object OrionReasoningEffort {
             "REASONING EFFORT: ${accepted.level.wire.uppercase()} was accepted by ${accepted.provider} for ${accepted.model} on the last request. " +
                 "You may state that level plainly. Never claim a different or higher level, and never claim Max when the provider did not accept it."
         } else {
-            "REASONING EFFORT: no provider has accepted an explicit effort level yet. Do not claim that you are running at High or Max, " +
-                "or that a thinking setting is active. If asked, say the effort is whatever the current provider applies by default."
+            "REASONING EFFORT: no provider has accepted an explicit effort level yet on this device. Do not claim that you are running at " +
+                "High or Max, or that a thinking setting is active. If asked, say the effort level is being trialled and the provider's " +
+                "reply decides it; never assert a level you have no receipt for."
         }
     }
 }
@@ -140,6 +209,14 @@ internal object OrionReasoningReceipt {
         prefs(c).edit().putString(PENDING, encode(Receipt(provider, model, level))).apply()
     }
 
+    /**
+     * Drop the pending receipt after a rejection. Without this the rejected level would still be
+     * "in flight" on the retry and a later success would record it as accepted.
+     */
+    fun clearPending(c: Context) {
+        prefs(c).edit().remove(PENDING).apply()
+    }
+
     /** Called only after a 2xx response, so an accepted level is something that really happened. */
     fun acceptPending(c: Context) {
         val pending = prefs(c).getString(PENDING, null) ?: return
@@ -147,6 +224,29 @@ internal object OrionReasoningReceipt {
     }
 
     fun accepted(c: Context): Receipt? = decode(prefs(c).getString(ACCEPTED, null))
+
+    /** The level this exact model really accepted here, if any. */
+    fun acceptedFor(c: Context, provider: String, model: String): OrionReasoningEffort.Level? =
+        prefs(c).getString("acc|" + key(provider, model), null)
+            ?.let { wire -> OrionReasoningEffort.Level.values().firstOrNull { it.wire == wire } }
+
+    /** Remember a proven acceptance per model, so the ceiling survives a restart. */
+    fun rememberAccepted(c: Context, provider: String, model: String, level: OrionReasoningEffort.Level) {
+        prefs(c).edit().putString("acc|" + key(provider, model), level.wire).apply()
+    }
+
+    /**
+     * A level the provider pushed back on. Stored as the wire value that was actually sent, so the
+     * filter that skips it later compares like with like (OpenAI's max is sent as "high").
+     */
+    fun rememberRejected(c: Context, provider: String, model: String, level: OrionReasoningEffort.Level) {
+        val k = "rej|" + key(provider, model)
+        val current = prefs(c).getStringSet(k, emptySet()) ?: emptySet()
+        prefs(c).edit().putStringSet(k, current + OrionReasoningEffort.wireFor(provider, level)).apply()
+    }
+
+    fun rejectedFor(c: Context, provider: String, model: String): Set<String> =
+        prefs(c).getStringSet("rej|" + key(provider, model), emptySet()) ?: emptySet()
 
     /** The level attached to the request being sent, before any response confirms it. */
     fun pendingLevel(c: Context): OrionReasoningEffort.Level? = decode(prefs(c).getString(PENDING, null))?.level

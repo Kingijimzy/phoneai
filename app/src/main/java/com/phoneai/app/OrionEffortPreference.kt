@@ -44,8 +44,9 @@ internal object OrionEffortPreference {
         tier: ModelRouter.Tier?,
         consequential: Boolean
     ): Decision {
-        val supported = OrionReasoningEffort.capabilityFor(providerId, model, context)
-            ?: return Decision(null, "this provider/model does not expose an effort setting")
+        val support = OrionReasoningEffort.supportFor(providerId, model, context)
+        val supported = support.levels
+        if (supported.isEmpty()) return Decision(null, support.source)
         forced(context, providerId, model)?.let { forced ->
             if (forced in supported) return Decision(forced, "set by you")
             return Decision(null, "your saved level is not supported by this model")
@@ -57,8 +58,15 @@ internal object OrionEffortPreference {
 
     /** One line for Model Settings: capability, your choice, and the last accepted level. */
     fun describe(context: Context, providerId: String, model: String): String {
-        val supported = OrionReasoningEffort.capabilityFor(providerId, model, context)
-            ?: return "Effort: not exposed by this model"
+        val support = OrionReasoningEffort.supportFor(providerId, model, context)
+        if (support.levels.isEmpty()) return "Effort: not available — ${support.source}"
+        val supported = support.levels
+        if (!support.confirmed) {
+            // Be explicit that this is a probe, not a promise. The first real request settles it.
+            return "Effort: ${supported.joinToString("/") { it.wire }} (unconfirmed) · yours: " +
+                (forced(context, providerId, model)?.wire ?: "auto") +
+                " · sent as a trial; a provider error steps it down and remembers"
+        }
         val levels = supported.joinToString("/") { it.wire }
         val forced = forced(context, providerId, model)
         val choice = forced?.wire ?: "auto"
@@ -69,7 +77,10 @@ internal object OrionEffortPreference {
     }
 
     fun options(context: Context, providerId: String, model: String): List<OrionReasoningEffort.Level?> {
-        val supported = OrionReasoningEffort.capabilityFor(providerId, model, context) ?: return listOf(null)
-        return listOf(null) + supported
+        val support = OrionReasoningEffort.supportFor(providerId, model, context)
+        val base = support.levels.ifEmpty { OrionReasoningEffort.Level.values().toList() }
+        // When nothing is confirmed, offer every level so the owner can ask for Max and let the
+        // provider decide, instead of the screen pretending Max does not exist.
+        return listOf(null) + base
     }
 }
