@@ -1004,6 +1004,15 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         // One executive context from OrionCentralBrain supplies identity, live registry,
         // skills, tasks, memory, Chronos awareness and the shared coordination contract to this
         // chat surface. Native tool definitions and dispatcher preflight remain authoritative.
+        // A skill that already matches this request is offered by name before the model starts
+        // choosing tools, instead of relying on it to discover the registry mid-task.
+        val skillOffer = if (q.isBlank()) "" else runCatching {
+            val matches = OrionSkillsCapabilityExecutor.discover(svc, q, 3)
+            if (matches.isEmpty()) ""
+            else "RELEVANT SKILLS: " + matches.joinToString(" | ") { skill ->
+                "${skill.id} (${OrionSkillEvidence.stats(svc, skill.id).label}) — ${skill.description}"
+            } + ". Invoke one with /skill <id> when it fits; do not reimplement what it already does."
+        }.getOrDefault("")
         val central = runCatching { OrionTurnContext.text(svc, q) }.getOrDefault("")
         OrionSpeedTrace.mark("context")
         // One identity, assembled once. The prime doctrine now carries the generated approval
@@ -1028,7 +1037,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
             OrionRelationshipMemory.promptBlock(svc, q).let { if (it.isBlank()) "" else "\n\n" + it } +
             OrionReasoningEffort.promptBlock(svc) +
             OrionPresence.promptBlock(svc) +
-            "\n\n" + ToolRegistry.leanPromptSection(q, ToolGate.statusFor(svc)) + OrionWorkspaceMatrix.promptBlock(OrionWorkspaceMatrix.current(svc)).let { if (it.isBlank()) "" else "\n\n" + it } + capabilityGap.let { if (it.isBlank()) "" else "\n\n" + it } + OrionCoordinator.summary().let { if (it.isBlank()) "" else "\n\n" + it } + OrionExperience.requestBlock(svc, q).let { if (it.isBlank()) "" else "\n\n" + it } + OrionRules.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } + OrionMemoryCompactor.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } + "\n\n" + OrionMase.block(svc) + "\n\n" + OrionIdentity.LOCK + (if (Prefs.voice(svc)) "\n\nVOICE: your words are spoken aloud as you write them. Open with one short, natural spoken line (what you are about to do or your immediate reaction) before any tool call, speak like a person (warm, dry humour when it fits, your own view), keep spoken parts plain sentences without markdown, and put code, tables and long data in tool calls or fenced blocks, which are never read out." else "") + "\n"
+            "\n\n" + ToolRegistry.leanPromptSection(q, ToolGate.statusFor(svc)) + OrionWorkspaceMatrix.promptBlock(OrionWorkspaceMatrix.current(svc)).let { if (it.isBlank()) "" else "\n\n" + it } + capabilityGap.let { if (it.isBlank()) "" else "\n\n" + it } + skillOffer.let { if (it.isBlank()) "" else "\n\n" + it } + OrionCoordinator.summary().let { if (it.isBlank()) "" else "\n\n" + it } + OrionExperience.requestBlock(svc, q).let { if (it.isBlank()) "" else "\n\n" + it } + OrionRules.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } + OrionMemoryCompactor.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } + "\n\n" + OrionMase.block(svc) + "\n\n" + OrionIdentity.LOCK + (if (Prefs.voice(svc)) "\n\nVOICE: your words are spoken aloud as you write them. Open with one short, natural spoken line (what you are about to do or your immediate reaction) before any tool call, speak like a person (warm, dry humour when it fits, your own view), keep spoken parts plain sentences without markdown, and put code, tables and long data in tool calls or fenced blocks, which are never read out." else "") + "\n"
     }
 
     /**
@@ -1725,9 +1734,14 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
         activeSkillId = skillRun.skillId
         activeSkillStartedAt = skillRun.startedAt
         activeSkillCalls = skillRun.callsUsed
+        var completed = false
         try {
             runConversation(inputCommand)
+            // runConversation swallows operational failures, so "returned" is the honest signal we
+            // have here; the ratio over many runs is what separates a working skill from a dud.
+            completed = true
         } finally {
+            runCatching { OrionSkillEvidence.record(svc, skillRun.skillId, completed) }
             activeSkillId = null
             activeSkillStartedAt = 0L
             activeSkillCalls = 0
