@@ -1244,9 +1244,26 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             result
         }
 
+        // Per-command attempts, so the guard can tell a first fresh try from a blind repeat.
+        val routeAttemptsThisCommand = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
         fun dispatchNativeTool(calledName: String, calledArgs: JSONObject): String {
             val (name, args) = OrionForgedTools.rewrite(calledName, calledArgs)
             calledThisCommand += name; calledThisCommand += calledName
+            // The ledger was already able to measure a dead route; nothing consulted it before the
+            // call, so the number only ever arrived after the failure. Consult it here instead.
+            val priorAttempts = routeAttemptsThisCommand.merge(name, 1, Int::plus)?.minus(1) ?: 0
+            val ledger = OrionToolHealth.snapshot(svc)
+            val guard = OrionRouteGuard.judge(
+                grade = OrionRouteLedger.rows(ledger).firstOrNull { it.tool == name }?.grade
+                    ?: OrionRouteLedger.Grade.UNPROVEN,
+                attempts = priorAttempts,
+                substitutes = OrionRouteGuard.substitutes(ledger, name)
+            )
+            if (guard.blocked) {
+                runCatching { OrionRouteMemory.step(name, args, true) }
+                return guard.message
+            }
             // Predict before acting: a certain failure is skipped, a risk is attached to the result.
             val forecast = runCatching { OrionForesight.assess(name, OrionWorldState.build(svc), command) }.getOrNull()
             // Foresight advises; it never vetoes. A wrong prediction used to stop a tool the owner needed.
