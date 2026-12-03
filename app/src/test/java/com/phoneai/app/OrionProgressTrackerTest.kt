@@ -49,13 +49,36 @@ class OrionProgressTrackerTest {
         assertTrue(t.verdict(2) != OrionProgressTracker.Verdict.CONTINUE)
     }
 
-    @Test fun budgetExhaustionStopsTheRunEvenWithProgress() {
+    @Test fun aStalledRunStopsWhenTheIdleAllowanceIsSpent() {
         val t = OrionProgressTracker().apply { beginIfNew("long job", budgetMs = 1000, now = 500L) }
         t.round(600)
         t.record("shell", JSONObject().put("c", "a"), "one", false, 600)
-        t.round(1600)
-        t.record("shell", JSONObject().put("c", "b"), "two", false, 1600)
-        assertEquals(OrionProgressTracker.Verdict.STOP, t.verdict(1600))
+        assertEquals(OrionProgressTracker.Verdict.CONTINUE, t.verdict(1500))
+        assertEquals(OrionProgressTracker.Verdict.STOP, t.verdict(1700))
+    }
+
+    @Test fun aSlowButProducingRunIsNeverCutOffEarly() {
+        val t = OrionProgressTracker().apply { beginIfNew("slow model job", budgetMs = 1000, now = 0L) }
+        var now = 0L
+        repeat(3) { i ->
+            now += 900 // each step is slow, but each one changes something
+            t.round(now)
+            t.record("shell", JSONObject().put("c", "step$i"), "result $i", false, now)
+        }
+        assertTrue("elapsed ${now} exceeds the idle allowance but progress continues", now > 1000)
+        assertEquals(OrionProgressTracker.Verdict.CONTINUE, t.verdict(now))
+    }
+
+    @Test fun theHardCeilingStillEndsARunThatNeverStops() {
+        val t = OrionProgressTracker().apply { beginIfNew("endless job", budgetMs = 1000, now = 0L) }
+        var now = 0L
+        var i = 0
+        while (now < 4500) {
+            now += 900
+            t.round(now)
+            t.record("shell", JSONObject().put("c", "s${i++}"), "r$i", false, now)
+        }
+        assertEquals(OrionProgressTracker.Verdict.STOP, t.verdict(now))
     }
 
     @Test fun theStatusBlockIsAPictureNotAPile() {

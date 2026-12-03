@@ -21,8 +21,14 @@ import org.json.JSONObject
 internal class OrionProgressTracker {
 
     companion object {
-        const val INTERACTIVE_BUDGET_MS = 6L * 60 * 1000
+        /**
+         * Idle allowance: how long a run may go without anything new before it is ended. Real progress restarts it, so a
+         * slow model (minutes per step) that keeps producing is never cut off; only a stalled run is.
+         */
+        const val INTERACTIVE_BUDGET_MS = 10L * 60 * 1000
         const val BACKGROUND_BUDGET_MS = 20L * 60 * 1000
+        /** Absolute ceiling as a multiple of the idle allowance, so a run that "progresses" forever still ends. */
+        const val HARD_CEILING_FACTOR = 4
         const val MAX_ROUNDS = 60
         const val NO_PROGRESS_WARN = 3
         const val NO_PROGRESS_STOP = 5
@@ -36,6 +42,7 @@ internal class OrionProgressTracker {
     private var objective: String = ""
     private var started: Boolean = false
     private var startedAt: Long = 0
+    private var lastProgressAt: Long = 0
     private var budgetMs: Long = INTERACTIVE_BUDGET_MS
     private var rounds: Int = 0
     private var lastRoundHash: String = ""
@@ -55,6 +62,7 @@ internal class OrionProgressTracker {
         objective = text
         started = true
         startedAt = now
+        lastProgressAt = now
         this.budgetMs = budgetMs
         rounds = 0
         lastRoundHash = ""
@@ -67,6 +75,7 @@ internal class OrionProgressTracker {
         objective = ""
         started = false
         startedAt = 0
+        lastProgressAt = 0
         rounds = 0
         lastRoundHash = ""
         noProgressStreak = 0
@@ -78,7 +87,7 @@ internal class OrionProgressTracker {
 
     fun round(now: Long = System.currentTimeMillis()): Int {
         rounds++
-        if (!started) { started = true; startedAt = now }
+        if (!started) { started = true; startedAt = now; lastProgressAt = now }
         return rounds
     }
 
@@ -118,11 +127,16 @@ internal class OrionProgressTracker {
         } else if (noProgressStreak == 0) {
             blocker = ""
         }
+        if (!failed && noProgressStreak == 0) lastProgressAt = now
     }
 
     fun elapsedMs(now: Long = System.currentTimeMillis()): Long = if (!started) 0L else (now - startedAt).coerceAtLeast(0L)
 
-    fun remainingMs(now: Long = System.currentTimeMillis()): Long = (budgetMs - elapsedMs(now)).coerceAtLeast(0L)
+    /** Time since anything new happened. A slow model between steps counts, but progress resets it. */
+    fun idleMs(now: Long = System.currentTimeMillis()): Long = if (!started) 0L else (now - lastProgressAt).coerceAtLeast(0L)
+
+    fun remainingMs(now: Long = System.currentTimeMillis()): Long =
+        minOf(budgetMs - idleMs(now), budgetMs * HARD_CEILING_FACTOR - elapsedMs(now)).coerceAtLeast(0L)
 
     /** The most-repeated failing approach, if any repeated past the allowance. */
     fun stuckApproach(): Approach? =
@@ -131,7 +145,8 @@ internal class OrionProgressTracker {
     fun verdict(now: Long = System.currentTimeMillis()): Verdict = when {
         objective.isBlank() -> Verdict.CONTINUE
         rounds >= MAX_ROUNDS -> Verdict.STOP
-        elapsedMs(now) >= budgetMs -> Verdict.STOP
+        idleMs(now) >= budgetMs -> Verdict.STOP
+        elapsedMs(now) >= budgetMs * HARD_CEILING_FACTOR -> Verdict.STOP
         noProgressStreak >= NO_PROGRESS_STOP -> Verdict.STOP
         noProgressStreak >= NO_PROGRESS_WARN -> Verdict.CHANGE_ROUTE
         stuckApproach() != null -> Verdict.CHANGE_ROUTE
