@@ -27,6 +27,11 @@ internal object OrionNetworkWait {
             return "The AI answered with nothing, twice: the connection is fine, the model itself returned an empty reply. " +
                 if (error.contains("Auto-switch is off", ignoreCase = true)) "Auto-switch is off so I kept your chosen model; turn it on and I will move to another model or provider myself." else "Trying another model usually fixes it."
         }
+        if (online && error != null && listOf("busy or overloaded", "slow or busy").any { error.contains(it, ignoreCase = true) }) {
+            return "The connection is fine, but that AI provider is busy or slow right now. " +
+                if (error.contains("Tried 1 provider", ignoreCase = true)) "Only one provider is set up, so there was nothing to move to: adding another lets me reroute by myself."
+                else "I tried the others too; give it a moment or switch to a faster provider."
+        }
         val onlyOne = error?.contains("Tried 1 provider", ignoreCase = true) == true
         return when {
             !online -> "Your phone reports no working internet right now, so this is the connection, not Orion. I keep your progress and will carry on when it returns."
