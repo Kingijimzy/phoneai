@@ -67,6 +67,8 @@ class OrionRouteLedgerTest {
         )
         val scored = OrionRouteLedger.scored(p)
         assertEquals("chat", scored.first().model)
-        assertTrue(scored.last().quality == null)
+        // A one-sample model is ranked, but never chosen: thin evidence is not evidence.
+        assertEquals("untested", scored.last().model)
+        assertEquals("chat", OrionRouteLedger.best(p)?.model)
     }
 }
