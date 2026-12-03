@@ -1007,11 +1007,11 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         // A skill that already matches this request is offered by name before the model starts
         // choosing tools, instead of relying on it to discover the registry mid-task.
         val skillOffer = if (q.isBlank()) "" else runCatching {
-            val matches = OrionSkillsCapabilityExecutor.discover(svc, q, 3)
-            if (matches.isEmpty()) ""
-            else "RELEVANT SKILLS: " + matches.joinToString(" | ") { skill ->
-                "${skill.id} (${OrionSkillEvidence.stats(svc, skill.id).label}) — ${skill.description}"
-            } + ". Invoke one with /skill <id> when it fits; do not reimplement what it already does."
+            val skills = OrionSkillsCapabilityExecutor.offer(svc, 8)
+            if (skills.isEmpty()) ""
+            else "SKILLS YOU HAVE (best track record first): " + skills.joinToString(" | ") { skill ->
+                "${skill.id} (${OrionSkillEvidence.stats(svc, skill.id).label}) — ${skill.description.take(110)}"
+            } + ". Invoke one with /skill <id> when it fits the request; do not reimplement what it already does."
         }.getOrDefault("")
         val central = runCatching { OrionTurnContext.text(svc, q) }.getOrDefault("")
         OrionSpeedTrace.mark("context")

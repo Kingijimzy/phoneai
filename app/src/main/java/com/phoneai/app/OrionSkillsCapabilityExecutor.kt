@@ -44,6 +44,15 @@ internal object OrionSkillsCapabilityExecutor {
         return ranked.map { it.first }.take(limit)
     }
 
+    /**
+     * Every enabled skill, best track record first. No keyword matching: the model reads the short list and decides
+     * what fits the request, so a skill is offered because it exists and works, not because a word overlapped.
+     */
+    fun offer(context: Context, limit: Int = 8): List<PhoneAiSkill> =
+        SkillRegistry.list(context).filter { it.enabled }
+            .sortedWith(compareByDescending<PhoneAiSkill> { OrionSkillEvidence.penalty(context, it.id) }.thenBy { it.id })
+            .take(limit)
+
     fun findEnabled(context: Context, id: String): PhoneAiSkill? =
         SkillRegistry.list(context).firstOrNull { it.id == id && it.enabled }
 
