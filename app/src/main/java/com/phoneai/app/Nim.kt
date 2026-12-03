@@ -1211,7 +1211,8 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                     requestStream(p, url, payload, key, if (fastResponse) 30000 else 180000,
                         OrionFirstTokenDeadline.deadlineMs(
                             OrionModelRegistry.firstTokenFor(OrionModelRegistry.allProfiles(ctx), p.label, model),
-                            attempts + 1 < maxAttempts, p.noKey, if (fastResponse) 30000 else 180000),
+                            attempts + 1 < maxAttempts, p.noKey, if (fastResponse) 30000 else 180000,
+                            OrionReasoningEffort.inFlightLevel(ctx)),
                         onDelta)
                 } else request(p, "POST", url, payload, key, readMs0 = if (fastResponse) 30000 else 180000)
             } catch (e: java.net.SocketTimeoutException) {
