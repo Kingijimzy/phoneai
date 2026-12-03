@@ -136,6 +136,7 @@ internal object OrionCentralBrain {
         // worked once in 43 attempts are useless unless they reach the decision.
         addObservedSection("route_health") { OrionRouteLedger.section(app) }
         addObservedSection("model_standings") { OrionRouteLedger.modelBlock(OrionModelRegistry.allProfiles(app)) }
+        addObservedSection("skill_evidence") { OrionSkillEvidence.section(app) }
         addObservedSection("chronos_awareness") { OrionChronosAwareness.summary(app) }
         addObservedSection("proactive_awareness") {
             val item = OrionProactiveEngine.evaluate(app)
