@@ -1196,14 +1196,24 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                     requestBody.put("tool_choice", "auto")
                 }
                 if (onDelta != null && !vision) requestBody.put("stream", true)
-                if (p.id == "nvidia" && model.equals("nvidia/nemotron-3.5-super-vl-120b-a12b", ignoreCase = true)) {
-                    requestBody.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
-                } else if (p.id == "nvidia" && model.lowercase().contains("deepseek-v4")) {
-                    requestBody.put("chat_template_kwargs", JSONObject().put("thinking", false))
-                }
-                payload = OrionReasoningEffort.applyToPayload(
+                val withEffort = OrionReasoningEffort.applyToPayload(
                     ctx, p.id, model, tier, requestBody.toString(), toolSpecs.isNotEmpty()
                 )
+                // These models were being told to switch thinking off unconditionally, which cancels
+                // out any effort level we ask for: asking for Max while setting thinking:false is a
+                // contradiction the provider resolves in favour of "off". Suppress thinking only
+                // when no effort was asked for at all.
+                val kw = if (p.id == "nvidia" && !withEffort.contains("\"reasoning_effort\"")) {
+                    when {
+                        model.equals("nvidia/nemotron-3.5-super-vl-120b-a12b", ignoreCase = true) ->
+                            JSONObject().put("enable_thinking", false)
+                        model.lowercase().contains("deepseek-v4") -> JSONObject().put("thinking", false)
+                        else -> null
+                    }
+                } else null
+                payload = if (kw == null) withEffort else runCatching {
+                    JSONObject(withEffort).put("chat_template_kwargs", kw).toString()
+                }.getOrDefault(withEffort)
             }
             val r: Http? = try {
                 // NVIDIA's DeepSeek V4.1 Flash can have a long first-response delay.
