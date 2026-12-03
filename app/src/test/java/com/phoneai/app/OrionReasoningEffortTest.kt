@@ -52,4 +52,14 @@ class OrionReasoningEffortTest {
         // The unaccepted branch of the prompt must forbid the claim outright.
         assertTrue(statement.isNotBlank())
     }
+
+    @Test fun higherEffortGetsALongerFirstTokenWindow() {
+        val routine = OrionFirstTokenDeadline.deadlineMs(6000.0, true, false, 180000)
+        val high = OrionFirstTokenDeadline.deadlineMs(6000.0, true, false, 180000, OrionReasoningEffort.Level.HIGH)
+        val max = OrionFirstTokenDeadline.deadlineMs(6000.0, true, false, 180000, OrionReasoningEffort.Level.MAX)
+        assertTrue(max > high)
+        assertTrue(high > routine)
+        // Without a fallback the deadline stays disabled regardless of effort.
+        assertEquals(0L, OrionFirstTokenDeadline.deadlineMs(6000.0, false, false, 180000, OrionReasoningEffort.Level.MAX))
+    }
 }

@@ -80,6 +80,21 @@ internal object OrionReasoningEffort {
         }.getOrDefault(payload)
     }
 
+    /**
+     * How much longer the first token may take at each level, relative to a routine turn.
+     * Used by the first-token deadline so a High/Max request is not cut off before it can answer.
+     */
+    fun firstTokenScale(level: Level?): Double = when (level) {
+        Level.LOW -> 0.75
+        Level.MEDIUM -> 1.0
+        Level.HIGH -> 1.75
+        Level.MAX -> 2.5
+        null -> 1.0
+    }
+
+    /** The level of the request currently in flight, if one was applied. */
+    fun inFlightLevel(context: Context): Level? = OrionReasoningReceipt.pendingLevel(context)
+
     /** A 400 that names the effort parameter means the provider does not accept it. */
     fun isParamRejection(code: Int, body: String): Boolean {
         if (code !in 400..422) return false
@@ -128,6 +143,9 @@ internal object OrionReasoningReceipt {
     }
 
     fun accepted(c: Context): Receipt? = decode(prefs(c).getString(ACCEPTED, null))
+
+    /** The level attached to the request being sent, before any response confirms it. */
+    fun pendingLevel(c: Context): OrionReasoningEffort.Level? = decode(prefs(c).getString(PENDING, null))?.level
 
     fun blacklist(c: Context, provider: String, model: String) {
         val current = prefs(c).getStringSet(BLACKLIST, emptySet()) ?: emptySet()
