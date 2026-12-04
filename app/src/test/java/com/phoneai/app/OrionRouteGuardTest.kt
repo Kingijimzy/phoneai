@@ -78,4 +78,13 @@ class OrionRouteGuardTest {
         val subs = OrionRouteGuard.substitutes(all, "click_text")
         assertEquals(listOf("shell"), subs)
     }
+
+    @Test fun aRouteWhoseNewestCallSucceededIsLiveDespiteOldFailures() {
+        val stat = OrionToolHealth.Stat(ok = 1, fail = 5, streak = 0, lastOkAt = 2_000, lastFailAt = 1_000)
+        assertEquals(OrionRouteLedger.Grade.MIXED, OrionRouteGuard.currentGrade(OrionRouteLedger.Grade.UNRELIABLE, stat))
+    }
+    @Test fun aRouteStillFailingStaysGuarded() {
+        val stat = OrionToolHealth.Stat(ok = 1, fail = 5, streak = 2, lastOkAt = 1_000, lastFailAt = 2_000)
+        assertEquals(OrionRouteLedger.Grade.UNRELIABLE, OrionRouteGuard.currentGrade(OrionRouteLedger.Grade.UNRELIABLE, stat))
+    }
 }

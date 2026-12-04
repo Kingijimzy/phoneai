@@ -370,7 +370,7 @@ class Voice(private val ctx: Context) {
                     fallbackStart = index
                     val generation = GenerationConfig(
                         sid = Prefs.kokoroSpeakerId(ctx),
-                        speed = (speeds?.getOrNull(index) ?: Prefs.rate(ctx)).coerceIn(0.85f, 1.15f)
+                        speed = (speeds?.getOrNull(index) ?: Prefs.rate(ctx)).coerceIn(0.75f, 1.25f)
                     )
                     var callbackFrames = 0
                     val generatedAudio = engine.generateWithConfigAndCallback(

@@ -49,6 +49,14 @@ internal object OrionRouteGuard {
         )
     }
 
+    /**
+     * Lifetime totals describe the past; the newest outcome describes now. A route whose latest call succeeded (or
+     * whose credential was replaced after its last failure) is live again, however many old failures it carries.
+     */
+    fun currentGrade(grade: OrionRouteLedger.Grade, stat: OrionToolHealth.Stat?): OrionRouteLedger.Grade =
+        if (grade == OrionRouteLedger.Grade.UNRELIABLE && stat != null && stat.streak == 0 && stat.lastOkAt >= stat.lastFailAt && stat.lastOkAt > 0)
+            OrionRouteLedger.Grade.MIXED else grade
+
     /** The substitutes offered to the model, best-first, excluding the route being guarded. */
     fun substitutes(all: Map<String, OrionToolHealth.Stat>, tool: String): List<String> =
         OrionRouteLedger.reliable(all).map { it.tool }.filter { it != tool }.take(3)

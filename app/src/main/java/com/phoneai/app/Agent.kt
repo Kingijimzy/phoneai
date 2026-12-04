@@ -1248,21 +1248,6 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
         // Per-command attempts, so the guard can tell a first fresh try from a blind repeat.
         val routeAttemptsThisCommand = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
-        /**
-         * A tool that throws is a tool fault, not a lost AI connection. It used to escape the loop and surface as
-         * "I couldn't reach the AI just now". Now it becomes an ordinary failed result the model can route around.
-         */
-        fun safeDispatch(calledName: String, calledArgs: JSONObject): String = try {
-            dispatchNativeTool(calledName, calledArgs)
-        } catch (e: InterruptedException) {
-            throw e
-        } catch (e: java.util.concurrent.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            val message = OrionToolCrash.result(calledName, e)
-            runCatching { OrionToolHealth.record(svc, calledName, true, message) }
-            message
-        }
 
         fun dispatchNativeTool(calledName: String, calledArgs: JSONObject): String {
             val (name, args) = OrionForgedTools.rewrite(calledName, calledArgs)
@@ -1272,8 +1257,10 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             val priorAttempts = routeAttemptsThisCommand.merge(name, 1, Int::plus)?.minus(1) ?: 0
             val ledger = OrionToolHealth.snapshot(svc)
             val guard = OrionRouteGuard.judge(
-                grade = OrionRouteLedger.rows(ledger).firstOrNull { it.tool == name }?.grade
-                    ?: OrionRouteLedger.Grade.UNPROVEN,
+                grade = OrionRouteGuard.currentGrade(
+                    OrionRouteLedger.rows(ledger).firstOrNull { it.tool == name }?.grade ?: OrionRouteLedger.Grade.UNPROVEN,
+                    ledger[name]
+                ),
                 attempts = priorAttempts,
                 substitutes = OrionRouteGuard.substitutes(ledger, name)
             )
@@ -1301,6 +1288,22 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 OrionRunLog.finish(stepId, "error: ${e.message ?: e.javaClass.simpleName}", true)
                 throw e
             }
+        }
+
+        /**
+         * A tool that throws is a tool fault, not a lost AI connection. It used to escape the loop and surface as
+         * "I couldn't reach the AI just now". Now it becomes an ordinary failed result the model can route around.
+         */
+        fun safeDispatch(calledName: String, calledArgs: JSONObject): String = try {
+            dispatchNativeTool(calledName, calledArgs)
+        } catch (e: InterruptedException) {
+            throw e
+        } catch (e: java.util.concurrent.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val message = OrionToolCrash.result(calledName, e)
+            runCatching { OrionToolHealth.record(svc, calledName, true, message) }
+            message
         }
 
         fun chatTurnWithNativeTools(): OrionModelTurn {
