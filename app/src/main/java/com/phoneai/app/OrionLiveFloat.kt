@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -50,36 +51,66 @@ internal object OrionLiveFloatPolicy {
     fun headline(step: OrionRunLog.Step): String = step.title.ifBlank { step.tool }.replace(Regex("\\s+"), " ").take(40)
 }
 
-/** Small draggable live view of what Orion is doing right now (commands, installs, browsing, code). Tap to fold. */
+/** Draggable live view of what Orion is doing right now (commands, installs, browsing, code). Tap to fold. */
 @Composable
 internal fun OrionLiveFloat(modifier: Modifier = Modifier) {
-    val running = OrionRunLog.currentRun().lastOrNull { it.status == OrionRunLog.Status.RUNNING } ?: return
+    val run = OrionRunLog.currentRun()
+    val running = run.lastOrNull { it.status == OrionRunLog.Status.RUNNING } ?: return
     var offset by remember { mutableStateOf(Offset.Zero) }
     var folded by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(running.id) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(500) } }
-    val shape = RoundedCornerShape(14.dp)
+    val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "live-pulse").animateFloat(
+        initialValue = 0.35f, targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse
+        ),
+        label = "live-pulse-alpha"
+    )
+    val shape = RoundedCornerShape(18.dp)
+    val position = run.indexOf(running) + 1
     Column(
-        modifier.padding(10.dp).offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
-            .width(if (folded) 150.dp else 230.dp).clip(shape)
+        modifier.padding(12.dp).offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
+            .width(if (folded) 190.dp else 300.dp).clip(shape)
             .background(OrionUiPalette.panel).border(1.dp, OrionUiPalette.borderStrong, shape)
             .pointerInput(Unit) { detectDragGestures { change, drag -> change.consume(); offset += drag } }
             .clickable { folded = !folded }
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("●", color = OrionUiPalette.accent, fontSize = 9.sp)
-            Text(OrionLiveFloatPolicy.headline(running), color = OrionUiPalette.text, fontSize = 11.sp,
-                fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Text(OrionRunLog.durationLabel(OrionRunLog.durationMs(running, now)), color = OrionUiPalette.text, fontSize = 10.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text("●", color = OrionUiPalette.accent.copy(alpha = pulse), fontSize = 12.sp)
+            Text(OrionLiveFloatPolicy.headline(running), color = OrionUiPalette.text, fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(OrionRunLog.durationLabel(OrionRunLog.durationMs(running, now)), color = OrionUiPalette.muted, fontSize = 12.sp)
         }
-        val preview = OrionLiveFloatPolicy.codePreview(running)
+        val preview = OrionLiveFloatPolicy.codePreview(running, lines = 6)
         if (!folded && preview != null) {
-            Text("✎ " + preview.first, color = OrionUiPalette.text, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            preview.second.forEach { Text(it, color = OrionUiPalette.text.copy(alpha = .75f), fontSize = 10.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Clip) }
-        } else if (!folded) OrionLiveFloatPolicy.tail(running.output).forEach {
-            Text(it, color = OrionUiPalette.text.copy(alpha = .75f), fontSize = 10.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Clip)
+            Text("✎ " + preview.first, color = OrionUiPalette.text, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.background).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                preview.second.forEach {
+                    Text(it, color = OrionUiPalette.text.copy(alpha = .8f), fontSize = 12.sp, lineHeight = 16.sp,
+                        fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Clip)
+                }
+            }
+        } else if (!folded) {
+            val lines = OrionLiveFloatPolicy.tail(running.output)
+            if (lines.isNotEmpty()) Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.background).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                lines.forEach {
+                    Text(it, color = OrionUiPalette.text.copy(alpha = .8f), fontSize = 12.sp, lineHeight = 16.sp,
+                        fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Clip)
+                }
+            }
+        }
+        if (!folded && run.size > 1) {
+            Text("Step $position of ${run.size}", color = OrionUiPalette.muted, fontSize = 12.sp)
         }
     }
 }
