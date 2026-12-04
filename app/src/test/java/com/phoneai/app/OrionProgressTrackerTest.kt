@@ -23,7 +23,15 @@ class OrionProgressTrackerTest {
             t.record("shell", JSONObject().put("command", "ls"), "same output", failed = false, now = now)
         }
         assertEquals(OrionProgressTracker.Verdict.CHANGE_ROUTE, t.verdict(now))
-        repeat(3) {
+        repeat(2) {
+            now += 1000
+            t.round(now)
+            t.record("shell", JSONObject().put("command", "ls"), "same output", failed = false, now = now)
+        }
+        // A stall is Orion's call first: a checkpoint, then one extension, and only a second stall ends the run.
+        assertEquals(OrionProgressTracker.Verdict.CHECKPOINT, t.verdict(now))
+        t.takeCheckpoint(now)
+        repeat(OrionProgressTracker.NO_PROGRESS_STOP) {
             now += 1000
             t.round(now)
             t.record("shell", JSONObject().put("command", "ls"), "same output", failed = false, now = now)
@@ -54,7 +62,10 @@ class OrionProgressTrackerTest {
         t.round(600)
         t.record("shell", JSONObject().put("c", "a"), "one", false, 600)
         assertEquals(OrionProgressTracker.Verdict.CONTINUE, t.verdict(1500))
-        assertEquals(OrionProgressTracker.Verdict.STOP, t.verdict(1700))
+        assertEquals(OrionProgressTracker.Verdict.CHECKPOINT, t.verdict(1700))
+        t.takeCheckpoint(1700)
+        assertEquals(OrionProgressTracker.Verdict.CONTINUE, t.verdict(2600))
+        assertEquals(OrionProgressTracker.Verdict.STOP, t.verdict(2700))
     }
 
     @Test fun aSlowButProducingRunIsNeverCutOffEarly() {
@@ -111,7 +122,11 @@ class OrionProgressTrackerTest {
     @Test fun theStopInstructionNamesTheRealReason() {
         val t = OrionProgressTracker()
         t.beginIfNew("x", now = 0)
-        val now = OrionProgressTracker.INTERACTIVE_BUDGET_MS + 1
+        val first = OrionProgressTracker.INTERACTIVE_BUDGET_MS + 1
+        assertEquals(OrionProgressTracker.Verdict.CHECKPOINT, t.verdict(first))
+        assertTrue(t.checkpointPrompt(first).contains("This is your call"))
+        t.takeCheckpoint(first)
+        val now = first + OrionProgressTracker.INTERACTIVE_BUDGET_MS + 1
         assertEquals(OrionProgressTracker.Verdict.STOP, t.verdict(now))
         assertTrue(t.stopInstruction(now).contains("nothing new happened"))
     }

@@ -1405,6 +1405,17 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                         )
                     }
                 }
+                if (verdict == OrionProgressTracker.Verdict.CHECKPOINT) {
+                    // A stall is Orion's decision first: it gets the evidence and one extension, not a silent cut-off.
+                    val prompt = progress.checkpointPrompt()
+                    val why = progress.stopReason()
+                    progress.takeCheckpoint()
+                    runCatching {
+                        OrionJournal.append(svc, goal = command.take(200), outcome = "checkpoint: $why",
+                            lesson = stuck, verified = false)
+                    }
+                    messages.put(msg("user", prompt))
+                }
                 if (verdict == OrionProgressTracker.Verdict.STOP) {
                     // Code has decided: do not start another round. Hand the model the closing instruction.
                     runCatching {
@@ -1669,6 +1680,11 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
 
     fun stop() {
         stopped = true
+        // The next turn must know the owner cut this run short, and what it was in the middle of.
+        if (progress.isActive()) runCatching {
+            OrionJournal.append(svc, goal = progress.objective().take(200), outcome = "stopped by the owner mid-run",
+                lesson = "Check what was left half-done before continuing; do not assume it finished.", verified = false)
+        }
         researchCancelled.set(true)
         commandNim.cancel()
         talkNim.cancel()

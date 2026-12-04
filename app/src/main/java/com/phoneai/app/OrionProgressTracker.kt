@@ -36,7 +36,7 @@ internal class OrionProgressTracker {
         const val MAX_REPEAT_FAILURES = 2
     }
 
-    enum class Verdict { CONTINUE, CHANGE_ROUTE, STOP }
+    enum class Verdict { CONTINUE, CHANGE_ROUTE, CHECKPOINT, STOP }
 
     data class Approach(val signature: String, val tool: String, var attempts: Int, var failures: Int, var lastOutcome: String)
 
@@ -49,6 +49,7 @@ internal class OrionProgressTracker {
     private var lastRoundHash: String = ""
     private var noProgressStreak: Int = 0
     private var blocker: String = ""
+    private var checkpoints: Int = 0
     private val approaches = LinkedHashMap<String, Approach>()
 
     fun isActive(): Boolean = objective.isNotBlank()
@@ -69,6 +70,7 @@ internal class OrionProgressTracker {
         lastRoundHash = ""
         noProgressStreak = 0
         blocker = ""
+        checkpoints = 0
         approaches.clear()
     }
 
@@ -143,15 +145,42 @@ internal class OrionProgressTracker {
     fun stuckApproach(): Approach? =
         approaches.values.filter { it.failures >= MAX_REPEAT_FAILURES }.maxByOrNull { it.failures }
 
+    /** True when a stall limit (not the runaway ceiling) has been reached and Orion has not yet been asked to judge it. */
+    private fun stalled(now: Long): Boolean = idleMs(now) >= budgetMs || noProgressStreak >= NO_PROGRESS_STOP
+
+    private fun runaway(now: Long): Boolean =
+        rounds >= MAX_ROUNDS || elapsedMs(now) >= budgetMs * HARD_CEILING_FACTOR
+
+    /**
+     * A stall is first put to Orion as a checkpoint: it sees the evidence and decides whether a genuinely different
+     * approach exists. Only a second stall, or the runaway ceiling, ends the run from outside.
+     */
     fun verdict(now: Long = System.currentTimeMillis()): Verdict = when {
         objective.isBlank() -> Verdict.CONTINUE
-        rounds >= MAX_ROUNDS -> Verdict.STOP
-        idleMs(now) >= budgetMs -> Verdict.STOP
-        elapsedMs(now) >= budgetMs * HARD_CEILING_FACTOR -> Verdict.STOP
-        noProgressStreak >= NO_PROGRESS_STOP -> Verdict.STOP
+        runaway(now) -> Verdict.STOP
+        stalled(now) && checkpoints >= 1 -> Verdict.STOP
+        stalled(now) -> Verdict.CHECKPOINT
         noProgressStreak >= NO_PROGRESS_WARN -> Verdict.CHANGE_ROUTE
         stuckApproach() != null -> Verdict.CHANGE_ROUTE
         else -> Verdict.CONTINUE
+    }
+
+    /** Records that Orion was asked to judge the stall, and gives the new approach one fresh allowance. */
+    fun takeCheckpoint(now: Long = System.currentTimeMillis()) {
+        checkpoints++
+        lastProgressAt = now
+        noProgressStreak = 0
+        approaches.values.forEach { it.failures = 0 }
+    }
+
+    /** The question handed to Orion: the facts, and the decision that is its own to make. */
+    fun checkpointPrompt(now: Long = System.currentTimeMillis()): String {
+        val tried = approaches.values.sortedByDescending { it.failures }.take(4)
+            .joinToString("; ") { "${it.tool} x${it.attempts} (${it.failures} failed)" }.ifBlank { "nothing recorded" }
+        return "CHECKPOINT: ${stopReason(now)}. Tried: $tried." +
+            (if (blocker.isNotBlank()) " Last blocker: ${blocker.take(160)}." else "") +
+            " This is your call, not a rule: look at what actually changed. If you can name a genuinely different approach (a different tool, a smaller step, a check you have not run), say it in one line and do it. " +
+            "If you are repeating yourself, or waiting on something only Kingi can provide, stop now and tell him exactly what you did, what is unproven, and what you need. You get one extension; a second stall ends the run."
     }
 
     /** The small, fixed block rebuilt every round. Replaces a pile with a picture. */
@@ -176,6 +205,7 @@ internal class OrionProgressTracker {
                 when (verdict) {
                     Verdict.CONTINUE -> "continue — one action, then check whether it changed anything"
                     Verdict.CHANGE_ROUTE -> "change route now: the current approach is not converging, so a repeat is forbidden"
+                    Verdict.CHECKPOINT -> "checkpoint — judge honestly whether a different approach exists, or stop and say why"
                     Verdict.STOP -> "stop — finish this turn with what exists and state the blocker plainly"
                 }
             ).append('.')
