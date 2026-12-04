@@ -332,15 +332,33 @@ internal fun OrionComposeActivityCard(event: OrionActivityEvent) {
     val safeEvidence = OrionActivityPresentation.evidence(event.evidence)
     val terminalOutput = safeEvidence.lastOrNull { it.contains("Python terminal", true) || it.contains("TASK:OUTPUT", true) }
         ?: displaySummary
-    val alpha by animateFloatAsState(
-        targetValue = if (active) 0.65f else 1f,
-        animationSpec = tween(180),
-        label = "task-status-alpha"
+    val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "activity-pulse").animateFloat(
+        initialValue = 0.35f, targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            tween(900), androidx.compose.animation.core.RepeatMode.Reverse
+        ),
+        label = "activity-pulse-alpha"
     )
+    val statusWord = when (event.status) {
+        OrionActivityStatus.ACTIVE -> "Working"
+        OrionActivityStatus.WAITING -> if (event.kind == OrionActivityKind.CODING) "Verifying" else "Waiting"
+        OrionActivityStatus.SUCCEEDED -> "Done"
+        OrionActivityStatus.FAILED -> "Failed"
+        OrionActivityStatus.CANCELLED -> "Stopped"
+        OrionActivityStatus.INTERRUPTED -> "Paused"
+    }
+    val glyph = when (event.status) {
+        OrionActivityStatus.SUCCEEDED -> "✓"
+        OrionActivityStatus.FAILED -> "✕"
+        OrionActivityStatus.CANCELLED -> "■"
+        OrionActivityStatus.INTERRUPTED -> "Ⅱ"
+        else -> "•"
+    }
+    val shape = RoundedCornerShape(16.dp)
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
-            .background(OrionUiPalette.panel)
-            .border(1.dp, OrionUiPalette.border, RoundedCornerShape(9.dp))
+        Modifier.fillMaxWidth().clip(shape)
+            .background(Color(Theme.PANEL2))
+            .border(1.dp, if (active) accent.copy(alpha = 0.35f) else OrionUiPalette.border, shape)
             .semantics {
                 contentDescription = buildString {
                     append(event.title)
@@ -352,117 +370,107 @@ internal fun OrionComposeActivityCard(event: OrionActivityEvent) {
                 role = Role.Button
             }
             .clickable(role = Role.Button) { expanded = !expanded }
-            .padding(horizontal = 9.dp, vertical = 6.dp)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(6.dp).clip(CircleShape).background(accent.copy(alpha = if (active) alpha else 1f)))
-            Spacer(Modifier.width(7.dp))
-            Text(displayTitle, color = OrionUiPalette.text, fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f))
-            Text(
-                when (event.status) {
-                    OrionActivityStatus.ACTIVE -> "RUNNING"
-                    OrionActivityStatus.WAITING -> if (event.kind == OrionActivityKind.CODING) "VERIFYING" else "WAITING"
-                    OrionActivityStatus.SUCCEEDED -> "DONE"
-                    OrionActivityStatus.FAILED -> "FAILED"
-                    OrionActivityStatus.CANCELLED -> "STOPPED"
-                    OrionActivityStatus.INTERRUPTED -> "PAUSED"
-                }, color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold
-            )
-            Text(if (expanded) "LESS" else "DETAILS", color = OrionUiPalette.muted, fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier.size(36.dp).clip(CircleShape).background(accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(glyph, color = accent.copy(alpha = if (active) pulse else 1f), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(displayTitle, color = OrionUiPalette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val sub = displaySummary.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
+                if (sub.isNotBlank()) {
+                    Text(sub, color = OrionUiPalette.muted, fontSize = 13.sp, lineHeight = 18.sp,
+                        maxLines = if (expanded) 4 else 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(statusWord, color = accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                event.elapsedMs?.let {
+                    Text(OrionActivityTimeline.elapsedLabel(0L, it), color = OrionUiPalette.muted, fontSize = 12.sp)
+                }
+            }
         }
-        // Status accent only. This is deliberately not a percentage-complete bar.
-        Box(
-            Modifier.fillMaxWidth().padding(top = 6.dp, start = 13.dp)
-                .height(2.dp).clip(RoundedCornerShape(2.dp))
-                .background(accent.copy(alpha = if (active) 0.55f else 1f))
-        )
+        if (active) {
+            Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(accent.copy(alpha = 0.10f))) {
+                Box(Modifier.fillMaxWidth(0.35f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(accent.copy(alpha = pulse)))
+            }
+        }
         val steps = OrionActivityTimeline.progressSteps(safeEvidence)
         if (steps.isNotEmpty()) {
             val shown = if (expanded) steps.takeLast(14) else steps.takeLast(4)
             val finished = steps.count { it.state == "DONE" }
             val verifying = steps.count { it.state == "VERIFYING" || it.state == "WAITING" }
             Text(
-                "WHAT ORION DID  ·  $finished/${steps.size} steps completed" +
-                    (if (verifying > 0) "  ·  $verifying to verify" else "") +
-                    (event.elapsedMs?.let { "  ·  " + OrionActivityTimeline.elapsedLabel(0L, it) } ?: ""),
-                color = OrionUiPalette.muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(start = 13.dp, top = 6.dp)
+                "$finished of ${steps.size} steps done" + (if (verifying > 0) "  ·  $verifying to verify" else ""),
+                color = OrionUiPalette.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium
             )
-            shown.forEach { step ->
-                val mark = when (step.state) {
-                    "DONE" -> "✓"; "FAILED" -> "✕"; "WAITING", "VERIFYING" -> "…"
-                    "CANCELLED" -> "■"; "INTERRUPTED" -> "Ⅱ"; else -> "▸"
-                }
-                val tint = when (step.state) {
-                    "DONE" -> OrionUiPalette.success; "FAILED" -> OrionUiPalette.danger
-                    "WAITING", "VERIFYING" -> OrionUiPalette.warning
-                    "RUNNING" -> OrionUiPalette.text; else -> OrionUiPalette.muted
-                }
-                Column(Modifier.padding(start = 13.dp, top = 4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(mark, color = tint.copy(alpha = if (step.state == "RUNNING") alpha else 1f),
-                            fontSize = 10.sp, modifier = Modifier.width(14.dp))
-                        Text(step.title, color = tint, fontSize = 10.sp, fontWeight = FontWeight.Medium,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.weight(1f))
-                        Text(step.state, color = tint, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                shown.forEach { step ->
+                    val mark = when (step.state) {
+                        "DONE" -> "✓"; "FAILED" -> "✕"; "WAITING", "VERIFYING" -> "…"
+                        "CANCELLED" -> "■"; "INTERRUPTED" -> "Ⅱ"; else -> "›"
                     }
-                    if (step.detail.isNotBlank()) {
-                        Text(step.detail, color = OrionUiPalette.muted, fontSize = 9.sp, lineHeight = 12.sp,
-                            maxLines = if (expanded) 3 else 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(start = 14.dp, top = 1.dp))
+                    val tint = when (step.state) {
+                        "DONE" -> OrionUiPalette.success; "FAILED" -> OrionUiPalette.danger
+                        "WAITING", "VERIFYING" -> OrionUiPalette.warning
+                        "RUNNING" -> OrionUiPalette.text; else -> OrionUiPalette.muted
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(mark, color = tint.copy(alpha = if (step.state == "RUNNING") pulse else 1f),
+                            fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(16.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(step.title, color = OrionUiPalette.text, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                                maxLines = if (expanded) 3 else 1, overflow = TextOverflow.Ellipsis)
+                            if (step.detail.isNotBlank()) {
+                                Text(step.detail, color = OrionUiPalette.muted, fontSize = 12.sp, lineHeight = 16.sp,
+                                    maxLines = if (expanded) 4 else 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
                     }
                 }
             }
-        } else if (displaySummary.isNotBlank()) {
-            Text(displaySummary, color = OrionUiPalette.muted, fontSize = 9.sp,
-                maxLines = if (expanded) 4 else 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 13.dp, top = 4.dp))
         }
         val terminalEvidence = event.typedEvidence.filterIsInstance<OrionActivityEvidence.Terminal>().lastOrNull()
+        val mono = androidx.compose.ui.text.font.FontFamily.Monospace
         if (terminalEvidence != null) {
-            Text(
-                "$ " + terminalEvidence.commandLabel,
-                color = OrionUiPalette.secondaryText, fontSize = 9.sp,
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                modifier = Modifier.padding(start = 13.dp, top = 4.dp)
-            )
-            if (terminalEvidence.outputTail.isNotBlank()) {
-                Text(
-                    terminalEvidence.outputTail.takeLast(400),
-                    color = OrionUiPalette.success, fontSize = 9.sp, lineHeight = 12.sp,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                    maxLines = if (expanded) 8 else 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().padding(start = 13.dp, top = 2.dp)
-                        .clip(RoundedCornerShape(5.dp)).background(OrionUiPalette.background).padding(6.dp)
-                )
-            }
-            terminalEvidence.exitCode?.let { code ->
-                Text("exit $code", color = if (code == 0) OrionUiPalette.success else OrionUiPalette.danger,
-                    fontSize = 8.sp, modifier = Modifier.padding(start = 13.dp, top = 2.dp))
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.background).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text("$ " + terminalEvidence.commandLabel, color = OrionUiPalette.secondaryText, fontSize = 12.sp,
+                    fontFamily = mono, maxLines = if (expanded) 4 else 1, overflow = TextOverflow.Ellipsis)
+                if (terminalEvidence.outputTail.isNotBlank()) {
+                    Text(terminalEvidence.outputTail.takeLast(400), color = OrionUiPalette.success, fontSize = 12.sp,
+                        lineHeight = 16.sp, fontFamily = mono,
+                        maxLines = if (expanded) 10 else 3, overflow = TextOverflow.Ellipsis)
+                }
+                terminalEvidence.exitCode?.let { code ->
+                    Text("exit $code", color = if (code == 0) OrionUiPalette.success else OrionUiPalette.danger, fontSize = 11.sp)
+                }
             }
         } else if (event.kind == OrionActivityKind.TOOL && (event.title.contains("terminal", true) || event.summary.contains("TASK:OUTPUT", true))) {
             Text(
                 terminalOutput.lineSequence().lastOrNull().orEmpty().takeLast(180).ifBlank { "Starting process…" },
-                color = OrionUiPalette.success, fontSize = 9.sp, lineHeight = 11.sp,
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                maxLines = if (expanded) 6 else 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 13.dp, top = 3.dp)
+                color = OrionUiPalette.success, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = mono,
+                maxLines = if (expanded) 8 else 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.background).padding(10.dp)
             )
-        } else if (event.summary.isNotBlank()) {
-            Text(event.summary, color = OrionUiPalette.muted, fontSize = 9.sp,
-                maxLines = if (expanded) 4 else 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 13.dp, top = 2.dp))
         }
         if (expanded) {
-            event.evidence.takeLast(10).forEach { line ->
-                Text(line, color = OrionUiPalette.muted, fontSize = 8.sp, lineHeight = 11.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                event.evidence.takeLast(10).forEach { line ->
+                    Text(line, color = OrionUiPalette.muted, fontSize = 11.sp, lineHeight = 15.sp)
+                }
+                Text("Task ${event.taskId}", color = OrionUiPalette.muted, fontSize = 11.sp)
             }
-            Text("Task ${event.taskId}", color = OrionUiPalette.muted, fontSize = 8.sp)
         }
+        Text(if (expanded) "Show less" else "Show details", color = OrionUiPalette.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }
 
