@@ -1248,6 +1248,22 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
         // Per-command attempts, so the guard can tell a first fresh try from a blind repeat.
         val routeAttemptsThisCommand = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
+        /**
+         * A tool that throws is a tool fault, not a lost AI connection. It used to escape the loop and surface as
+         * "I couldn't reach the AI just now". Now it becomes an ordinary failed result the model can route around.
+         */
+        fun safeDispatch(calledName: String, calledArgs: JSONObject): String = try {
+            dispatchNativeTool(calledName, calledArgs)
+        } catch (e: InterruptedException) {
+            throw e
+        } catch (e: java.util.concurrent.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val message = OrionToolCrash.result(calledName, e)
+            runCatching { OrionToolHealth.record(svc, calledName, true, message) }
+            message
+        }
+
         fun dispatchNativeTool(calledName: String, calledArgs: JSONObject): String {
             val (name, args) = OrionForgedTools.rewrite(calledName, calledArgs)
             calledThisCommand += name; calledThisCommand += calledName
@@ -1300,7 +1316,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                         args = args,
                         cancelled = { stopped },
                         isRegistered = { candidate -> (nativeTools.any { it.name == candidate } && ToolRegistry.find(candidate) != null) || ToolRegistry.isImplemented(candidate) },
-                        execute = { toolName, toolArgs -> OrionToolGuard.annotate(toolName, toolArgs, dispatchNativeTool(toolName, toolArgs)) }
+                        execute = { toolName, toolArgs -> OrionToolGuard.annotate(toolName, toolArgs, safeDispatch(toolName, toolArgs)) }
                     )
                     if (callbackToolReceipts.length() >= 12) callbackToolReceipts.remove(0)
                     callbackToolReceipts.put(JSONObject()
@@ -1419,7 +1435,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     calls = turn.toolCalls,
                     cancelled = { stopped },
                     isRegistered = { name -> (nativeTools.any { it.name == name } && ToolRegistry.find(name) != null) || ToolRegistry.isImplemented(name) },
-                    execute = { toolName, toolArgs -> OrionToolGuard.annotate(toolName, toolArgs, dispatchNativeTool(toolName, toolArgs)) }
+                    execute = { toolName, toolArgs -> OrionToolGuard.annotate(toolName, toolArgs, safeDispatch(toolName, toolArgs)) }
                 )
                 val priorRoundFailed = OrionReflexion.roundFailed(lastRoundResults)
                 lastRoundResults = outcomes.map { it.content }
