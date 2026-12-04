@@ -204,7 +204,7 @@ internal object IrreversibleActionConfirmationPolicy {
         setOf("telegram_send", "social", "gmail_send", "send_email", "email_send", "sms_send", "whatsapp_send")
 
     private val mergeCommand = Regex(
-        "(?i)\\bgh\\s+pr\\s+merge\\b|\\bgit\\s+push\\b[^;&|]*\\b(?:main|master)\\b|\\bgit\\s+merge\\b[^;&|]*\\b(?:main|master)\\b"
+        "(?i)\\bgh\\s+pr\\s+merge\\b|\\bgh\\s+api\\b[^;&|]*/pulls/\\d+/merge\\b|\\bgit\\s+push\\b[^;&|]*\\b(?:main|master)\\b|\\bgit\\s+merge\\b[^;&|]*\\b(?:main|master)\\b"
     )
 
     /**

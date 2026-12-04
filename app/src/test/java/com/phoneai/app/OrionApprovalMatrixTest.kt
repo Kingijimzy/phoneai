@@ -31,6 +31,8 @@ class OrionApprovalMatrixTest {
 
     @Test fun mergingToMainAsks() {
         assertNotNull(IrreversibleActionConfirmationPolicy.externalEffect("shell", shell("gh pr merge 42 --squash")))
+        assertNotNull(IrreversibleActionConfirmationPolicy.externalEffect("shell", shell("gh api -X PUT repos/o/r/pulls/42/merge -f merge_method=squash")))
+        assertNull(IrreversibleActionConfirmationPolicy.externalEffect("shell", shell("gh api repos/o/r/pulls/42")))
         assertNotNull(IrreversibleActionConfirmationPolicy.externalEffect("dev_shell", shell("git push origin main")))
         assertNotNull(IrreversibleActionConfirmationPolicy.externalEffect("shell", shell("git merge feature/x main")))
         assertNull(IrreversibleActionConfirmationPolicy.externalEffect("shell", shell("git push origin feature/x")))
