@@ -520,13 +520,18 @@ class Voice(private val ctx: Context) {
             var next = 0
             try {
                 requestNeuralAudioFocus()
-                for (index in chunks.indices) {
+                // A few requests, not one per sentence, and the next group is fetched while the current one plays.
+                val groups = OrionGeminiVoice.group(chunks)
+                fun fetch(i: Int) = java.util.concurrent.FutureTask { OrionGeminiVoice.synthesize(ctx, groups[i].text) }.also { Thread(it, "gemini-voice").start() }
+                var upcoming: java.util.concurrent.FutureTask<FloatArray?>? = if (groups.isNotEmpty()) fetch(0) else null
+                for (g in groups.indices) {
                     if (token != playbackGeneration.get()) return@execute
-                    val samples = OrionGeminiVoice.synthesize(ctx, chunks[index]) ?: break
+                    val samples = upcoming?.get() ?: break
+                    upcoming = if (g < groups.lastIndex) fetch(g + 1) else null
                     val out = track ?: obtainNeuralTrack(OrionGeminiVoice.SAMPLE_RATE).also { track = it }
                     if (!writeNeuralSamples(out, samples, token)) return@execute
-                    next = index + 1
-                    if (index < chunks.lastIndex) finished(ids[index])
+                    next = groups[g].end + 1
+                    for (index in groups[g].start..groups[g].end) if (index < chunks.lastIndex) finished(ids[index])
                 }
                 val active = track
                 if (active != null) awaitNeuralPlayback(active, neuralFramesWritten, token)
