@@ -198,7 +198,8 @@ class OrionPythonCapabilityExecutorTest {
         val tested = executor.execute(
             "extension_test",
             JSONObject().put("id", "full_helper").put("tests",
-                org.json.JSONArray().put(JSONObject().put("input", JSONObject()).put("expect", source))),
+                org.json.JSONArray().put(JSONObject().put("input", JSONObject()).put("expect", source))
+                    .put(JSONObject().put("input", JSONObject().put("n", 1)).put("expect", source))),
             { true }, { false }
         ).orEmpty()
         assertTrue(tested, tested.contains("FULL CPYTHON TEST PASSED"))
@@ -207,10 +208,16 @@ class OrionPythonCapabilityExecutorTest {
         assertTrue(enabled, enabled.contains("enabled"))
     }
 
-    private fun forge(extra: JSONObject.() -> Unit = {}) = executor.execute(
+    private fun forge(withTests: Boolean = true, extra: JSONObject.() -> Unit = {}) = executor.execute(
         "extension_forge",
         JSONObject().put("id", "forged_helper").put("name", "Forged helper").put("source", "RESULT = INPUT")
-            .put("description", "made in one step").put("input", JSONObject().put("x", 1)).apply(extra),
+            .put("description", "made in one step").put("input", JSONObject().put("x", 1))
+            .apply {
+                if (withTests) put("tests", org.json.JSONArray()
+                    .put(JSONObject().put("input", JSONObject().put("x", 1)).put("expect", "one"))
+                    .put(JSONObject().put("input", JSONObject().put("x", 2)).put("expect", "two")))
+            }
+            .apply(extra),
         { true }, { false }
     ).orEmpty()
 
@@ -220,6 +227,21 @@ class OrionPythonCapabilityExecutorTest {
         assertTrue(result.contains("EXTENSION RESULT"))
         val again = executor.execute("extension_run", JSONObject().put("id", "forged_helper"), { true }, { false }).orEmpty()
         assertTrue(again, again.startsWith("EXTENSION RESULT"))
+    }
+
+    /**
+     * A forge with no cases is a smoke test: it ran once without crashing. That is not a reason to enable it, and
+     * saying "the owner turned auto-activation off" would be a lie, because the switch is on — the tests are what
+     * is missing. Forging without cases must not be the cheapest way past the test gate.
+     */
+    @Test fun forgeWithoutTestsSaysTheTestsAreMissingNotThatActivationIsOff() {
+        val store = SelfExtendingExtensionStore(context)
+        val result = forge(withTests = false)
+        assertTrue(result, result.startsWith("FORGED"))
+        assertFalse("a smoke test is not proof", result.startsWith("FORGED and enabled"))
+        assertTrue(result, result.contains("two cases"))
+        assertFalse("the switch is on; blaming it would be false", result.contains("turned auto-activation off"))
+        assertNull(store.enabled("forged_helper"))
     }
 
     @Test fun forgeWithAutoActivationOffSaysHowToEnable() {

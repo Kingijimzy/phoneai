@@ -132,7 +132,11 @@ internal object OrionCentralBrain {
         addObservedSection("capability_map") { OrionCapabilityMap.summary() }
         addObservedSection("recent_routes") { OrionRouteMemory.summary(app) }
         addObservedSection("watcher") { OrionWatcherEvidence.section(app) }
-        addObservedSection("route_health") { OrionToolHealth.section(app) }
+        // Lifetime reliability, not just consecutive streaks: the numbers that say click_text has
+        // worked once in 43 attempts are useless unless they reach the decision.
+        addObservedSection("route_health") { OrionRouteLedger.section(app, ToolRegistry.all.size) }
+        addObservedSection("model_standings") { OrionRouteLedger.modelBlock(OrionModelRegistry.allProfiles(app)) }
+        addObservedSection("skill_evidence") { OrionSkillEvidence.section(app) }
         addObservedSection("chronos_awareness") { OrionChronosAwareness.summary(app) }
         addObservedSection("proactive_awareness") {
             val item = OrionProactiveEngine.evaluate(app)

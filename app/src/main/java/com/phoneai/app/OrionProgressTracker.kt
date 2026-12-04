@@ -1,0 +1,173 @@
+package com.phoneai.app
+
+import org.json.JSONObject
+
+/**
+ * The picture of how a task is going.
+ *
+ * Everything else in Orion records what happened after the fact; this is the one piece that is read
+ * *before* the next decision. Code owns it — the model never writes its own progress, it only reads
+ * the projection. That is the difference between a pile of context and knowing where you are.
+ *
+ * Signals it tracks, all observable rather than narrated:
+ *  - rounds, elapsed, budget remaining;
+ *  - whether the last round changed anything (tool results hashed, live data included);
+ *  - which tool+argument approaches have already been tried, and how they went;
+ *  - the current blocker.
+ *
+ * Nothing here calls a model. It is pure arithmetic over observations, so "stuck" is a fact code can
+ * state instead of a judgement the model is asked to make about itself.
+ */
+internal class OrionProgressTracker {
+
+    companion object {
+        const val INTERACTIVE_BUDGET_MS = 6L * 60 * 1000
+        const val BACKGROUND_BUDGET_MS = 20L * 60 * 1000
+        const val MAX_ROUNDS = 60
+        const val NO_PROGRESS_WARN = 3
+        const val NO_PROGRESS_STOP = 5
+        const val MAX_REPEAT_FAILURES = 2
+    }
+
+    enum class Verdict { CONTINUE, CHANGE_ROUTE, STOP }
+
+    data class Approach(val signature: String, val tool: String, var attempts: Int, var failures: Int, var lastOutcome: String)
+
+    private var objective: String = ""
+    private var started: Boolean = false
+    private var startedAt: Long = 0
+    private var budgetMs: Long = INTERACTIVE_BUDGET_MS
+    private var rounds: Int = 0
+    private var lastRoundHash: String = ""
+    private var noProgressStreak: Int = 0
+    private var blocker: String = ""
+    private val approaches = LinkedHashMap<String, Approach>()
+
+    fun isActive(): Boolean = objective.isNotBlank()
+
+    fun objective(): String = objective
+
+    /** A new command replaces the picture; the same command keeps accumulating. */
+    fun beginIfNew(command: String, budgetMs: Long = INTERACTIVE_BUDGET_MS, now: Long = System.currentTimeMillis()) {
+        val text = command.trim().take(400)
+        if (text.isBlank()) return
+        if (text == objective) return
+        objective = text
+        started = true
+        startedAt = now
+        this.budgetMs = budgetMs
+        rounds = 0
+        lastRoundHash = ""
+        noProgressStreak = 0
+        blocker = ""
+        approaches.clear()
+    }
+
+    fun reset() {
+        objective = ""
+        started = false
+        startedAt = 0
+        rounds = 0
+        lastRoundHash = ""
+        noProgressStreak = 0
+        blocker = ""
+        approaches.clear()
+    }
+
+    fun rounds(): Int = rounds
+
+    fun round(now: Long = System.currentTimeMillis()): Int {
+        rounds++
+        if (!started) { started = true; startedAt = now }
+        return rounds
+    }
+
+    /** Hash of a round's outcome, so "nothing changed" is measured, not guessed. */
+    internal fun hash(text: String): String =
+        Integer.toHexString((text.take(1200) + "#" + text.length).hashCode())
+
+    /**
+     * Fold one tool result into the picture. A round whose combined result hash repeats the previous
+     * round's hash is a no-progress round — which is exactly the state the model cannot see.
+     */
+    fun record(
+        tool: String,
+        args: JSONObject,
+        result: String,
+        failed: Boolean,
+        now: Long = System.currentTimeMillis()
+    ) {
+        if (objective.isBlank()) return
+        val argsHash = hash(args.toString())
+        val signature = tool + ":" + argsHash
+        val approach = approaches.getOrPut(signature) { Approach(signature, tool, 0, 0, "") }
+        approach.attempts++
+        if (failed) approach.failures++
+        approach.lastOutcome = result.trim().take(160).ifBlank { if (failed) "failed" else "returned" }
+
+        val roundHash = hash(tool + ":" + argsHash + "|" + hash(result) + "|" + failed)
+        if (roundHash == lastRoundHash) {
+            noProgressStreak++
+        } else {
+            noProgressStreak = 0
+            lastRoundHash = roundHash
+        }
+        if (failed) {
+            val cause = OrionReflexion.looksFailed(result)
+            blocker = if (cause) result.trim().take(160) else blocker
+        } else if (noProgressStreak == 0) {
+            blocker = ""
+        }
+    }
+
+    fun elapsedMs(now: Long = System.currentTimeMillis()): Long = if (!started) 0L else (now - startedAt).coerceAtLeast(0L)
+
+    fun remainingMs(now: Long = System.currentTimeMillis()): Long = (budgetMs - elapsedMs(now)).coerceAtLeast(0L)
+
+    /** The most-repeated failing approach, if any repeated past the allowance. */
+    fun stuckApproach(): Approach? =
+        approaches.values.filter { it.failures >= MAX_REPEAT_FAILURES }.maxByOrNull { it.failures }
+
+    fun verdict(now: Long = System.currentTimeMillis()): Verdict = when {
+        objective.isBlank() -> Verdict.CONTINUE
+        rounds >= MAX_ROUNDS -> Verdict.STOP
+        elapsedMs(now) >= budgetMs -> Verdict.STOP
+        noProgressStreak >= NO_PROGRESS_STOP -> Verdict.STOP
+        noProgressStreak >= NO_PROGRESS_WARN -> Verdict.CHANGE_ROUTE
+        stuckApproach() != null -> Verdict.CHANGE_ROUTE
+        else -> Verdict.CONTINUE
+    }
+
+    /** The small, fixed block rebuilt every round. Replaces a pile with a picture. */
+    fun statusBlock(now: Long = System.currentTimeMillis()): String {
+        if (objective.isBlank()) return ""
+        val verdict = verdict(now)
+        val changed = when {
+            noProgressStreak == 0 -> "the last step produced something new"
+            else -> "nothing has changed for $noProgressStreak step${if (noProgressStreak == 1) "" else "s"}"
+        }
+        val tried = approaches.values.sortedByDescending { it.failures }.take(3).joinToString("; ") {
+            "${it.tool} x${it.attempts} (${it.failures} failed)"
+        }
+        return buildString {
+            append("\n\nWHERE I AM: round ").append(rounds)
+            append(" of ").append(MAX_ROUNDS)
+            append(", ").append(elapsedMs(now) / 1000).append("s elapsed, ").append(remainingMs(now) / 1000).append("s budget left.")
+            append("\nWHAT CHANGED: ").append(changed).append('.')
+            if (tried.isNotBlank()) append("\nALREADY TRIED: ").append(tried).append('.')
+            if (blocker.isNotBlank()) append("\nBLOCKER: ").append(blocker.take(160))
+            append("\nVERDICT: ").append(
+                when (verdict) {
+                    Verdict.CONTINUE -> "continue — one action, then check whether it changed anything"
+                    Verdict.CHANGE_ROUTE -> "change route now: the current approach is not converging, so a repeat is forbidden"
+                    Verdict.STOP -> "stop — finish this turn with what exists and state the blocker plainly"
+                }
+            ).append('.')
+        }
+    }
+
+    /** The instruction handed to the model when code has already decided the run is over. */
+    fun stopInstruction(): String =
+        "STOP: the runtime ended this task (round/time budget or repeated no-progress). Do not call another tool. " +
+            "Report in plain words: what was actually done and verified, what was found, the exact blocker, and the single next step a person should take."
+}

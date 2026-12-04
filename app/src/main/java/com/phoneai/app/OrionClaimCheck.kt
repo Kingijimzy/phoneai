@@ -98,6 +98,15 @@ internal object OrionClaimCheck {
     else
         "You said you $claim, but no tool call this turn did that. Do it now with the right tool, or say plainly that you did not. Do not claim it again without proof."
 
+    /**
+     * System prompt for the single rewrite that removes an unsupported claim. The rewrite is
+     * allowed to be shorter; it is not allowed to add a new claim or a promise to do the thing later.
+     */
+    const val REWRITE_SYSTEM: String =
+        "You are repairing one unsupported claim in a reply written by Orion. Rewrite the reply so it contains only what actually happened. " +
+            "Remove the unsupported claim, or replace it with the plain truth ('I have not done that yet'). Keep every verified fact, number, name, link and instruction exactly as written. " +
+            "Do not add a new claim, a new promise, an apology, filler, or a question. Output only the rewritten reply."
+
     fun annotate(text: String, toolsCalled: Collection<String>): String {
         val c = unbacked(text, toolsCalled) ?: return text
         return text.trimEnd() + (if (isFigureClaim(c))
