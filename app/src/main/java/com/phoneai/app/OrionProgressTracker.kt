@@ -29,7 +29,8 @@ internal class OrionProgressTracker {
         const val BACKGROUND_BUDGET_MS = 20L * 60 * 1000
         /** Absolute ceiling as a multiple of the idle allowance, so a run that "progresses" forever still ends. */
         const val HARD_CEILING_FACTOR = 4
-        const val MAX_ROUNDS = 60
+        /** Only a runaway guard. Stalls are caught by idle time and no-progress; a big task that keeps producing may take many rounds. */
+        const val MAX_ROUNDS = 300
         const val NO_PROGRESS_WARN = 3
         const val NO_PROGRESS_STOP = 5
         const val MAX_REPEAT_FAILURES = 2
@@ -181,8 +182,18 @@ internal class OrionProgressTracker {
         }
     }
 
+    /** Plain statement of which limit ended the run, so the owner is never told only "budget ran out". */
+    fun stopReason(now: Long = System.currentTimeMillis()): String = when {
+        rounds >= MAX_ROUNDS -> "it took $rounds steps, the runaway limit"
+        noProgressStreak >= NO_PROGRESS_STOP -> "the last $noProgressStreak steps changed nothing"
+        idleMs(now) >= budgetMs -> "nothing new happened for ${idleMs(now) / 60_000} minutes"
+        elapsedMs(now) >= budgetMs * HARD_CEILING_FACTOR -> "it ran for ${elapsedMs(now) / 60_000} minutes in total"
+        else -> "a limit was reached"
+    }
+
     /** The instruction handed to the model when code has already decided the run is over. */
-    fun stopInstruction(): String =
-        "STOP: the runtime ended this task (round/time budget or repeated no-progress). Do not call another tool. " +
-            "Report in plain words: what was actually done and verified, what was found, the exact blocker, and the single next step a person should take."
+    fun stopInstruction(now: Long = System.currentTimeMillis()): String =
+        "STOP: the runtime ended this task because ${stopReason(now)}. Do not call another tool. " +
+            "Report in plain words: what was actually done and verified, what was found, the exact reason it stopped (use that reason, not a vague 'budget'), " +
+            "and tell Kingi that saying 'continue' resumes from the saved results."
 }

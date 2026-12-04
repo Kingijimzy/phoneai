@@ -101,4 +101,18 @@ class OrionProgressTrackerTest {
         assertEquals(0, t.rounds())
         assertEquals("a completely different job", t.objective())
     }
+
+    @Test fun aLongTaskThatKeepsProducingIsNotCutAtSixtyRounds() {
+        val t = OrionProgressTracker()
+        t.beginIfNew("fix everything", now = 0)
+        for (i in 1..100) { t.round(i * 1_000L); t.record("shell", JSONObject().put("c", "step$i"), "result $i", false, i * 1_000L) }
+        assertEquals(OrionProgressTracker.Verdict.CONTINUE, t.verdict(101_000L))
+    }
+    @Test fun theStopInstructionNamesTheRealReason() {
+        val t = OrionProgressTracker()
+        t.beginIfNew("x", now = 0)
+        val now = OrionProgressTracker.INTERACTIVE_BUDGET_MS + 1
+        assertEquals(OrionProgressTracker.Verdict.STOP, t.verdict(now))
+        assertTrue(t.stopInstruction(now).contains("nothing new happened"))
+    }
 }
