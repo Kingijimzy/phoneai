@@ -758,7 +758,17 @@ internal class Nim internal constructor(private val ctx: Context, private val co
     }
 
     /** Converts OpenAI-style messages to Anthropic's format. */
-    private fun anthropicBody(model: String, messages: JSONArray, tokens: Int, temperature: Double, tools: List<ToolDefinition> = emptyList(), descriptionLimit: Int = 1000): String {
+    private fun anthropicBody(
+        model: String,
+        messages: JSONArray,
+        tokens: Int,
+        temperature: Double,
+        tools: List<ToolDefinition> = emptyList(),
+        descriptionLimit: Int = 1000,
+        context: Context? = null,
+        providerId: String = "",
+        tier: ModelRouter.Tier? = null
+    ): String {
         val system = StringBuilder()
         val out = JSONArray()
         fun appendMessage(role: String, content: Any) {
@@ -830,6 +840,21 @@ internal class Nim internal constructor(private val ctx: Context, private val co
         if (system.isNotEmpty()) o.put("system", system.toString())
         o.put("temperature", temperature)
         if (tools.isNotEmpty()) o.put("tools", OrionToolContractCodec.anthropic(tools, descriptionLimit))
+        if (context != null) OrionEffortPreference.decide(context, providerId, model, tier, tools.isNotEmpty())
+            ?.level?.let { level ->
+                // Anthropic expresses effort as an extended-thinking budget, and it requires headroom
+                // above that budget, so only attach it when the request can afford both.
+                val budget = when (level) {
+                    OrionReasoningEffort.Level.LOW -> 1024
+                    OrionReasoningEffort.Level.MEDIUM -> 4096
+                    OrionReasoningEffort.Level.HIGH -> 12288
+                    OrionReasoningEffort.Level.MAX -> 24576
+                }
+                if (tokens > budget + 1024) {
+                    o.put("thinking", JSONObject().put("type", "enabled").put("budget_tokens", budget))
+                    OrionReasoningReceipt.pending(context, providerId, model, level)
+                }
+            }
         return o.toString()
     }
 
@@ -839,7 +864,11 @@ internal class Nim internal constructor(private val ctx: Context, private val co
         tokens: Int,
         temperature: Double,
         tools: List<ToolDefinition>,
-        descriptionLimit: Int = 1000
+        descriptionLimit: Int = 1000,
+        context: Context? = null,
+        providerId: String = "",
+        model: String = "",
+        tier: ModelRouter.Tier? = null
     ): String {
         val system = StringBuilder()
         val contents = JSONArray()
@@ -922,6 +951,22 @@ internal class Nim internal constructor(private val ctx: Context, private val co
             body.put("tools", OrionToolContractCodec.gemini(tools, descriptionLimit))
             body.put("toolConfig", JSONObject().put("functionCallingConfig", JSONObject().put("mode", "AUTO")))
         }
+        if (context != null) OrionEffortPreference.decide(context, providerId, model, tier, tools.isNotEmpty())
+            ?.level?.let { level ->
+                // Gemini does not take reasoning_effort; thinking is capped in thinkingConfig, and a
+                // token budget is how a level is expressed there. Previously nothing was sent on this
+                // path at all, so Gemini could never report an effort even once it supported one.
+                val budget = when (level) {
+                    OrionReasoningEffort.Level.LOW -> 1024
+                    OrionReasoningEffort.Level.MEDIUM -> 4096
+                    OrionReasoningEffort.Level.HIGH -> 12288
+                    OrionReasoningEffort.Level.MAX -> 24576
+                }
+                val config = body.optJSONObject("generationConfig") ?: JSONObject()
+                config.put("thinkingConfig", JSONObject().put("thinkingBudget", budget))
+                body.put("generationConfig", config)
+                OrionReasoningReceipt.pending(context, providerId, model, level)
+            }
         return body.toString()
     }
 
@@ -1171,10 +1216,14 @@ internal class Nim internal constructor(private val ctx: Context, private val co
             val payload: String
             if (p.id == "gemini") {
                 url = geminiUrl(p, model, key)
-                payload = geminiBody(requestMessages, boundedTokens, temperature, activeNativeTools.get().orEmpty(), toolDescriptionLimit(payloadRecoveryDepth))
+                payload = geminiBody(requestMessages, boundedTokens, temperature,
+                    activeNativeTools.get().orEmpty(), toolDescriptionLimit(payloadRecoveryDepth),
+                    ctx, p.id, model, tier)
             } else if (p.anthropicStyle) {
                 url = p.base + "/messages"
-                payload = anthropicBody(model, requestMessages, boundedTokens, temperature, activeNativeTools.get().orEmpty(), toolDescriptionLimit(payloadRecoveryDepth))
+                payload = anthropicBody(model, requestMessages, boundedTokens, temperature,
+                    activeNativeTools.get().orEmpty(), toolDescriptionLimit(payloadRecoveryDepth),
+                    ctx, p.id, tier)
             } else if (p.id == "opencode-zen") {
                 url = p.base + "/responses"
                 val input = JSONArray()

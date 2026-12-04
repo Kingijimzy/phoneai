@@ -55,6 +55,21 @@ object AgentPolicy {
         val prefs = p(c)
         return if (prefs.contains("pack_$id")) prefs.getBoolean("pack_$id", false) else defaultOn(id)
     }
+    /**
+     * Why a background capability is off, distinguishing the two cases that used to look identical.
+     * "Never configured" is a default the app owns and may change; "turned off" is the owner's decision and
+     * must never be silently reversed. Reporting which one it is lets Orion say the true reason instead of
+     * describing a deliberate setting as a fault, or a missing default as a choice.
+     */
+    fun offReason(c: Context, id: String): String? {
+        val pack = packs.firstOrNull { it.id == id } ?: return "no such pack '$id'"
+        if (backgroundEnabled(c, id)) return null
+        if (!pack.implemented) return "not implemented, so it stays off regardless of the switch"
+        val prefs = p(c)
+        return if (prefs.contains("pack_$id")) "turned off by the owner in the capability board; it stays off until they turn it back on"
+        else "off by default on this install; the owner has never set it"
+    }
+
     fun setEnabled(c: Context, id: String, on: Boolean) {
         val pack = packs.firstOrNull { it.id == id }
         p(c).edit().putBoolean("pack_$id", on && pack?.implemented == true).apply()
