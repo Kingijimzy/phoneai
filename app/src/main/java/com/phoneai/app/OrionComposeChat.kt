@@ -684,24 +684,24 @@ internal fun OrionComposeChatScreen(
             ) { Icon(Icons.Rounded.ArrowBack, null, tint = ChatCopy, modifier = Modifier.size(18.dp)) }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("NEURAL NETWORK", color = ChatCopy, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, maxLines = 1)
-                Text(OrionNodes.headline(linked), color = ChatMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Orion", color = ChatCopy, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(OrionNodes.headline(linked), color = ChatMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(
                 Modifier.clip(RoundedCornerShape(50)).border(1.dp, if (providerReady) ChatHairline else OrionUiPalette.warning, RoundedCornerShape(50))
                     .clickable(role = Role.Button) { showModelSheet = true }
                     .semantics { contentDescription = "Choose model; $shownProvider $modelLabel"; role = Role.Button }
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(Modifier.size(7.dp).clip(CircleShape).background(statusDotColor.copy(alpha = if (presenceActive) .5f + presenceAlpha * .5f else .9f)))
+                Box(Modifier.size(8.dp).clip(CircleShape).background(statusDotColor.copy(alpha = if (presenceActive) .5f + presenceAlpha * .5f else .9f)))
                 Spacer(Modifier.width(6.dp))
-                Text("LIVE", color = OrionUiPalette.secondaryText, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Live", color = OrionUiPalette.secondaryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.width(8.dp))
-            Text(if (showTranscript) "Network" else "Activity", color = ChatCopy, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+            Text(if (showTranscript) "Network" else "Activity", color = ChatCopy, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.pressScale(0.94f).clip(RoundedCornerShape(50)).background(OrionUiPalette.raised).border(1.dp, ChatHairline, RoundedCornerShape(50))
-                    .clickable(role = Role.Button) { showTranscript = !showTranscript }.padding(horizontal = 13.dp, vertical = 7.dp))
+                    .clickable(role = Role.Button) { showTranscript = !showTranscript }.padding(horizontal = 14.dp, vertical = 9.dp))
             Box {
                 Box(
                     Modifier.size(40.dp).clip(CircleShape).semantics { contentDescription = "More options"; role = Role.Button }.clickable { menuExpanded = true },
@@ -951,35 +951,58 @@ private fun ChatInlineBrowserDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.fillMaxWidth(.76f).fillMaxHeight(.58f).clip(RoundedCornerShape(20.dp))
-                .background(OrionUiPalette.panel).border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(18.dp)).padding(10.dp)
+            Modifier.fillMaxWidth(.96f).fillMaxHeight(.88f).clip(RoundedCornerShape(24.dp))
+                .background(OrionUiPalette.panel).border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(24.dp)).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("BROWSER", color = ChatCopy, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
-                Text("EXPAND", color = ChatMuted, fontSize = 10.sp, modifier = Modifier.clickable {
-                    val target = safeWebUrl(currentUrl) ?: safeWebUrl(address) ?: "https://duckduckgo.com/"
-                    onOpenFullBrowser(target)
-                }.padding(6.dp))
-                Text("Done", color = ChatCopy, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clickable(onClick = onDismiss).padding(6.dp))
+            val host = runCatching { Uri.parse(currentUrl).host }.getOrNull().orEmpty().removePrefix("www.")
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                    Text(if (loading) "Loading…" else pageTitle.take(48), color = ChatCopy, fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (host.isNotBlank()) Text(host, color = ChatMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text("Expand", color = ChatMuted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp)).clickable {
+                        val target = safeWebUrl(currentUrl) ?: safeWebUrl(address) ?: "https://duckduckgo.com/"
+                        onOpenFullBrowser(target)
+                    }.padding(horizontal = 12.dp, vertical = 12.dp))
+                Text("Done", color = OrionUiPalette.background, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp)).background(ChatCopy).clickable(onClick = onDismiss)
+                    .padding(horizontal = 16.dp, vertical = 12.dp))
             }
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.panel).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(OrionUiPalette.raised)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 BasicTextField(value = address, onValueChange = { address = it }, modifier = Modifier.weight(1f), singleLine = true,
-                    textStyle = TextStyle(color = ChatCopy, fontSize = 12.sp), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                    textStyle = TextStyle(color = ChatCopy, fontSize = 15.sp), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { safeWebUrl(address)?.let { currentUrl = it; webView?.loadUrl(it); loading = true } })
                 )
-                Text("GO", color = ChatCopy, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
-                    val target = safeWebUrl(address)
-                    if (target != null) { currentUrl = target; webView?.loadUrl(target); loading = true }
-                }.padding(4.dp))
+                Text("Go", color = ChatCopy, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp)).clickable {
+                        val target = safeWebUrl(address)
+                        if (target != null) { currentUrl = target; webView?.loadUrl(target); loading = true }
+                    }.padding(horizontal = 8.dp, vertical = 4.dp))
             }
-            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("‹ BACK", color = ChatMuted, fontSize = 10.sp, modifier = Modifier.clickable { if (webView?.canGoBack() == true) webView?.goBack() }.padding(4.dp))
-                Text("RELOAD", color = ChatMuted, fontSize = 10.sp, modifier = Modifier.clickable { webView?.reload(); loading = true }.padding(4.dp))
-                Text(if (loading) "LOADING…" else pageTitle.take(42), color = ChatMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("‹  Back", color = ChatCopy, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp)).background(OrionUiPalette.raised)
+                    .clickable { if (webView?.canGoBack() == true) webView?.goBack() }
+                    .padding(horizontal = 16.dp, vertical = 12.dp))
+                Text("Reload", color = ChatCopy, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp)).background(OrionUiPalette.raised)
+                    .clickable { webView?.reload(); loading = true }
+                    .padding(horizontal = 16.dp, vertical = 12.dp))
+            }
+            if (loading) {
+                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(OrionUiPalette.border)) {
+                    Box(Modifier.fillMaxWidth(0.4f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(ChatMint))
+                }
             }
             AndroidView(
-                modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(10.dp)),
+                modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(16.dp)),
                 factory = { context ->
                     WebView(context).apply {
                         settings.javaScriptEnabled = true

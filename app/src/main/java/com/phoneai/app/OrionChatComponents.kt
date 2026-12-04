@@ -164,7 +164,7 @@ private fun ModePill(label: String, selected: Boolean, modifier: Modifier = Modi
             .padding(horizontal = 10.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = labelColor, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+        Text(label, color = labelColor, fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
     }
 }
 
@@ -195,25 +195,25 @@ private fun OrionStructuredBlockCard(
     val mono = androidx.compose.ui.text.font.FontFamily.Monospace
     val clipboard = LocalClipboardManager.current
     when (block) {
-        is OrionMessageBlock.Text -> Text(block.markdown, color = ChatCopy, fontSize = 13.sp, lineHeight = 20.sp)
+        is OrionMessageBlock.Text -> Text(block.markdown, color = ChatCopy, fontSize = 15.sp, lineHeight = 24.sp)
         is OrionMessageBlock.Code -> OrionCompactCodeCard(block)
         is OrionMessageBlock.Terminal -> OrionCompactTerminalCard(block)
         is OrionMessageBlock.GeneratedFile -> {
             val stored = resolveGeneratedFileAttachment(block, attachment)
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.panel)
-                    .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(10.dp)).padding(11.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(OrionUiPalette.panel)
+                    .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(14.dp)).padding(11.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(
-                        Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.background)
-                            .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(10.dp)),
+                        Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(OrionUiPalette.background)
+                            .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(14.dp)),
                         contentAlignment = Alignment.Center
-                    ) { Text(orionFileKind(block.fileName, block.mimeType), color = OrionUiPalette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp) }
+                    ) { Text(orionFileKind(block.fileName, block.mimeType), color = OrionUiPalette.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp) }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(block.fileName, color = ChatCopy, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                        Text(orionHumanSize(block.sizeBytes) + " · " + block.state, color = ChatMuted, fontSize = 11.sp)
+                        Text(block.fileName, color = ChatCopy, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                        Text(orionHumanSize(block.sizeBytes) + " · " + block.state, color = ChatMuted, fontSize = 13.sp)
                     }
                 }
                 if (stored != null) {
@@ -222,32 +222,32 @@ private fun OrionStructuredBlockCard(
                         horizontalArrangement = Arrangement.spacedBy(18.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("OPEN", color = OrionUiPalette.text, fontSize = 11.sp,
+                        Text("OPEN", color = OrionUiPalette.text, fontSize = 13.sp,
                             fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onOpenAttachment(stored) }.padding(vertical = 8.dp))
-                        Text("SHARE", color = OrionUiPalette.secondaryText, fontSize = 10.sp,
+                        Text("SHARE", color = OrionUiPalette.secondaryText, fontSize = 12.sp,
                             fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onShareAttachment(stored) }.padding(vertical = 8.dp))
                     }
                 } else {
                     Text("The saved artifact is unavailable in this conversation. No file action is available.",
-                        color = ChatMuted, fontSize = 9.sp, lineHeight = 13.sp)
+                        color = ChatMuted, fontSize = 12.sp, lineHeight = 17.sp)
                 }
             }
         }
         is OrionMessageBlock.Approval -> {
             val accent = if (block.state.equals("pending", true)) OrionUiPalette.warning else OrionUiPalette.secondaryText
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.panel)
-                    .border(1.dp, accent, RoundedCornerShape(10.dp)).padding(11.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(OrionUiPalette.panel)
+                    .border(1.dp, accent, RoundedCornerShape(14.dp)).padding(11.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("APPROVAL", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("APPROVAL", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
-                    Text(block.state.uppercase(), color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text(block.state.uppercase(), color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
-                Text(block.title, color = ChatCopy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Text(block.details, color = OrionUiPalette.secondaryText, fontSize = 11.sp, lineHeight = 16.sp)
-                Text("Risk: " + block.risk, color = accent, fontSize = 10.sp)
+                Text(block.title, color = ChatCopy, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(block.details, color = OrionUiPalette.secondaryText, fontSize = 13.sp, lineHeight = 20.sp)
+                Text("Risk: " + block.risk, color = accent, fontSize = 12.sp)
             }
         }
         is OrionMessageBlock.TaskReceipt -> {
@@ -259,34 +259,34 @@ private fun OrionStructuredBlockCard(
                 else -> OrionUiPalette.secondaryText
             }
             Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.panel)
-                .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(10.dp)).padding(11.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(OrionUiPalette.panel)
+                .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(14.dp)).padding(11.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("TASK RECEIPT", color = OrionUiPalette.secondaryText, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text("TASK RECEIPT", color = OrionUiPalette.secondaryText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                Text(block.status.uppercase(), color = receiptAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(block.status.uppercase(), color = receiptAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
-            Text(block.objective, color = ChatCopy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text(block.objective, color = ChatCopy, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             block.steps.forEachIndexed { index, step ->
-                Text((index + 1).toString() + ". " + step, color = ChatMuted, fontSize = 10.sp)
+                Text((index + 1).toString() + ". " + step, color = ChatMuted, fontSize = 12.sp)
             }
-            if (block.evidence.isNotBlank()) Text(block.evidence.take(1600), color = ChatMuted, fontSize = 9.sp, lineHeight = 13.sp)
+            if (block.evidence.isNotBlank()) Text(block.evidence.take(1600), color = ChatMuted, fontSize = 12.sp, lineHeight = 17.sp)
             }
         }
         is OrionMessageBlock.Thinking -> Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(OrionUiPalette.panel).padding(10.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(OrionUiPalette.panel).padding(10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             TaskGlyph(OrionTaskMotion.kindForPhase(block.phase))
-            Text(orionWorkingPhrase(block.phase), color = OrionUiPalette.secondaryText, fontSize = 11.sp)
+            Text(orionWorkingPhrase(block.phase), color = OrionUiPalette.secondaryText, fontSize = 13.sp)
         }
-        is OrionMessageBlock.ToolResult -> Text(block.summary, color = ChatCopy, fontSize = 12.sp, lineHeight = 18.sp)
+        is OrionMessageBlock.ToolResult -> Text(block.summary, color = ChatCopy, fontSize = 14.sp, lineHeight = 22.sp)
         is OrionMessageBlock.Research -> Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(block.summary, color = ChatCopy, fontSize = 12.sp, lineHeight = 18.sp)
+            Text(block.summary, color = ChatCopy, fontSize = 14.sp, lineHeight = 22.sp)
             block.sources.forEach { source ->
-                Text(source, color = OrionUiPalette.secondaryText, fontSize = 10.sp,
+                Text(source, color = OrionUiPalette.secondaryText, fontSize = 12.sp,
                     modifier = Modifier.clickable { onOpenBrowser(source) })
             }
         }
@@ -302,26 +302,26 @@ private fun OrionCompactCodeCard(block: OrionMessageBlock.Code) {
     val clipboard = LocalClipboardManager.current
     val lines = remember(block.source) { block.source.lines() }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
             .background(OrionUiPalette.background)
-            .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(10.dp))
+            .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(14.dp))
             .padding(horizontal = 11.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }, verticalAlignment = Alignment.CenterVertically) {
-            Text("‹›", color = OrionUiPalette.secondaryText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("‹›", color = OrionUiPalette.secondaryText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Text("  " + (block.filename ?: block.language.ifBlank { "code" }), color = ChatCopy,
-                fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
+                fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${lines.size} lines  " + if (expanded) "⌃" else "⌄", color = ChatMuted, fontSize = 10.sp)
+            Text("${lines.size} lines  " + if (expanded) "⌃" else "⌄", color = ChatMuted, fontSize = 12.sp)
         }
         if (expanded) {
-            Text(block.source.take(12000), color = ChatCopy, fontSize = 10.sp, lineHeight = 14.sp,
+            Text(block.source.take(12000), color = ChatCopy, fontSize = 12.sp, lineHeight = 18.sp,
                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("COPY", color = OrionUiPalette.secondaryText, fontSize = 9.sp,
+                Text("COPY", color = OrionUiPalette.secondaryText, fontSize = 12.sp,
                     modifier = Modifier.clickable { clipboard.setText(AnnotatedString(block.source)) }.padding(vertical = 5.dp))
-                Text("HIDE CODE", color = ChatMuted, fontSize = 9.sp,
+                Text("HIDE CODE", color = ChatMuted, fontSize = 12.sp,
                     modifier = Modifier.clickable { expanded = false }.padding(vertical = 5.dp))
             }
         }
@@ -337,18 +337,18 @@ private fun OrionCompactTerminalCard(block: OrionMessageBlock.Terminal) {
     val accent = if (failed) OrionUiPalette.danger else if (block.state.equals("running", true)) OrionUiPalette.warning else OrionUiPalette.success
     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }, verticalAlignment = Alignment.CenterVertically) {
-            Text(if (failed) "✕" else if (block.state.equals("running", true)) "…" else "✓", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text("  " + (block.command.ifBlank { "command" }), color = ChatCopy, fontSize = 11.sp,
+            Text(if (failed) "✕" else if (block.state.equals("running", true)) "…" else "✓", color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text("  " + (block.command.ifBlank { "command" }), color = ChatCopy, fontSize = 13.sp,
                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Text((block.exitCode?.let { "exit $it  " } ?: "") + if (expanded) "⌃" else "⌄", color = ChatMuted, fontSize = 10.sp)
+            Text((block.exitCode?.let { "exit $it  " } ?: "") + if (expanded) "⌃" else "⌄", color = ChatMuted, fontSize = 12.sp)
         }
         if (expanded) {
-            if (block.source.isNotBlank()) Text(block.source.take(1200), color = ChatMuted, fontSize = 9.sp,
+            if (block.source.isNotBlank()) Text(block.source.take(1200), color = ChatMuted, fontSize = 12.sp,
                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-            if (block.stdout.isNotBlank()) Text(block.stdout.takeLast(1600), color = ChatCopy, fontSize = 10.sp,
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, lineHeight = 14.sp)
+            if (block.stdout.isNotBlank()) Text(block.stdout.takeLast(1600), color = ChatCopy, fontSize = 12.sp,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, lineHeight = 18.sp)
             if (block.stderr.isNotBlank()) Text(block.stderr.takeLast(1200), color = OrionUiPalette.danger,
-                fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, lineHeight = 14.sp)
+                fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, lineHeight = 18.sp)
         }
     }
 }
@@ -411,8 +411,8 @@ internal fun ChatBubble(
                             .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(8.dp)),
                         contentAlignment = Alignment.Center
                     ) { Icon(Icons.Rounded.Waves, null, tint = ChatMint, modifier = Modifier.size(13.dp)) }
-                    Text("Orion", color = ChatCopy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text("AI assistant", color = OrionUiPalette.muted, fontSize = 10.sp)
+                    Text("Orion", color = ChatCopy, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("AI assistant", color = OrionUiPalette.muted, fontSize = 12.sp)
                 }
             }
             Column(
@@ -477,7 +477,7 @@ internal fun ChatBubble(
                                 is OrionMessageBlock.Terminal -> OrionUiPalette.secondaryText
                                 else -> if (replyType == OrionReplyType.NORMAL) ChatMint else OrionUiPalette.secondaryText
                             },
-                            fontSize = 12.sp, fontWeight = FontWeight.Medium
+                            fontSize = 14.sp, fontWeight = FontWeight.Medium
                         )
                         Spacer(Modifier.weight(1f))
                         // no brand tag: the assistant name already identifies the speaker
@@ -538,7 +538,7 @@ internal fun ChatBubble(
                             Text(
                                 text = AnnotatedString(item.text),
                                 color = if (note) ChatMuted else ChatCopy,
-                                fontSize = 14.sp,
+                                fontSize = 15.sp,
                                 lineHeight = 22.sp,
                                 maxLines = if (collapsible && !openBlock) 3 else Int.MAX_VALUE,
                                 modifier = Modifier.clickable { if (collapsible) openBlock = !openBlock else actionsVisible = !actionsVisible }
@@ -558,20 +558,20 @@ internal fun ChatBubble(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Copy", color = ChatMuted, fontSize = 11.sp, modifier = Modifier.heightIn(min = 44.dp).clickable { clipboard.setText(AnnotatedString(item.text)); actionsVisible = false }
+                        Text("Copy", color = ChatMuted, fontSize = 13.sp, modifier = Modifier.heightIn(min = 44.dp).clickable { clipboard.setText(AnnotatedString(item.text)); actionsVisible = false }
                             .semantics { role = Role.Button; contentDescription = "Copy message" }
                             .padding(horizontal = 8.dp, vertical = 10.dp))
                         if (mine && onEdit != null) {
-                            Text("Edit & resend", color = ChatCopy, fontSize = 11.sp, modifier = Modifier.heightIn(min = 44.dp).clickable { actionsVisible = false; onEdit(item.text) }
+                            Text("Edit & resend", color = ChatCopy, fontSize = 13.sp, modifier = Modifier.heightIn(min = 44.dp).clickable { actionsVisible = false; onEdit(item.text) }
                                 .semantics { role = Role.Button; contentDescription = "Edit and resend message" }
                                 .padding(horizontal = 8.dp, vertical = 10.dp))
                         }
                         if (!mine && onRetry != null) {
-                            Text("Retry response", color = ChatCopy, fontSize = 11.sp, modifier = Modifier.heightIn(min = 44.dp).clickable { actionsVisible = false; onRetry() }
+                            Text("Retry response", color = ChatCopy, fontSize = 13.sp, modifier = Modifier.heightIn(min = 44.dp).clickable { actionsVisible = false; onRetry() }
                                 .semantics { role = Role.Button; contentDescription = "Retry response" }
                                 .padding(horizontal = 8.dp, vertical = 10.dp))
                         }
-                        Text("Hide", color = ChatMuted, fontSize = 11.sp, modifier = Modifier.heightIn(min = 44.dp).clickable { actionsVisible = false }
+                        Text("Hide", color = ChatMuted, fontSize = 13.sp, modifier = Modifier.heightIn(min = 44.dp).clickable { actionsVisible = false }
                             .semantics { role = Role.Button; contentDescription = "Hide message actions" }
                             .padding(horizontal = 8.dp, vertical = 10.dp))
                     }
@@ -585,7 +585,7 @@ internal fun ChatBubble(
 private fun DiagramCard(raw: String) {
     val model = remember(raw) { parseOrionDiagram(raw) }
     if (model == null) {
-        Text(raw, color = ChatCopy, fontSize = 13.sp, lineHeight = 19.sp)
+        Text(raw, color = ChatCopy, fontSize = 15.sp, lineHeight = 19.sp)
         return
     }
     val horizontal = model.direction == "LR" || model.direction == "RL"
@@ -603,7 +603,7 @@ private fun DiagramCard(raw: String) {
             .padding(11.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Text("FLOW", color = OrionUiPalette.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text("FLOW", color = OrionUiPalette.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         if (horizontal) {
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -629,7 +629,7 @@ private fun DiagramCard(raw: String) {
         }
         Text(
             "${model.nodes.size} nodes · ${model.edges.size} connections",
-            color = OrionUiPalette.muted, fontSize = 9.sp
+            color = OrionUiPalette.muted, fontSize = 12.sp
         )
     }
 }
@@ -638,13 +638,13 @@ private fun DiagramCard(raw: String) {
 private fun DiagramNodeChip(label: String, first: Boolean) {
     Box(
         Modifier.widthIn(min = 120.dp, max = 250.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(if (first) OrionUiPalette.raised else OrionUiPalette.background)
-            .border(1.dp, if (first) OrionUiPalette.accent.copy(alpha = .75f) else OrionUiPalette.borderStrong, RoundedCornerShape(10.dp))
+            .border(1.dp, if (first) OrionUiPalette.accent.copy(alpha = .75f) else OrionUiPalette.borderStrong, RoundedCornerShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = OrionUiPalette.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+        Text(label, color = OrionUiPalette.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
     }
 }
 
@@ -688,22 +688,22 @@ private fun ShellActivityCard(raw: String) {
     ) {
         Row(Modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(stateColor))
-            Text(title, color = ChatCopy, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+            Text(title, color = ChatCopy, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
             Spacer(Modifier.weight(1f))
-            Text(stateLabel, color = stateColor, fontSize = 11.sp)
+            Text(stateLabel, color = stateColor, fontSize = 13.sp)
             Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = ChatMuted, modifier = Modifier.size(16.dp))
         }
-        if (!open) Text(command.take(100), color = ChatMuted, fontSize = 11.sp, fontFamily = mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (!open) Text(command.take(100), color = ChatMuted, fontSize = 13.sp, fontFamily = mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (open) {
             Text(buildAnnotatedString {
                 withStyle(SpanStyle(color = stateColor)) { append("\$ ") }
                 append(command)
-            }, color = OrionUiPalette.text, fontSize = 12.sp, fontFamily = mono)
+            }, color = OrionUiPalette.text, fontSize = 14.sp, fontFamily = mono)
             if (code.isNotBlank()) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("SOURCE", color = OrionUiPalette.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
+                    Text("SOURCE", color = OrionUiPalette.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
                     Spacer(Modifier.weight(1f))
-                    Text("${code.lineSequence().count()} LINES", color = OrionUiPalette.muted, fontSize = 8.sp)
+                    Text("${code.lineSequence().count()} LINES", color = OrionUiPalette.muted, fontSize = 11.sp)
                 }
                 val lines = code.lines()
                 val shown = if (expanded) lines.take(240) else lines.take(10)
@@ -713,30 +713,30 @@ private fun ShellActivityCard(raw: String) {
                 ) {
                     shown.forEachIndexed { n, line ->
                         Row(Modifier.fillMaxWidth()) {
-                            Text("${n + 1}".padStart(3), color = OrionUiPalette.muted, fontSize = 10.sp, fontFamily = mono)
+                            Text("${n + 1}".padStart(3), color = OrionUiPalette.muted, fontSize = 12.sp, fontFamily = mono)
                             Spacer(Modifier.width(8.dp))
                             Text(highlightCode(line.take(240)), color = OrionUiPalette.secondaryText,
-                                fontSize = 11.sp, lineHeight = 15.sp, fontFamily = mono)
+                                fontSize = 13.sp, lineHeight = 15.sp, fontFamily = mono)
                         }
                     }
                     if (lines.size > 10) Text(
                         if (expanded) "SHOW LESS" else "+${lines.size - 10} more lines",
-                        color = OrionUiPalette.secondaryText, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                        color = OrionUiPalette.secondaryText, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.clickable { expanded = !expanded }.padding(top = 6.dp)
                     )
                 }
             }
             if (output.isNotBlank()) {
-                Text("OUTPUT", color = OrionUiPalette.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
+                Text("OUTPUT", color = OrionUiPalette.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
                 Text(outputPreview, color = if (failed) OrionUiPalette.danger else OrionUiPalette.secondaryText,
-                    fontSize = 11.sp, lineHeight = 16.sp, fontFamily = mono)
+                    fontSize = 13.sp, lineHeight = 20.sp, fontFamily = mono)
                 if (output.length > 900) {
                     Text(if (expanded) "SHOW LESS OUTPUT" else "SHOW FULL OUTPUT",
-                        color = OrionUiPalette.secondaryText, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                        color = OrionUiPalette.secondaryText, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.clickable { expanded = !expanded }.padding(vertical = 2.dp))
                 }
             }
-            Text("COPY TRANSCRIPT", color = ChatMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+            Text("COPY TRANSCRIPT", color = ChatMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable {
                     val complete = buildString {
                         if (command.isNotBlank()) append("\$ ").append(command).append("\n")
@@ -763,11 +763,11 @@ private fun BrowserActivityCard(raw: String, onOpenBrowser: (String?) -> Unit) {
     ) {
         Icon(Icons.Rounded.Public, contentDescription = null, tint = if (failed) OrionUiPalette.danger else OrionUiPalette.secondaryText, modifier = Modifier.size(20.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(if (hasUrl) OrionActivityWords.site(url) else "Browsing", color = ChatCopy, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (hasUrl) OrionActivityWords.site(url) else "Browsing", color = ChatCopy, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 if (failed) "Couldn't open this page" + result.takeIf { it.isNotBlank() }?.let { ": " + it.take(90) }.orEmpty()
                 else result.takeIf { it.isNotBlank() }?.take(110) ?: "Reading the page…",
-                color = ChatMuted, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
+                color = ChatMuted, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -842,18 +842,18 @@ private fun ToolActivityCard(raw: String) {
                 }
             )
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(title, color = OrionUiPalette.text, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
-                Text(performance, color = OrionUiPalette.muted, fontSize = 9.sp)
+                Text(title, color = OrionUiPalette.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
+                Text(performance, color = OrionUiPalette.muted, fontSize = 12.sp)
             }
             Spacer(Modifier.weight(1f))
-            Text(status, color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(status, color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
         if (detail.isNotBlank()) {
             Text(
                 detail,
                 color = OrionUiPalette.secondaryText,
-                fontSize = 11.sp,
-                lineHeight = 16.sp,
+                fontSize = 13.sp,
+                lineHeight = 20.sp,
                 maxLines = if (expanded) 12 else 3,
                 overflow = TextOverflow.Ellipsis
             )
@@ -866,14 +866,14 @@ private fun ToolActivityCard(raw: String) {
                     Text(
                         if (expanded) "SHOW LESS" else "SHOW DETAILS",
                         color = OrionUiPalette.secondaryText,
-                        fontSize = 9.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.clickable { expanded = !expanded }.padding(vertical = 5.dp)
                     )
                     Text(
                         "COPY",
                         color = ChatMuted,
-                        fontSize = 9.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.clickable {
                             clipboard.setText(AnnotatedString(detail))
@@ -926,8 +926,8 @@ private fun TaskActivityCard(raw: String) {
             contentDescription = null, tint = accent, modifier = Modifier.size(16.dp)
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(label, color = ChatCopy, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            Text(OrionActivityWords.cleanNote(detail).take(if (state == "PLANNED") 560 else 300), color = ChatMuted, fontSize = 12.sp, lineHeight = 17.sp)
+            Text(label, color = ChatCopy, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(OrionActivityWords.cleanNote(detail).take(if (state == "PLANNED") 560 else 300), color = ChatMuted, fontSize = 14.sp, lineHeight = 17.sp)
         }
     }
 }
@@ -978,7 +978,7 @@ fun ThinkingIndicator(status: String = "Thinking", mode: OrbView.Mode = OrbView.
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         OrionOrb(Modifier.size(44.dp), busy = true, mode = mode)
-        Text(phrase, color = ChatMuted, fontSize = 12.sp)
+        Text(phrase, color = ChatMuted, fontSize = 14.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
             repeat(3) { index ->
                 val distance = kotlin.math.abs(((phase * 3f + index) % 3f) - 1.5f) / 1.5f
@@ -1015,7 +1015,7 @@ private fun DockAction(title: String, icon: androidx.compose.ui.graphics.vector.
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Icon(icon, null, tint = if (selected) ChatMint else ChatMuted, modifier = Modifier.size(19.dp))
-        Text(title, color = if (selected) ChatMint else ChatMuted, fontSize = 9.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+        Text(title, color = if (selected) ChatMint else ChatMuted, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
     }
 }
 
@@ -1059,9 +1059,9 @@ internal fun ImageResultCard(raw: String) {
         if (bmp != null) {
             Image(bmp.asImageBitmap(), contentDescription = caption.ifBlank { "Image from Orion" }, modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
         } else {
-            Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) { Text(if (java.io.File(path).exists()) "Loading image…" else "Image file not found: ${path.substringAfterLast('/')}", color = ChatMuted, fontSize = 12.sp) }
+            Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) { Text(if (java.io.File(path).exists()) "Loading image…" else "Image file not found: ${path.substringAfterLast('/')}", color = ChatMuted, fontSize = 14.sp) }
         }
-        if (caption.isNotBlank()) Text(caption, color = ChatMuted, fontSize = 11.sp, modifier = Modifier.padding(10.dp))
+        if (caption.isNotBlank()) Text(caption, color = ChatMuted, fontSize = 13.sp, modifier = Modifier.padding(10.dp))
     }
 }
 
@@ -1090,12 +1090,12 @@ internal fun OrionChartCard(block: OrionMessageBlock.Chart) {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(block.title.uppercase(), color = OrionUiPalette.secondaryText, fontSize = 10.sp,
+            Text(block.title.uppercase(), color = OrionUiPalette.secondaryText, fontSize = 12.sp,
                 fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
             val readout = selected?.let { i ->
                 (block.labels.getOrNull(i)?.let { "$it  " } ?: "") + fmt(block.values[i]) + (if (block.unit.isNotBlank()) " ${block.unit}" else "")
             } ?: block.unit.takeIf { it.isNotBlank() }
-            if (readout != null) Text(readout, color = ChatMint, fontSize = 9.sp,
+            if (readout != null) Text(readout, color = ChatMint, fontSize = 12.sp,
                 fontWeight = if (selected != null) FontWeight.Bold else FontWeight.Normal,
                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
         }
@@ -1152,7 +1152,7 @@ internal fun OrionChartCard(block: OrionMessageBlock.Chart) {
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             block.labels.forEachIndexed { i, label ->
-                Text(label, color = if (selected == i) ChatMint else ChatMuted, fontSize = 9.sp,
+                Text(label, color = if (selected == i) ChatMint else ChatMuted, fontSize = 12.sp,
                     fontWeight = if (selected == i) FontWeight.Bold else FontWeight.Normal,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
@@ -1212,7 +1212,7 @@ internal fun PagePreviewCard(raw: String) {
         val page = html
         if (page == null) {
             Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-                Text("Preview unavailable: ${path.substringAfterLast('/')}", color = ChatMuted, fontSize = 12.sp)
+                Text("Preview unavailable: ${path.substringAfterLast('/')}", color = ChatMuted, fontSize = 14.sp)
             }
         } else {
             AndroidView(
@@ -1229,7 +1229,7 @@ internal fun PagePreviewCard(raw: String) {
                 }
             )
         }
-        Text(title, color = ChatMuted, fontSize = 11.sp, modifier = Modifier.padding(10.dp))
+        Text(title, color = ChatMuted, fontSize = 13.sp, modifier = Modifier.padding(10.dp))
     }
 }
 
@@ -1261,28 +1261,28 @@ internal fun OrionPersistedActivityCard(event: OrionConversationRepository.ChatE
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(7.dp).clip(CircleShape).background(accent))
             Text(event.type.replace('_', ' ').uppercase(), color = OrionUiPalette.text,
-                fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .5.sp)
+                fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .5.sp)
             Spacer(Modifier.weight(1f))
             Text(event.status.replace('_', ' ').uppercase(), color = accent,
-                fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
-        Text(event.summary, color = OrionUiPalette.secondaryText, fontSize = 12.sp, lineHeight = 17.sp)
+        Text(event.summary, color = OrionUiPalette.secondaryText, fontSize = 14.sp, lineHeight = 17.sp)
         if (evidence.isNotBlank()) {
             Text(
                 if (expanded) "HIDE STORED EVIDENCE" else "VIEW STORED EVIDENCE",
-                color = OrionUiPalette.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                color = OrionUiPalette.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable { expanded = !expanded }.padding(vertical = 3.dp)
             )
             if (expanded) {
                 Text(evidence, color = OrionUiPalette.secondaryText,
-                    fontSize = 10.sp, lineHeight = 14.sp,
+                    fontSize = 12.sp, lineHeight = 18.sp,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Receipt " + event.id.take(8), color = OrionUiPalette.muted, fontSize = 9.sp)
+            Text("Receipt " + event.id.take(8), color = OrionUiPalette.muted, fontSize = 12.sp)
             Spacer(Modifier.weight(1f))
-            Text("COPY", color = OrionUiPalette.muted, fontSize = 9.sp,
+            Text("COPY", color = OrionUiPalette.muted, fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable {
                     clipboard.setText(AnnotatedString(event.summary + if (evidence.isNotBlank()) "\n" + evidence else ""))
@@ -1314,9 +1314,9 @@ internal fun OrionChatAttachmentCard(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Box(
-            Modifier.size(42.dp).clip(RoundedCornerShape(10.dp))
+            Modifier.size(42.dp).clip(RoundedCornerShape(14.dp))
                 .background(OrionUiPalette.raised)
-                .border(1.dp, OrionUiPalette.border, RoundedCornerShape(10.dp)),
+                .border(1.dp, OrionUiPalette.border, RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -1328,7 +1328,7 @@ internal fun OrionChatAttachmentCard(
                     "PNG", "JPG", "JPEG", "WEBP" -> "IMG"
                     else -> "FILE"
                 },
-                color = OrionUiPalette.accent, fontSize = 9.sp, fontWeight = FontWeight.Bold
+                color = OrionUiPalette.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold
             )
         }
         Column(
@@ -1337,15 +1337,15 @@ internal fun OrionChatAttachmentCard(
                 .semantics { contentDescription = "Open ${attachment.name}"; role = Role.Button },
             verticalArrangement = Arrangement.Center
         ) {
-            Text(attachment.name, color = OrionUiPalette.text, fontSize = 12.sp,
+            Text(attachment.name, color = OrionUiPalette.text, fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(extension + " · " + sizeLabel, color = OrionUiPalette.muted, fontSize = 10.sp)
+            Text(extension + " · " + sizeLabel, color = OrionUiPalette.muted, fontSize = 12.sp)
         }
-        Text("OPEN", color = OrionUiPalette.secondaryText, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+        Text("OPEN", color = OrionUiPalette.secondaryText, fontSize = 12.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { onOpen(attachment) }
                 .semantics { contentDescription = "Open ${attachment.name}"; role = Role.Button }
                 .padding(horizontal = 5.dp, vertical = 12.dp))
-        Text("SHARE", color = OrionUiPalette.accent, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+        Text("SHARE", color = OrionUiPalette.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { onShare(attachment) }
                 .semantics { contentDescription = "Share ${attachment.name}"; role = Role.Button }
                 .padding(horizontal = 5.dp, vertical = 12.dp))
@@ -1377,14 +1377,14 @@ internal fun OrionLiveMetricsBar() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.size(7.dp).clip(CircleShape).background((if (s.active) ChatMint else ChatMuted).copy(alpha = if (s.active) dot else .6f)))
-            Text(if (s.active) "LIVE" else "DONE", color = if (s.active) ChatMint else ChatMuted, fontSize = 9.sp,
+            Text(if (s.active) "LIVE" else "DONE", color = if (s.active) ChatMint else ChatMuted, fontSize = 12.sp,
                 fontWeight = FontWeight.Bold, letterSpacing = .9.sp)
             chips.forEachIndexed { i, chip ->
                 val failed = chip.endsWith("failed")
                 Text(
                     chip,
                     color = if (failed) Color(0xFFFF7777) else if (i == 0) ChatCopy else ChatMuted,
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(OrionUiPalette.raised)
                         .border(1.dp, ChatHairline, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp)
