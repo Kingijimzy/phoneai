@@ -1386,6 +1386,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             progress.beginIfNew(command, OrionProgressTracker.INTERACTIVE_BUDGET_MS)
             while (turn.toolCalls.isNotEmpty() && !stopped && toolRounds < OrionNativeToolDispatcher.MAX_ROUNDS_PER_COMMAND) {
                 toolRounds++
+                transientRetries = 0 // a round that completed proves the route works; the next drop gets a fresh budget
                 progress.round()
                 val verdict = progress.verdict()
                 val stuck = progress.stuckApproach()
@@ -1569,10 +1570,10 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             if (toolRounds > 0) {
                 preserveToolTranscript("The model follow-up failed after tool execution. Review the recorded tool results before retrying; do not repeat non-idempotent actions without checking their outcome.")
             }
-            if (OrionChatFlood.isTransient(e.message) && transientRetries < OrionChatFlood.retryBudget(toolRounds)) {
+            if (OrionChatFlood.isTransient(e.message) && transientRetries < OrionChatFlood.retryBudget(if (toolRounds > 0 || command.startsWith("Continue exactly where you left off")) 1 else 0)) {
                 // Fix it, don't report it: back off, let the next attempt pick another route, and carry on from the preserved state.
                 transientRetries++
-                if (toolRounds > 0) ui.note("The AI connection dropped mid-task. Work so far is kept; retrying on the next healthy route (attempt $transientRetries of ${OrionChatFlood.retryBudget(toolRounds)}).")
+                if (toolRounds > 0) ui.note("The AI connection dropped mid-task. Work so far is kept; retrying on the next healthy route (attempt $transientRetries of ${OrionChatFlood.retryBudget(1)}).")
                 var waited = 0L
                 var announced = false
                 while (!stopped && OrionNetworkWait.remainingWaitMs(OrionNetworkWait.isOnline(svc), waited) > 0L) {

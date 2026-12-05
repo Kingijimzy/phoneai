@@ -19,4 +19,20 @@ internal object OrionPicturePlacement {
             else timed.minByOrNull { kotlin.math.abs(lineIds[it] - at) } ?: owners.first()
         }
     }
+
+    /** Stored pictures that no inline image bubble in this session already shows (same moment, within a minute). */
+    fun notInline(inlineLineIds: List<Long>, createdAt: List<Long>): List<Boolean> =
+        createdAt.map { at -> inlineLineIds.none { kotlin.math.abs(it - at) <= 60_000L } }
+}
+
+/** Message ids that are real, unique, increasing epoch milliseconds, so pictures can be placed by time. */
+internal object OrionChatIds {
+    private val last = java.util.concurrent.atomic.AtomicLong(0L)
+    fun next(): Long {
+        while (true) {
+            val prev = last.get()
+            val n = maxOf(prev + 1, System.currentTimeMillis())
+            if (last.compareAndSet(prev, n)) return n
+        }
+    }
 }

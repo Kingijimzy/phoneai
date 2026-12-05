@@ -753,7 +753,9 @@ internal fun OrionComposeChatScreen(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 14.dp, bottom = 22.dp)
             ) {
                 // Pictures come back after you leave and return: the stored copies are shown unless this session already shows them inline.
-                val pictures = if (lines.any { it.imageUri != null }) emptyList() else attachments.filter { OrionChatAttachmentPolicy.isImage(it) }.distinctBy { it.sha256.ifBlank { it.id } }
+                val storedPictures = attachments.filter { OrionChatAttachmentPolicy.isImage(it) }.distinctBy { it.sha256.ifBlank { it.id } }
+                val unseen = OrionPicturePlacement.notInline(lines.filter { it.imageUri != null }.map { it.id }, storedPictures.map { it.createdAt })
+                val pictures = storedPictures.filterIndexed { i, _ -> unseen[i] }
                 val pictureAnchors = OrionPicturePlacement.anchors(visibleLines.map { it.id }, visibleLines.map { it.kind == "me" }, pictures.map { it.createdAt })
                 val picturesByLine = pictures.indices.groupBy({ pictureAnchors[it] }, { pictures[it] })
                 itemsIndexed(visibleLines, key = { _, item -> item.id }) { index, item ->
