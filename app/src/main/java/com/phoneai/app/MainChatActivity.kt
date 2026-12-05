@@ -2262,7 +2262,9 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                 streamingBuffer.setLength(0)
             } else {
                 val last = composeLines.lastOrNull()
-                if (last?.kind != kind || last.text != text) composeLines.add(OrionChatLine(System.nanoTime(), kind, text))
+                // The owner's identical message with no real answer in between is the same message, not a new one.
+                val sameAsked = kind == "me" && composeLines.asReversed().takeWhile { it.kind != "ai" }.any { it.kind == "me" && it.text.trim() == text.trim() }
+                if (!sameAsked && (last?.kind != kind || last.text != text)) composeLines.add(OrionChatLine(System.nanoTime(), kind, text))
             }
             return
         }

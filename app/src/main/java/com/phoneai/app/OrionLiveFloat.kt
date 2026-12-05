@@ -67,12 +67,19 @@ internal object OrionLiveFloatPolicy {
     fun headline(step: OrionRunLog.Step): String = step.title.ifBlank { step.tool }.replace(Regex("\\s+"), " ").take(40)
 }
 
-/** Floating bar above the composer: a tiny live thumbnail of what is being written or run, the step title, and n/m. Tap for the full run. */
+/** A floating, draggable window over the chat that renders what Orion is doing live: the page being built, the code, or the command output. */
 @Composable
 internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val run = OrionRunLog.currentRun()
-    val step = run.lastOrNull { it.status == OrionRunLog.Status.RUNNING } ?: run.lastOrNull() ?: return
-    if (!busy) return
+    val step = run.lastOrNull { it.status == OrionRunLog.Status.RUNNING } ?: run.lastOrNull()
+    val runKey = run.firstOrNull()?.id ?: 0L
+    var closedRun by remember { mutableLongStateOf(-1L) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    var big by remember { mutableStateOf(false) }
+    var shown by remember { mutableStateOf("") }
+    val html = step?.let { OrionLiveFloatPolicy.htmlPreview(it) }
+    LaunchedEffect((html?.length ?: 0) / 300, html == null) { if (html != null) shown = html }
+    if (step == null || !busy || closedRun == runKey) return
     val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "dock-pulse").animateFloat(
         initialValue = 0.35f, targetValue = 1f,
         animationSpec = androidx.compose.animation.core.infiniteRepeatable(
@@ -80,43 +87,41 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
         ),
         label = "dock-pulse-alpha"
     )
-    val shape = RoundedCornerShape(16.dp)
-    val preview = OrionLiveFloatPolicy.codePreview(step, lines = 4)
-    val thumb = preview?.second ?: OrionLiveFloatPolicy.tail(step.output, lines = 4, width = 30)
+    val shape = RoundedCornerShape(18.dp)
+    val preview = OrionLiveFloatPolicy.codePreview(step, lines = if (big) 12 else 6)
+    val lines = preview?.second ?: OrionLiveFloatPolicy.tail(step.output, lines = if (big) 12 else 6, width = 44)
     val (done, total, _) = OrionRunLog.progress(run)
-    val html = OrionLiveFloatPolicy.htmlPreview(step)
-    var open by remember { mutableStateOf(false) }
-    var shown by remember { mutableStateOf("") }
-    LaunchedEffect((html?.length ?: 0) / 300, html == null) { if (html != null) shown = html }
+    val running = step.status == OrionRunLog.Status.RUNNING
+    val title = preview?.let { "Writing " + it.first.substringAfterLast('/') } ?: OrionLiveFloatPolicy.headline(step)
     Column(
-        modifier.fillMaxWidth().padding(bottom = 8.dp).clip(shape).background(OrionUiPalette.panel)
-            .border(1.dp, OrionUiPalette.borderStrong, shape).animateContentSize().clickable { if (html != null) open = !open else onOpen() }.padding(6.dp),
+        modifier.padding(12.dp).offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
+            .width(if (big) 340.dp else 250.dp).clip(shape).background(OrionUiPalette.panel)
+            .border(1.dp, OrionUiPalette.borderStrong, shape)
+            .pointerInput(Unit) { detectDragGestures { change, drag -> change.consume(); offset += drag } }
+            .animateContentSize().padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-    if (html != null && open) {
-        Box(Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(10.dp))) { OrionLivePage(shown, Modifier.fillMaxSize()) }
-    }
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(if (running) "●" else if (step.status == OrionRunLog.Status.FAILED) "!" else "✓",
+                color = OrionUiPalette.accent.copy(alpha = if (running) pulse else 1f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = OrionUiPalette.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(if (big) "⤡" else "⤢", color = OrionUiPalette.muted, fontSize = 15.sp, modifier = Modifier.clickable { big = !big }.padding(horizontal = 6.dp))
+            Text("✕", color = OrionUiPalette.muted, fontSize = 14.sp, modifier = Modifier.clickable { closedRun = runKey }.padding(horizontal = 6.dp))
+        }
         if (html != null) {
-            Box(Modifier.width(64.dp).height(42.dp).clip(RoundedCornerShape(8.dp))) { OrionLivePage(shown, Modifier.fillMaxSize()) }
-        } else
-        Column(
-            Modifier.width(64.dp).height(42.dp).clip(RoundedCornerShape(8.dp)).background(OrionUiPalette.background).padding(4.dp),
+            Box(Modifier.fillMaxWidth().height(if (big) 300.dp else 150.dp).clip(RoundedCornerShape(10.dp))) { OrionLivePage(shown, Modifier.fillMaxSize()) }
+        } else Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.background).padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(1.dp)
         ) {
-            val shownLines = if (thumb.isEmpty()) listOf("$ " + step.tool) else thumb
-            shownLines.forEach { Text(it, color = OrionUiPalette.text.copy(alpha = .75f), fontSize = 5.sp, lineHeight = 7.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Clip) }
+            val rows = if (lines.isEmpty()) listOf("$ " + step.tool) else lines
+            rows.forEach { Text(it, color = OrionUiPalette.text.copy(alpha = .8f), fontSize = 10.sp, lineHeight = 14.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Clip) }
         }
-        val running = step.status == OrionRunLog.Status.RUNNING
-        Text(if (running) "●" else if (step.status == OrionRunLog.Status.FAILED) "!" else "✓",
-            color = OrionUiPalette.accent.copy(alpha = if (running) pulse else 1f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        Text(preview?.let { "Writing " + it.first.substringAfterLast('/') } ?: OrionLiveFloatPolicy.headline(step), color = OrionUiPalette.text, fontSize = 13.sp,
-            fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Text("${minOf(done + if (running) 1 else 0, total)}/$total", color = OrionUiPalette.muted, fontSize = 11.sp, modifier = Modifier.padding(end = 6.dp))
-    }
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text("${minOf(done + if (running) 1 else 0, total)}/$total", color = OrionUiPalette.muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            Text("Details", color = OrionUiPalette.secondaryText, fontSize = 11.sp, modifier = Modifier.clickable(onClick = onOpen).padding(4.dp))
+        }
     }
 }
 

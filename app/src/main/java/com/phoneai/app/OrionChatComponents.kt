@@ -398,7 +398,8 @@ internal fun ChatBubble(
     val framed = !mine && replyType != OrionReplyType.NORMAL && (replyType == OrionReplyType.DIAGRAM ||
         primaryBlock is OrionMessageBlock.Approval || primaryBlock is OrionMessageBlock.GeneratedFile || primaryBlock is OrionMessageBlock.Image || primaryBlock is OrionMessageBlock.Preview || primaryBlock is OrionMessageBlock.Chart)
     // Terminal runs are already a one-line chip; they get no second frame, header or ORION tag.
-    val bare = note && item.content.blocks.isNotEmpty() && item.content.blocks.all { it is OrionMessageBlock.Terminal }
+    val needsAttention = item.content.blocks.any { it is OrionMessageBlock.Approval } || item.text.contains("APPROVAL REQUIRED")
+    val bare = note && ((item.content.blocks.isNotEmpty() && item.content.blocks.all { it is OrionMessageBlock.Terminal }) || !needsAttention)
     val collapsible = !mine && (framed || (note && !bare && !item.text.startsWith("[")))
     AnimatedVisibility(
         visible = true,
@@ -548,10 +549,10 @@ internal fun ChatBubble(
                             Text(
                                 text = AnnotatedString(item.text),
                                 color = if (note) ChatMuted else ChatCopy,
-                                fontSize = 14.sp,
-                                lineHeight = 22.sp,
-                                maxLines = if (collapsible && !openBlock) 3 else Int.MAX_VALUE,
-                                modifier = Modifier.clickable { if (collapsible) openBlock = !openBlock else actionsVisible = !actionsVisible }
+                                fontSize = if (note) 12.sp else 14.sp,
+                                lineHeight = if (note) 18.sp else 22.sp,
+                                maxLines = if ((collapsible || note) && !openBlock) (if (note) 2 else 3) else Int.MAX_VALUE,
+                                modifier = Modifier.clickable { if (collapsible || note) openBlock = !openBlock else actionsVisible = !actionsVisible }
                             )
                         }
                     }

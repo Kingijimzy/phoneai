@@ -804,6 +804,7 @@ internal fun OrionComposeChatScreen(
                 // Task progress is represented by the single Activity Hub card above.
                 // Do not append a second copy of the latest activity event to the transcript.
             }
+            OrionLiveDock(busy = busy, onOpen = { showRunSheet = true }, modifier = Modifier.align(Alignment.BottomEnd))
             androidx.compose.animation.AnimatedVisibility(
                 visible = showJumpToBottom,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 14.dp),
@@ -885,7 +886,6 @@ internal fun OrionComposeChatScreen(
                             .padding(horizontal = 10.dp, vertical = 12.dp))
                 }
             }
-            OrionLiveDock(busy = busy, onOpen = { showRunSheet = true })
             if (draft.isEmpty() && editingOriginal == null) OrionQuickBar(onEverything = { showEverything = true }, modifier = Modifier.padding(bottom = 8.dp))
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(OrionUiPalette.raised)
