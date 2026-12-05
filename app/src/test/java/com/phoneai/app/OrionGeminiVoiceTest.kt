@@ -4,11 +4,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class OrionGeminiVoiceTest {
-    @Test fun requestAsksForRawPcmAtTheTrackRate() {
+    @Test fun requestNamesThePrebuiltVoiceTheWayGoogleDocuments() {
         val body = org.json.JSONObject(OrionGeminiVoice.requestBody("Hello Kingi", "Aoede"))
         val cfg = body.getJSONObject("generationConfig")
         assertEquals("AUDIO", cfg.getJSONArray("responseModalities").getString(0))
-        assertEquals("AUDIO_L16", cfg.getJSONObject("responseFormat").getJSONObject("audio").getString("mimeType"))
+        assertEquals("Aoede", cfg.getJSONObject("speechConfig").getJSONObject("voiceConfig").getJSONObject("prebuiltVoiceConfig").getString("voiceName"))
+        assertFalse(cfg.has("responseFormat"))
         assertEquals("Hello Kingi", body.getJSONArray("contents").getJSONObject(0).getJSONArray("parts").getJSONObject(0).getString("text"))
     }
     @Test fun pcmConvertsToSignedFloats() {

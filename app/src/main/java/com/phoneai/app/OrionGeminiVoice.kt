@@ -21,11 +21,11 @@ internal object OrionGeminiVoice {
     internal fun requestBody(text: String, voice: String, style: String = "warm, calm, natural, conversational"): String =
         JSONObject()
             .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(
-                JSONObject().put("text", text).put("speech_metadata", JSONObject().put("style", style))))))
+                JSONObject().put("text", text).put("speechMetadata", JSONObject().put("style", style))))))
             .put("generationConfig", JSONObject()
                 .put("responseModalities", JSONArray().put("AUDIO"))
-                .put("speechConfig", JSONObject().put("voiceConfig", JSONObject().put("voice", voice)))
-                .put("responseFormat", JSONObject().put("audio", JSONObject().put("mimeType", "AUDIO_L16").put("sampleRate", SAMPLE_RATE))))
+                // Documented shape: voiceConfig.prebuiltVoiceConfig.voiceName. A unary reply is a 24 kHz mono 16-bit WAV, which pcmFrom unwraps.
+                .put("speechConfig", JSONObject().put("voiceConfig", JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", voice)))))
             .toString()
 
     /** Pulls raw PCM out of a generateContent response; tolerates a WAV header in case the format hint is ignored. */
