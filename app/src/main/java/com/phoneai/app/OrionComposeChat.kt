@@ -749,7 +749,7 @@ internal fun OrionComposeChatScreen(
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
                 state = listState,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 14.dp, bottom = 22.dp)
             ) {
                 // Pictures come back after you leave and return: the stored copies are shown unless this session already shows them inline.
