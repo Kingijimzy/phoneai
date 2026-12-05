@@ -291,14 +291,15 @@ internal fun OrionArtifactCardRow(text: String, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().padding(top = 9.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         cards.forEach { card ->
             Box(
-                Modifier.clip(RoundedCornerShape(12.dp)).background(OrionUiPalette.raised)
-                    .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(12.dp))
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(OrionUiPalette.raised)
+                    .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(16.dp))
                     .clickable { OrionArtifactCards.open(ctx, card) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                contentAlignment = Alignment.CenterStart
             ) {
                 Text(
                     (when (card.kind) { OrionArtifactCards.Kind.CODE -> "▣ "; OrionArtifactCards.Kind.FILE -> "▤ "; OrionArtifactCards.Kind.PREVIEW, OrionArtifactCards.Kind.SITE -> "◉ " }) + card.title + "  ↗",
-                    color = OrionUiPalette.text, fontSize = 12.sp, maxLines = 1
+                    color = OrionUiPalette.text, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, maxLines = 1
                 )
             }
         }

@@ -184,6 +184,16 @@ private fun classifyOrionReply(item: OrionChatLine): OrionReplyType {
     return OrionReplyType.NORMAL
 }
 
+/** Saved code and files get a tappable chip under the reply; the plain-text marker line for the same file is noise. */
+internal fun withoutSavedFileLines(text: String): String {
+    if (!text.contains("saved to", true)) return text
+    val kept = text.lines().filterNot { line ->
+        val t = line.trim()
+        (t.startsWith("▣ ") && t.contains("saved to workspace", true)) || (t.startsWith("▤ code") && t.contains("saved to your workspace", true))
+    }
+    return kept.joinToString("\n").trim().ifBlank { text }
+}
+
 @Composable
 private fun OrionStructuredBlockCard(
     block: OrionMessageBlock,
@@ -520,7 +530,7 @@ internal fun ChatBubble(
                     !mine && !note && replyType == OrionReplyType.DIAGRAM -> DiagramCard(item.text)
                     else -> {
                         if (!mine && !note) {
-                            val formatted = formatOrionMarkdown(item.text)
+                            val formatted = formatOrionMarkdown(withoutSavedFileLines(item.text))
                             ClickableText(
                                 maxLines = if (collapsible && !openBlock) 3 else Int.MAX_VALUE,
                                 text = formatted,
