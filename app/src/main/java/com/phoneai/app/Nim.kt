@@ -758,7 +758,17 @@ internal class Nim internal constructor(private val ctx: Context, private val co
     }
 
     /** Converts OpenAI-style messages to Anthropic's format. */
-    private fun anthropicBody(model: String, messages: JSONArray, tokens: Int, temperature: Double, tools: List<ToolDefinition> = emptyList(), descriptionLimit: Int = 1000): String {
+    private fun anthropicBody(
+        model: String,
+        messages: JSONArray,
+        tokens: Int,
+        temperature: Double,
+        tools: List<ToolDefinition> = emptyList(),
+        descriptionLimit: Int = 1000,
+        context: Context? = null,
+        providerId: String = "",
+        tier: ModelRouter.Tier? = null
+    ): String {
         val system = StringBuilder()
         val out = JSONArray()
         fun appendMessage(role: String, content: Any) {
@@ -830,6 +840,21 @@ internal class Nim internal constructor(private val ctx: Context, private val co
         if (system.isNotEmpty()) o.put("system", system.toString())
         o.put("temperature", temperature)
         if (tools.isNotEmpty()) o.put("tools", OrionToolContractCodec.anthropic(tools, descriptionLimit))
+        if (context != null) OrionEffortPreference.decide(context, providerId, model, tier, tools.isNotEmpty())
+            ?.level?.let { level ->
+                // Anthropic expresses effort as an extended-thinking budget, and it requires headroom
+                // above that budget, so only attach it when the request can afford both.
+                val budget = when (level) {
+                    OrionReasoningEffort.Level.LOW -> 1024
+                    OrionReasoningEffort.Level.MEDIUM -> 4096
+                    OrionReasoningEffort.Level.HIGH -> 12288
+                    OrionReasoningEffort.Level.MAX -> 24576
+                }
+                if (tokens > budget + 1024) {
+                    o.put("thinking", JSONObject().put("type", "enabled").put("budget_tokens", budget))
+                    OrionReasoningReceipt.pending(context, providerId, model, level)
+                }
+            }
         return o.toString()
     }
 
@@ -839,7 +864,11 @@ internal class Nim internal constructor(private val ctx: Context, private val co
         tokens: Int,
         temperature: Double,
         tools: List<ToolDefinition>,
-        descriptionLimit: Int = 1000
+        descriptionLimit: Int = 1000,
+        context: Context? = null,
+        providerId: String = "",
+        model: String = "",
+        tier: ModelRouter.Tier? = null
     ): String {
         val system = StringBuilder()
         val contents = JSONArray()
@@ -922,6 +951,22 @@ internal class Nim internal constructor(private val ctx: Context, private val co
             body.put("tools", OrionToolContractCodec.gemini(tools, descriptionLimit))
             body.put("toolConfig", JSONObject().put("functionCallingConfig", JSONObject().put("mode", "AUTO")))
         }
+        if (context != null) OrionEffortPreference.decide(context, providerId, model, tier, tools.isNotEmpty())
+            ?.level?.let { level ->
+                // Gemini does not take reasoning_effort; thinking is capped in thinkingConfig, and a
+                // token budget is how a level is expressed there. Previously nothing was sent on this
+                // path at all, so Gemini could never report an effort even once it supported one.
+                val budget = when (level) {
+                    OrionReasoningEffort.Level.LOW -> 1024
+                    OrionReasoningEffort.Level.MEDIUM -> 4096
+                    OrionReasoningEffort.Level.HIGH -> 12288
+                    OrionReasoningEffort.Level.MAX -> 24576
+                }
+                val config = body.optJSONObject("generationConfig") ?: JSONObject()
+                config.put("thinkingConfig", JSONObject().put("thinkingBudget", budget))
+                body.put("generationConfig", config)
+                OrionReasoningReceipt.pending(context, providerId, model, level)
+            }
         return body.toString()
     }
 
@@ -1171,10 +1216,14 @@ internal class Nim internal constructor(private val ctx: Context, private val co
             val payload: String
             if (p.id == "gemini") {
                 url = geminiUrl(p, model, key)
-                payload = geminiBody(requestMessages, boundedTokens, temperature, activeNativeTools.get().orEmpty(), toolDescriptionLimit(payloadRecoveryDepth))
+                payload = geminiBody(requestMessages, boundedTokens, temperature,
+                    activeNativeTools.get().orEmpty(), toolDescriptionLimit(payloadRecoveryDepth),
+                    ctx, p.id, model, tier)
             } else if (p.anthropicStyle) {
                 url = p.base + "/messages"
-                payload = anthropicBody(model, requestMessages, boundedTokens, temperature, activeNativeTools.get().orEmpty(), toolDescriptionLimit(payloadRecoveryDepth))
+                payload = anthropicBody(model, requestMessages, boundedTokens, temperature,
+                    activeNativeTools.get().orEmpty(), toolDescriptionLimit(payloadRecoveryDepth),
+                    ctx, p.id, tier)
             } else if (p.id == "opencode-zen") {
                 url = p.base + "/responses"
                 val input = JSONArray()
@@ -1221,12 +1270,24 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                     requestBody.put("tool_choice", "auto")
                 }
                 if (onDelta != null && !vision) requestBody.put("stream", true)
-                if (p.id == "nvidia" && model.equals("nvidia/nemotron-3.5-super-vl-120b-a12b", ignoreCase = true)) {
-                    requestBody.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
-                } else if (p.id == "nvidia" && model.lowercase().contains("deepseek-v4")) {
-                    requestBody.put("chat_template_kwargs", JSONObject().put("thinking", false))
-                }
-                payload = requestBody.toString()
+                val withEffort = OrionReasoningEffort.applyToPayload(
+                    ctx, p.id, model, tier, requestBody.toString(), toolSpecs.isNotEmpty()
+                )
+                // These models were being told to switch thinking off unconditionally, which cancels
+                // out any effort level we ask for: asking for Max while setting thinking:false is a
+                // contradiction the provider resolves in favour of "off". Suppress thinking only
+                // when no effort was asked for at all.
+                val kw = if (p.id == "nvidia" && !withEffort.contains("\"reasoning_effort\"")) {
+                    when {
+                        model.equals("nvidia/nemotron-3.5-super-vl-120b-a12b", ignoreCase = true) ->
+                            JSONObject().put("enable_thinking", false)
+                        model.lowercase().contains("deepseek-v4") -> JSONObject().put("thinking", false)
+                        else -> null
+                    }
+                } else null
+                payload = if (kw == null) withEffort else runCatching {
+                    JSONObject(withEffort).put("chat_template_kwargs", kw).toString()
+                }.getOrDefault(withEffort)
             }
             val r: Http? = try {
                 // NVIDIA's DeepSeek V4.1 Flash can have a long first-response delay.
@@ -1234,7 +1295,8 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                     requestStream(p, url, payload, key, if (fastResponse) 30000 else 180000,
                         OrionFirstTokenDeadline.deadlineMs(
                             OrionModelRegistry.firstTokenFor(OrionModelRegistry.allProfiles(ctx), p.label, model),
-                            attempts + 1 < maxAttempts, p.noKey, if (fastResponse) 30000 else 180000),
+                            attempts + 1 < maxAttempts, p.noKey, if (fastResponse) 30000 else 180000,
+                            OrionReasoningEffort.inFlightLevel(ctx)),
                         onDelta)
                 } else request(p, "POST", url, payload, key, readMs0 = if (fastResponse) 30000 else 180000)
             } catch (e: java.net.SocketTimeoutException) {
@@ -1245,6 +1307,27 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                 cooldown[p.id] = System.currentTimeMillis() + (if (p.noKey) 30000L else if (kind == OrionProviderFailure.Kind.BUSY) 15000L else 8000L)
                 if (p.noKey) throw AiException("${p.label}: not running. In Termux run: ollama serve")
                 throw AiException(OrionProviderFailure.message(p.label, e, kind), OrionProviderFailure.status(kind))
+            }
+            if (r != null && r.code in 200..299) {
+                OrionReasoningReceipt.acceptPending(ctx)
+                // Raise this model's proven ceiling: the level that just worked is now a fact.
+                OrionReasoningEffort.inFlightLevel(ctx)?.let { level ->
+                    OrionReasoningReceipt.rememberAccepted(ctx, p.id, model, level)
+                }
+            }
+            if (r != null && OrionReasoningEffort.isParamRejection(r.code, r.body)) {
+                // The provider does not accept this effort value. Downgrade that one level for this
+                // model and retry, rather than killing effort support for the model forever.
+                val rejectedLevel = OrionReasoningEffort.inFlightLevel(ctx)
+                OrionReasoningReceipt.clearPending(ctx)
+                if (rejectedLevel != null) {
+                    OrionReasoningReceipt.rememberRejected(ctx, p.id, model, rejectedLevel)
+                    lastNote = "$model rejected ${rejectedLevel.wire} effort; retrying one level lower"
+                } else {
+                    OrionReasoningEffort.blacklist(ctx, p.id, model)
+                    lastNote = "$model rejected reasoning_effort; retrying without it"
+                }
+                continue
             }
             if (r == null) {
                 lastNote = "$model -> no response before timeout"

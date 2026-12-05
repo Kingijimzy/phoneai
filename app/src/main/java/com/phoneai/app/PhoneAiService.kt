@@ -1069,14 +1069,16 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         }
     }
 
+    /** [shownText] is what the chat displays and saves when the model also gets more (an attached document's contents). */
     fun sendFromMainChat(
         text: String,
         conversationOnly: Boolean = false,
-        autoRoute: Boolean = false
+        autoRoute: Boolean = false,
+        shownText: String? = null
     ) {
         main.post {
             mainChatActive = mainChatListener != null
-            submit(text, conversationOnly, autoRoute)
+            submit(text, conversationOnly, autoRoute, shownText)
         }
     }
 
@@ -2033,7 +2035,8 @@ class PhoneAiService : AccessibilityService(), AgentUi {
     private fun submit(
         text: String,
         conversationOnly: Boolean = false,
-        autoRoute: Boolean = false
+        autoRoute: Boolean = false,
+        shownText: String? = null
     ) {
         val t = text.trim()
         if (t.isEmpty()) return
@@ -2097,11 +2100,12 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         val requestSurface = OrionCoordinator.surfaceForTypedRequest(conversationOnly)
 
         wakeGen++
-        appendTranscript("me", t)
+        val shown = shownText?.takeIf { it.isNotBlank() } ?: t
+        appendTranscript("me", shown)
         // Show the user's message immediately, like a real chat app, rather than
         // waiting for the model response to make the conversation feel alive.
         if (panel != null) {
-            addLine("me", t)
+            addLine("me", shown)
             logScroll?.post { logScroll?.fullScroll(View.FOCUS_DOWN) }
         }
         voice.stopSpeaking()
@@ -2113,7 +2117,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         // instead of a continuous chatbot conversation.
         val needsPhoneControl = AgentHooks.isPhoneActionRequest(t) || savedRoutineCommand
         if (needsPhoneControl) closePanel(false)
-        if (mainChatActive) mainChatListener?.onMessage("me", t)
+        if (mainChatActive) mainChatListener?.onMessage("me", shown)
         hideBubble()
         markRunning()
         phase = "thinking"

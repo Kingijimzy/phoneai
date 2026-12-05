@@ -48,6 +48,72 @@ class ExtensionSandboxTest {
         assertFalse(sb.test(ext(), List(SelfExtendingExtensionPolicy.MAX_TESTS + 1) { case("{\"values\":[1]}", 1) }).passed)
     }
 
+    /**
+     * A one-case suite is still a real check — 'does this return 6' — so the run is allowed and reports a pass.
+     * It is simply not proof that the extension computes anything, because 'RESULT = 6' passes it too.
+     */
+    @Test fun aSingleTestCaseRunsButIsNotEvidenceOfATransform() {
+        val report = RestrictedPythonSandbox(fake).test(ext(), listOf(case("{\"values\":[1,2,3]}", 6)))
+        assertTrue(report.summary, report.passed)
+        assertFalse("a pass here must not count as proof", report.provesTransform)
+        assertTrue(report.summary, report.summary.contains("cannot prove a transform"))
+    }
+
+    /** Two cases that agree can be satisfied by returning that answer, so they prove nothing either. */
+    @Test fun casesThatAllExpectTheSameResultRunButProveNothing() {
+        val report = RestrictedPythonSandbox(fake).test(
+            ext(),
+            listOf(case("{\"values\":[1,2,3]}", 6), case("{\"values\":[4,2]}", 6))
+        )
+        assertTrue(report.summary, report.passed)
+        assertFalse(report.provesTransform)
+        assertTrue(report.summary, report.summary.contains("cannot prove a transform"))
+    }
+
+    /** The discriminating pair is what actually measures the transform. */
+    @Test fun aDiscriminatingPairProvesTheTransform() {
+        val report = RestrictedPythonSandbox(fake).test(
+            ext(),
+            listOf(case("{\"values\":[1,2,3]}", 6), case("{\"values\":[]}", 0))
+        )
+        assertTrue(report.summary, report.passed)
+        assertTrue("differing expectations are the evidence", report.provesTransform)
+        assertFalse(report.summary.contains("cannot prove a transform"))
+    }
+
+    /** A weak suite must not be what flips verified=true, even with owner approval and auto-activation on. */
+    @Test fun aWeakSuiteCannotEarnActivationButARefusedOneCouldNotEither() {
+        val weak = RestrictedPythonSandbox(fake).test(ext(), listOf(case("{\"values\":[1,2,3]}", 6)))
+        assertFalse(
+            SelfExtendingExtensionPolicy.mayPromote(
+                testPassed = weak.passed, sourceHash = weak.testedSourceSha256, testedHash = weak.testedSourceSha256,
+                userApproved = true, autoActivateSafePython = true, runtime = "python",
+                suiteProvesTransform = weak.provesTransform
+            )
+        )
+        val strong = RestrictedPythonSandbox(fake).test(
+            ext(), listOf(case("{\"values\":[1,2,3]}", 6), case("{\"values\":[]}", 0))
+        )
+        assertTrue(
+            SelfExtendingExtensionPolicy.mayPromote(
+                testPassed = strong.passed, sourceHash = strong.testedSourceSha256, testedHash = strong.testedSourceSha256,
+                userApproved = true, autoActivateSafePython = true, runtime = "python",
+                suiteProvesTransform = strong.provesTransform
+            )
+        )
+    }
+
+    @Test fun theFullPythonSandboxAppliesTheSameRuleAboutWeakSuites() {
+        val sb = FullPythonSandbox(restricted = RestrictedPythonSandbox(fake), runFull = { _, _ -> "{\"ok\":true,\"result\":6}" })
+        val full = ext().copy(runtime = "python_full")
+        val one = sb.test(full, listOf(case("{\"values\":[1,2,3]}", 6)))
+        assertTrue(one.passed)
+        assertFalse("one case cannot prove a transform", one.provesTransform)
+        val same = sb.test(full, listOf(case("{}", 6), case("{}", 6)))
+        assertTrue(same.passed)
+        assertFalse("identical expectations cannot prove a transform", same.provesTransform)
+    }
+
     @Test fun javascriptHasNoSandboxInThisBuild() {
         val report = RestrictedPythonSandbox(fake).test(ext("RESULT = 1", runtime = "javascript"), listOf(case("{}", 1)))
         assertFalse(report.passed)

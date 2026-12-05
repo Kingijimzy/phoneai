@@ -1,5 +1,8 @@
 package com.phoneai.app
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -7,6 +10,9 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -47,39 +53,98 @@ internal object OrionLiveFloatPolicy {
         return path to tail(code, lines)
     }
 
+    /** The page being written so far, when the step writes HTML; rendered live in the dock. */
+    fun htmlPreview(step: OrionRunLog.Step): String? {
+        if (step.tool !in writeTools) return null
+        val path = Regex("\"(?:path|file|name)\"\\s*:\\s*\"([^\"]{1,80})\"").find(step.args)?.groupValues?.get(1) ?: return null
+        if (!path.endsWith(".html", true) && !path.endsWith(".htm", true)) return null
+        val raw = Regex("\"(?:content|code|text)\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)").find(step.args)?.groupValues?.get(1).orEmpty()
+        if (raw.length < 40) return null
+        return raw.replace(Regex("\\\\u([0-9a-fA-F]{4})")) { it.groupValues[1].toInt(16).toChar().toString() }
+            .replace("\\n", "\n").replace("\\t", "  ").replace("\\\"", "\"").replace("\\/", "/").replace("\\\\", "\\")
+    }
+
     fun headline(step: OrionRunLog.Step): String = step.title.ifBlank { step.tool }.replace(Regex("\\s+"), " ").take(40)
 }
 
-/** Small draggable live view of what Orion is doing right now (commands, installs, browsing, code). Tap to fold. */
+/** A floating, draggable window over the chat that renders what Orion is doing live: the page being built, the code, or the command output. */
 @Composable
-internal fun OrionLiveFloat(modifier: Modifier = Modifier) {
-    val running = OrionRunLog.currentRun().lastOrNull { it.status == OrionRunLog.Status.RUNNING } ?: return
+internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val run = OrionRunLog.currentRun()
+    val step = run.lastOrNull { it.status == OrionRunLog.Status.RUNNING } ?: run.lastOrNull()
+    val runKey = run.firstOrNull()?.id ?: 0L
+    var closedRun by remember { mutableLongStateOf(-1L) }
     var offset by remember { mutableStateOf(Offset.Zero) }
-    var folded by remember { mutableStateOf(false) }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(running.id) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(500) } }
-    val shape = RoundedCornerShape(14.dp)
+    var big by remember { mutableStateOf(false) }
+    var shown by remember { mutableStateOf("") }
+    val html = step?.let { OrionLiveFloatPolicy.htmlPreview(it) }
+    LaunchedEffect((html?.length ?: 0) / 300, html == null) { if (html != null) shown = html }
+    if (step == null || !busy || closedRun == runKey) return
+    val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "dock-pulse").animateFloat(
+        initialValue = 0.35f, targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse
+        ),
+        label = "dock-pulse-alpha"
+    )
+    val shape = RoundedCornerShape(18.dp)
+    val preview = OrionLiveFloatPolicy.codePreview(step, lines = if (big) 12 else 6)
+    val lines = preview?.second ?: OrionLiveFloatPolicy.tail(step.output, lines = if (big) 12 else 6, width = 44)
+    val (done, total, _) = OrionRunLog.progress(run)
+    val running = step.status == OrionRunLog.Status.RUNNING
+    val title = preview?.let { "Writing " + it.first.substringAfterLast('/') } ?: OrionLiveFloatPolicy.headline(step)
     Column(
-        modifier.padding(10.dp).offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
-            .width(if (folded) 150.dp else 230.dp).clip(shape)
-            .background(OrionUiPalette.panel).border(1.dp, OrionUiPalette.borderStrong, shape)
+        modifier.padding(12.dp).offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
+            .width(if (big) 340.dp else 250.dp).clip(shape).background(OrionUiPalette.panel)
+            .border(1.dp, OrionUiPalette.borderStrong, shape)
             .pointerInput(Unit) { detectDragGestures { change, drag -> change.consume(); offset += drag } }
-            .clickable { folded = !folded }
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+            .animateContentSize().padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("●", color = OrionUiPalette.accent, fontSize = 9.sp)
-            Text(OrionLiveFloatPolicy.headline(running), color = OrionUiPalette.text, fontSize = 11.sp,
-                fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Text(OrionRunLog.durationLabel(OrionRunLog.durationMs(running, now)), color = OrionUiPalette.text, fontSize = 10.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(if (running) "●" else if (step.status == OrionRunLog.Status.FAILED) "!" else "✓",
+                color = OrionUiPalette.accent.copy(alpha = if (running) pulse else 1f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = OrionUiPalette.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(if (big) "⤡" else "⤢", color = OrionUiPalette.muted, fontSize = 15.sp, modifier = Modifier.clickable { big = !big }.padding(horizontal = 6.dp))
+            Text("✕", color = OrionUiPalette.muted, fontSize = 14.sp, modifier = Modifier.clickable { closedRun = runKey }.padding(horizontal = 6.dp))
         }
-        val preview = OrionLiveFloatPolicy.codePreview(running)
-        if (!folded && preview != null) {
-            Text("✎ " + preview.first, color = OrionUiPalette.text, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            preview.second.forEach { Text(it, color = OrionUiPalette.text.copy(alpha = .75f), fontSize = 10.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Clip) }
-        } else if (!folded) OrionLiveFloatPolicy.tail(running.output).forEach {
-            Text(it, color = OrionUiPalette.text.copy(alpha = .75f), fontSize = 10.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Clip)
+        if (html != null) {
+            Box(Modifier.fillMaxWidth().height(if (big) 300.dp else 150.dp).clip(RoundedCornerShape(10.dp))) { OrionLivePage(shown, Modifier.fillMaxSize()) }
+        } else Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.background).padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
+            val rows = if (lines.isEmpty()) listOf("$ " + step.tool) else lines
+            rows.forEach { Text(it, color = OrionUiPalette.text.copy(alpha = .8f), fontSize = 10.sp, lineHeight = 14.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Clip) }
+        }
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text("${minOf(done + if (running) 1 else 0, total)}/$total", color = OrionUiPalette.muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            Text("Details", color = OrionUiPalette.secondaryText, fontSize = 11.sp, modifier = Modifier.clickable(onClick = onOpen).padding(4.dp))
         }
     }
+}
+
+/** A tiny live render of the HTML being written. Touch is ignored; the page scales to fit. */
+@Composable
+internal fun OrionLivePage(html: String, modifier: Modifier = Modifier) {
+    androidx.compose.ui.viewinterop.AndroidView(
+        modifier = modifier,
+        factory = { c ->
+            android.webkit.WebView(c).apply {
+                settings.javaScriptEnabled = true
+                settings.useWideViewPort = true
+                settings.loadWithOverviewMode = true
+                settings.allowFileAccess = false
+                setBackgroundColor(0xFF000000.toInt())
+                setOnTouchListener { _, _ -> true }
+            }
+        },
+        update = { w ->
+            if (html.isNotBlank() && w.tag != html) {
+                w.tag = html
+                w.loadDataWithBaseURL("https://preview.local/", html, "text/html", "utf-8", null)
+            }
+        }
+    )
 }

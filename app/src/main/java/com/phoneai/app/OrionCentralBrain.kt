@@ -132,7 +132,11 @@ internal object OrionCentralBrain {
         addObservedSection("capability_map") { OrionCapabilityMap.summary() }
         addObservedSection("recent_routes") { OrionRouteMemory.summary(app) }
         addObservedSection("watcher") { OrionWatcherEvidence.section(app) }
-        addObservedSection("route_health") { OrionToolHealth.section(app) }
+        // Lifetime reliability, not just consecutive streaks: the numbers that say click_text has
+        // worked once in 43 attempts are useless unless they reach the decision.
+        addObservedSection("route_health") { OrionRouteLedger.section(app, ToolRegistry.all.size) }
+        addObservedSection("model_standings") { OrionRouteLedger.modelBlock(OrionModelRegistry.allProfiles(app)) }
+        addObservedSection("skill_evidence") { OrionSkillEvidence.section(app) }
         addObservedSection("chronos_awareness") { OrionChronosAwareness.summary(app) }
         addObservedSection("proactive_awareness") {
             val item = OrionProactiveEngine.evaluate(app)
@@ -146,7 +150,7 @@ internal object OrionCentralBrain {
         // The brain observes the same registries the executor uses; names alone never imply
         // that a capability is enabled or that an external account is connected.
         addObservedSection("self_facts") { OrionSelfFacts.block(app) }
-        addObservedSection("world_state") { OrionWorldState.section(app) + "\n" + OrionMetacognition.INSTRUCTION }
+        addObservedSection("world_state") { OrionWorldState.section(app) + "\n" + OrionMetacognition.INSTRUCTION + "\n" + OrionInitiativeStyle.INSTRUCTION }
         addObservedSection("scene") { OrionScenes.brief(request) }
         addObservedSection("self") { OrionSelf.section(app) }
         addObservedSection("rhythm") { OrionRhythm.section(app) }

@@ -213,6 +213,33 @@ class OrionCapabilityReportActivity : Activity() {
                 )
             )
         }.getOrNull()
+        // The owner's "which model is actually best" answer, from measured rounds on this device
+        // rather than from vendor claims.
+        val standings = card()
+        standings.addView(label("MEASURED MODEL STANDINGS", 10f, Theme.MUTED, true))
+        val profiles = runCatching { OrionModelRegistry.allProfiles(this) }.getOrDefault(emptyMap())
+        val top = OrionRouteLedger.best(profiles)
+        val scored = OrionRouteLedger.scored(profiles)
+        if (scored.isEmpty()) {
+            standings.addView(label("No model has been scored yet. Scores appear after real rounds on this device.", 12f, Theme.MUTED))
+        } else {
+            standings.addView(label(
+                top?.let { "Best measured: ${it.label} · ${it.percent} over ${it.samples} rounds" }
+                    ?: "No model has enough rounds to be called best yet.",
+                13f, Theme.TEXT, true
+            ))
+            scored.take(6).forEach { entry ->
+                addLine(
+                    standings,
+                    "${entry.label} · ${entry.percent}",
+                    if (entry.samples >= 3) "${entry.samples} measured rounds"
+                    else "${entry.samples} rounds — too few to judge",
+                    if (entry.samples >= 3) null else false
+                )
+            }
+        }
+        standings.addView(label("Quality is the mean of measured dimensions on this device. Vendor benchmarks are not used.", 11f, Theme.MUTED))
+
         val toolsCard = card()
         toolsCard.addView(label("TOOL-BY-TOOL AVAILABILITY", 10f, Theme.MUTED, true))
         toolsCard.addView(label(
@@ -239,6 +266,7 @@ class OrionCapabilityReportActivity : Activity() {
                 toolsCard.addView(label("Runtime notes: " + inventory.blockers.joinToString("; "), 11f, Theme.WARN))
             }
         }
+        page.addView(standings)
         page.addView(toolsCard)
 
         // The same grouped snapshot is shown in the Watcher and here so both destinations agree.

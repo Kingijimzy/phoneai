@@ -20,9 +20,14 @@ internal class RestrictedPythonSandbox(private val run: (source: String, inputJs
         val hash = SelfExtendingExtensionPolicy.sha256(extension.source)
         fun fail(summary: String, output: String = "") = ExtensionTestReport(false, hash, summary, output.take(SelfExtendingExtensionPolicy.MAX_OUTPUT_CHARS))
         if (extension.runtime != "python") return fail("Only Python extensions can be tested in this build; JavaScript has no sandbox.")
-        if (testCases.isEmpty()) return fail("At least one test case with an input and an expected result is required.")
-        if (testCases.size > SelfExtendingExtensionPolicy.MAX_TESTS) return fail("At most ${SelfExtendingExtensionPolicy.MAX_TESTS} test cases are allowed.")
         if (testCases.any { !it.has("expect") }) return fail("Every test case needs an \"expect\" value; a run that only avoids errors proves nothing.")
+        SelfExtendingExtensionPolicy
+            .testSuiteProblem(testCases.map { render(it.opt("expect")) }, testCases.size)
+            ?.let { return fail(it) }
+        // A weak suite may still run: it is a real check of the cases it names. It simply cannot earn
+        // activation, which is enforced where the report is spent rather than by refusing to measure.
+        val weakSuite = SelfExtendingExtensionPolicy
+            .suiteCanProveATransform(testCases.map { render(it.opt("expect")) }, testCases.size)
         var passed = 0
         for ((i, case) in testCases.withIndex()) {
             val input = case.opt("input")
@@ -36,7 +41,13 @@ internal class RestrictedPythonSandbox(private val run: (source: String, inputJs
             }
             passed++
         }
-        return ExtensionTestReport(true, hash, "$passed/${testCases.size} test cases passed in the restricted sandbox.")
+        val verdict = "$passed/${testCases.size} test cases passed in the restricted sandbox."
+        return ExtensionTestReport(
+            passed = true,
+            testedSourceSha256 = hash,
+            summary = if (weakSuite == null) verdict else "$verdict — but this suite cannot prove a transform: $weakSuite",
+            provesTransform = weakSuite == null
+        )
     }
 
     override fun execute(extension: GeneratedExtension, input: JSONObject, grantedCapabilities: Set<String>): JSONObject {
