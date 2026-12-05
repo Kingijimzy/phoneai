@@ -124,14 +124,18 @@ internal object OrionQuickAccess {
 @Composable
 internal fun OrionQuickBar(onEverything: () -> Unit, modifier: Modifier = Modifier) {
     val c = LocalContext.current
-    Row(modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    val pill = RoundedCornerShape(30.dp)
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 6.dp).clip(pill).background(OrionUiPalette.panel).border(1.dp, OrionUiPalette.borderStrong, pill).padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
+    ) {
         (OrionQuickAccess.bar + OrionQuickAccess.Tile("all", "Everything", Icons.Rounded.Apps)).forEach { t ->
             Box(
-                Modifier.size(42.dp).clip(CircleShape).background(OrionUiPalette.panel).border(1.dp, OrionUiPalette.border, CircleShape)
+                Modifier.size(40.dp).clip(CircleShape)
                     .semantics { contentDescription = t.title; role = Role.Button }
                     .clickable(role = Role.Button) { if (t.page != null) OrionPages.open(c, t.page) else onEverything() },
                 contentAlignment = Alignment.Center
-            ) { Icon(t.icon, null, tint = OrionUiPalette.secondaryText, modifier = Modifier.size(20.dp)) }
+            ) { Icon(t.icon, null, tint = OrionUiPalette.secondaryText, modifier = Modifier.size(21.dp)) }
         }
     }
 }

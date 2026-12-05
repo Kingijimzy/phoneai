@@ -662,6 +662,7 @@ internal fun OrionComposeChatScreen(
     var showTranscript by remember { mutableStateOf(false) }
     var showRunSheet by remember { mutableStateOf(false) }
     var showEverything by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) { OrionFloatingWindow.enabled = true; onDispose { OrionFloatingWindow.enabled = false } }
     var showWorld by remember { mutableStateOf(false) }
     OrionEnvironmentSheet(showWorld, busy) { showWorld = false }
     val socialIds = remember(lines.size) { runCatching { OrionSocialConnector.connectedIds(ctx) }.getOrDefault(emptyList()) }
@@ -884,6 +885,7 @@ internal fun OrionComposeChatScreen(
                             .padding(horizontal = 10.dp, vertical = 12.dp))
                 }
             }
+            OrionLiveDock(busy = busy, onOpen = { showRunSheet = true })
             if (draft.isEmpty() && editingOriginal == null) OrionQuickBar(onEverything = { showEverything = true }, modifier = Modifier.padding(bottom = 8.dp))
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(OrionUiPalette.raised)
@@ -922,6 +924,9 @@ internal fun OrionComposeChatScreen(
             }
         }
     }
+    OrionFloatingWindow.url?.let { url ->
+        ChatInlineBrowserDialog(initialUrl = url, onDismiss = { OrionFloatingWindow.url = null }, onOpenFullBrowser = { target -> OrionFloatingWindow.url = null; onBrowser(target) })
+    }
     inlineBrowserUrl?.let { url ->
         ChatInlineBrowserDialog(
             initialUrl = url,
@@ -951,7 +956,7 @@ private fun ChatInlineBrowserDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.fillMaxWidth(.76f).fillMaxHeight(.58f).clip(RoundedCornerShape(20.dp))
+            Modifier.fillMaxWidth(.94f).fillMaxHeight(.72f).clip(RoundedCornerShape(20.dp))
                 .background(OrionUiPalette.panel).border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(18.dp)).padding(10.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

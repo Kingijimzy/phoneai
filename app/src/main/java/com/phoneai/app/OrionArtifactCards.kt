@@ -42,6 +42,10 @@ internal object OrionArtifactCards {
 
     /** Opens the space a card belongs to. */
     fun open(c: android.content.Context, card: Card) {
+        if (OrionFloatingWindow.enabled && (card.kind == Kind.PREVIEW || card.kind == Kind.SITE)) {
+            val url = if (card.kind == Kind.SITE) runCatching { OrionSiteServer.urlFor(java.io.File(card.target)) }.getOrNull() else card.target
+            if (url != null) { OrionFloatingWindow.url = url; return }
+        }
         val intent = when (card.kind) {
             Kind.CODE -> android.content.Intent(c, CodeSpaceActivity::class.java).putExtra("snippet", card.target).putExtra("lang", card.extra)
             Kind.FILE -> android.content.Intent(c, CodeSpaceActivity::class.java).putExtra("file", card.target)
@@ -54,4 +58,10 @@ internal object OrionArtifactCards {
         }
         runCatching { c.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
+}
+
+/** Previews and sites open as a floating window over the chat while the chat is on screen; otherwise they fall back to the full page. */
+internal object OrionFloatingWindow {
+    @Volatile var enabled = false
+    var url by androidx.compose.runtime.mutableStateOf<String?>(null)
 }
