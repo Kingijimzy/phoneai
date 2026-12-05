@@ -662,7 +662,7 @@ internal fun OrionComposeChatScreen(
     var showTranscript by remember { mutableStateOf(false) }
     var showRunSheet by remember { mutableStateOf(false) }
     var showEverything by remember { mutableStateOf(false) }
-    DisposableEffect(Unit) { OrionFloatingWindow.enabled = true; onDispose { OrionFloatingWindow.enabled = false } }
+    DisposableEffect(Unit) { OrionPopup.enabled = true; onDispose { OrionPopup.enabled = false; OrionPopup.close() } }
     var showWorld by remember { mutableStateOf(false) }
     OrionEnvironmentSheet(showWorld, busy) { showWorld = false }
     val socialIds = remember(lines.size) { runCatching { OrionSocialConnector.connectedIds(ctx) }.getOrDefault(emptyList()) }
@@ -763,7 +763,7 @@ internal fun OrionComposeChatScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     androidx.compose.foundation.layout.Box(Modifier.orionEnter()) { ChatBubble(
                         item = item,
-                        onOpenBrowser = { url -> inlineBrowserUrl = url ?: "https://duckduckgo.com/" },
+                        onOpenBrowser = { url -> val target = url ?: "https://duckduckgo.com/"; OrionPopup.show(OrionPopup.Content(target.removePrefix("https://").removePrefix("http://").take(40), url = target)) },
                         attachments = attachments,
                         onOpenAttachment = onOpenAttachment,
                         onShareAttachment = onShareAttachment,
@@ -805,6 +805,7 @@ internal fun OrionComposeChatScreen(
                 // Do not append a second copy of the latest activity event to the transcript.
             }
             OrionLiveDock(busy = busy, onOpen = { showRunSheet = true }, modifier = Modifier.align(Alignment.BottomEnd))
+            OrionPopupWindow(onOpenFull = { onBrowser(it) }, modifier = Modifier.align(Alignment.Center))
             androidx.compose.animation.AnimatedVisibility(
                 visible = showJumpToBottom,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 14.dp),
@@ -923,9 +924,6 @@ internal fun OrionComposeChatScreen(
                 }
             }
         }
-    }
-    OrionFloatingWindow.url?.let { url ->
-        ChatInlineBrowserDialog(initialUrl = url, onDismiss = { OrionFloatingWindow.url = null }, onOpenFullBrowser = { target -> OrionFloatingWindow.url = null; onBrowser(target) })
     }
     inlineBrowserUrl?.let { url ->
         ChatInlineBrowserDialog(
