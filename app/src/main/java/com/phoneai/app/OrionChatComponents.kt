@@ -418,9 +418,9 @@ internal fun ChatBubble(
             Column(
                 (if (mine) Modifier.widthIn(max = 320.dp) else Modifier.fillMaxWidth(if (note) 1f else .98f))
                     .then(
-                        if (mine || (note && !bare)) Modifier.clip(RoundedCornerShape(17.dp))
-                            .background(if (note) OrionUiPalette.panel else OrionUiPalette.raised)
-                            .border(1.dp, if (mine) Color(0x00000000) else Color(0x40545458), RoundedCornerShape(17.dp))
+                        if (mine || (note && !bare)) Modifier.clip(RoundedCornerShape(if (mine) 22.dp else 17.dp))
+                            .then(if (note) Modifier.background(OrionUiPalette.panel) else Modifier.background(Brush.linearGradient(listOf(OrionUiPalette.borderStrong, OrionUiPalette.raised))))
+                            .border(1.dp, if (mine) OrionUiPalette.borderStrong else Color(0x40545458), RoundedCornerShape(if (mine) 22.dp else 17.dp))
                         else if (framed) Modifier
                             .clip(RoundedCornerShape(16.dp))
                             .background(when (replyType) {
@@ -439,11 +439,14 @@ internal fun ChatBubble(
                                 OrionReplyType.DIAGRAM -> OrionUiPalette.borderStrong
                                 else -> Color.Transparent
                             }, RoundedCornerShape(16.dp))
+                        else if (!note) Modifier.clip(RoundedCornerShape(22.dp))
+                            .background(OrionUiPalette.panel)
+                            .border(1.dp, OrionUiPalette.border, RoundedCornerShape(22.dp))
                         else Modifier
                     )
                     .padding(
-                        horizontal = if (mine || (note && !bare) || framed) 13.dp else 0.dp,
-                        vertical = if (mine || (note && !bare) || framed) 12.dp else 0.dp
+                        horizontal = if (!mine && !note && !framed) 18.dp else if (mine || (note && !bare) || framed) 14.dp else 0.dp,
+                        vertical = if (!mine && !note && !framed) 16.dp else if (mine || (note && !bare) || framed) 12.dp else 0.dp
                     )
             ) {
                 if ((note && !bare) || framed) {
@@ -1370,15 +1373,31 @@ internal fun OrionLiveMetricsBar() {
         val pulse = rememberInfiniteTransition(label = "metrics-live")
         val dot by pulse.animateFloat(0.25f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "metrics-dot")
         val chips = OrionLiveMetrics.chips(s, now)
+        var detail by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        val summary = (if (s.active) "Working" else "Done") + " · " + chips.firstOrNull().orEmpty() +
+            (if (s.failedTools > 0) " · ${s.failedTools} failed" else "")
         Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                Modifier.clip(RoundedCornerShape(50)).background(OrionUiPalette.raised).clickable { detail = !detail }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background((if (s.failedTools > 0) Color(0xFFFF7777) else if (s.active) ChatMint else ChatMuted).copy(alpha = if (s.active) dot else .8f)))
+                Text(summary, color = ChatCopy, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text(if (detail) "⌃" else "⌄", color = ChatMuted, fontSize = 13.sp)
+            }
+        }
+        if (detail) Row(
             Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(Modifier.size(7.dp).clip(CircleShape).background((if (s.active) ChatMint else ChatMuted).copy(alpha = if (s.active) dot else .6f)))
-            Text(if (s.active) "LIVE" else "DONE", color = if (s.active) ChatMint else ChatMuted, fontSize = 12.sp,
-                fontWeight = FontWeight.Bold, letterSpacing = .9.sp)
             chips.forEachIndexed { i, chip ->
                 val failed = chip.endsWith("failed")
                 Text(

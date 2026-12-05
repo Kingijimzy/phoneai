@@ -61,11 +61,11 @@ internal fun OrionThoughtsPanel(busy: Boolean) {
     if (thoughts.isBlank()) return
     var open by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().animateContentSize().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.clickable { open = !open }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(if (busy) "Thinking" else "Thought process", color = OrionUiPalette.secondaryText, fontSize = 12.sp)
+        Row(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(OrionUiPalette.raised).clickable { open = !open }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(if (busy) "Thinking…" else "Thought process", color = OrionUiPalette.secondaryText, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
             Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = OrionUiPalette.muted, modifier = Modifier.size(16.dp))
         }
         val shown = if (open) thoughts else if (busy) OrionThoughts.lastLines(thoughts, 4) else ""
-        if (shown.isNotBlank()) Text(shown, color = OrionUiPalette.muted, fontSize = 12.sp, lineHeight = 17.sp, fontStyle = FontStyle.Italic)
+        if (shown.isNotBlank()) Text(shown, color = OrionUiPalette.muted, fontSize = 13.sp, lineHeight = 19.sp, fontStyle = FontStyle.Italic, modifier = Modifier.padding(horizontal = 4.dp))
     }
 }
