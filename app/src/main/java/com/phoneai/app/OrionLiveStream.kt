@@ -151,18 +151,18 @@ internal fun OrionLiveStream(status: String, mode: OrbView.Mode, modifier: Modif
     Column(modifier.fillMaxWidth().animateContentSize(tween(240)).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         OrionThoughtsPanel(busy)
         if (busy) {
-            OrionStreamText.trail(steps).forEach { Crossfade(it, animationSpec = tween(300), label = "trail") { t -> Text(t, color = OrionUiPalette.muted.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 40.dp)) } }
+            OrionStreamText.trail(steps).forEach { Crossfade(it, animationSpec = tween(300), label = "trail") { t -> Text(t, color = OrionUiPalette.muted.copy(alpha = 0.6f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 40.dp)) } }
         }
-        Row(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).background(OrionUiPalette.panel).border(1.dp, OrionUiPalette.border, androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).clickable(enabled = steps.isNotEmpty()) { sheet = true }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().clickable(enabled = steps.isNotEmpty()) { sheet = true }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OrionOrb(Modifier.size(32.dp).clickable { hud = true }, busy = busy, mode = mode)
             if (busy || running != null) {
                 if (running != null) OrionActivityGlyph(OrionActivityHub.lane(running), true)
                 if (running != null) Crossfade(OrionStreamText.nowLine(running), animationSpec = tween(260), label = "now", modifier = Modifier.weight(1f)) { shownLine -> Text(shownLine + if (caret > 0.5f) " ▍" else "", color = OrionUiPalette.secondaryText, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Monospace) }
                 else OrionThinkingText(OrionStreamText.thinkingPhrase(reached, status), orionStageColor(reached.lastOrNull() ?: OrionEntityLoop.Stage.OBSERVE), Modifier.weight(1f))
-                running?.let { Text("${((now - it.startedAt).coerceAtLeast(0L) / 1000)}s", color = OrionUiPalette.muted, fontSize = 13.sp) }
+                running?.let { Text("${((now - it.startedAt).coerceAtLeast(0L) / 1000)}s", color = OrionUiPalette.muted, fontSize = 10.sp) }
             } else {
-                if (steps.isNotEmpty()) Text("✓  " + (if (steps.size == 1) "Ran 1 command" else "Ran ${steps.size} commands") + "  ›", color = OrionUiPalette.secondaryText, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, modifier = Modifier.weight(1f))
-                confidence?.let { Text(it, color = OrionUiPalette.muted, fontSize = 12.sp) }
+                if (steps.isNotEmpty()) Text(">_ " + (if (steps.size == 1) "Ran 1 command" else "Ran ${steps.size} commands") + "  ›", color = OrionUiPalette.secondaryText, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                confidence?.let { Text(it, color = OrionUiPalette.muted, fontSize = 10.sp) }
             }
         }
     }
