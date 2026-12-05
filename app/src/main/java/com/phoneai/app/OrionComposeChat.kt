@@ -1006,6 +1006,8 @@ private fun ChatInlineBrowserDialog(
                 factory = { context ->
                     WebView(context).apply {
                         settings.javaScriptEnabled = true
+                        settings.useWideViewPort = true
+                        settings.loadWithOverviewMode = true
                         settings.domStorageEnabled = true
                         settings.loadsImagesAutomatically = true
                         settings.javaScriptCanOpenWindowsAutomatically = false

@@ -439,14 +439,11 @@ internal fun ChatBubble(
                                 OrionReplyType.DIAGRAM -> OrionUiPalette.borderStrong
                                 else -> Color.Transparent
                             }, RoundedCornerShape(16.dp))
-                        else if (!note) Modifier.clip(RoundedCornerShape(22.dp))
-                            .background(OrionUiPalette.panel)
-                            .border(1.dp, OrionUiPalette.border, RoundedCornerShape(22.dp))
                         else Modifier
                     )
                     .padding(
-                        horizontal = if (!mine && !note && !framed) 18.dp else if (mine || (note && !bare) || framed) 14.dp else 0.dp,
-                        vertical = if (!mine && !note && !framed) 16.dp else if (mine || (note && !bare) || framed) 12.dp else 0.dp
+                        horizontal = if (mine || (note && !bare) || framed) 14.dp else 0.dp,
+                        vertical = if (mine || (note && !bare) || framed) 12.dp else 0.dp
                     )
             ) {
                 if ((note && !bare) || framed) {
@@ -1223,6 +1220,8 @@ internal fun PagePreviewCard(raw: String) {
                 factory = { ctx ->
                     WebView(ctx).apply {
                         settings.javaScriptEnabled = true
+                        settings.useWideViewPort = true
+                        settings.loadWithOverviewMode = true
                         settings.allowFileAccess = false
                         settings.allowContentAccess = false
                         settings.blockNetworkLoads = true

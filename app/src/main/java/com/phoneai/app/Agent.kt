@@ -1453,6 +1453,8 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 )
                 val priorRoundFailed = OrionReflexion.roundFailed(lastRoundResults)
                 lastRoundResults = outcomes.map { it.content }
+                // Narration before a tool call and the text after it are separate thoughts: never glue them into one run-on line.
+                ui.stream("\n\n")
                 if (OrionReflexion.roundFailed(lastRoundResults)) failedToolRounds++
                 val paceNote = progress.statusBlock() +
                     OrionRoundPacer.note(toolRounds, failedToolRounds, OrionReflexion.deliverableBuilt(calledThisCommand.toList())) +

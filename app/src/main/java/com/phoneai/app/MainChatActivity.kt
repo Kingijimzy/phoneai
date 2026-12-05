@@ -1755,6 +1755,8 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
         chatBrowserWebView = web
         chatBrowserAddress = address
         web.settings.javaScriptEnabled = true
+        web.settings.useWideViewPort = true
+        web.settings.loadWithOverviewMode = true
         web.settings.domStorageEnabled = true
         web.settings.allowFileAccess = false
         web.settings.allowContentAccess = false
@@ -2343,16 +2345,17 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                 // The full-screen Compose timeline is the canonical chat surface.
                 return@runOnUiThread
             }
+            if (text.isBlank() && streamingBuffer.isBlank()) return@runOnUiThread
             streamingBuffer.append(text)
             val id = streamingMessageId
             if (id == null) {
                 val freshId = System.nanoTime()
                 streamingMessageId = freshId
-                composeLines.add(OrionChatLine(freshId, "ai", OrionChatText.tidy(streamingBuffer.toString())))
+                composeLines.add(OrionChatLine(freshId, "ai", OrionChatText.tidy(streamingBuffer.toString().trimEnd())))
             } else {
                 val index = composeLines.indexOfFirst { it.id == id }
-                if (index >= 0) composeLines[index] = OrionChatLine(id, "ai", OrionChatText.tidy(streamingBuffer.toString()))
-                else composeLines.add(OrionChatLine(id, "ai", OrionChatText.tidy(streamingBuffer.toString())))
+                if (index >= 0) composeLines[index] = OrionChatLine(id, "ai", OrionChatText.tidy(streamingBuffer.toString().trimEnd()))
+                else composeLines.add(OrionChatLine(id, "ai", OrionChatText.tidy(streamingBuffer.toString().trimEnd())))
             }
         }
     }
