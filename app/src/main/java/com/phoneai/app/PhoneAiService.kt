@@ -934,7 +934,9 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             if (transcript.isEmpty()) {
                 listener.onMessage("ai", "Hi. I’m Orion. What are we working on today?")
             } else {
-                transcript.forEach { listener.onMessage(it.first, it.second) }
+                // Rebuild the screen from the saved conversation; adding line by line on top of what the
+                // activity already shows is what repeated a message and its reply after re-opening.
+                listener.onTranscriptRestored(transcript.toList())
             }
             listener.onChatEvents(activeChatEvents())
         }

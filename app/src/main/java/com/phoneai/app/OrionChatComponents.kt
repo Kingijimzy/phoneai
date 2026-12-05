@@ -989,7 +989,7 @@ fun ThinkingIndicator(status: String = "Thinking", mode: OrbView.Mode = OrbView.
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         OrionOrb(Modifier.size(44.dp), busy = true, mode = mode)
-        Text(phrase, color = ChatMuted, fontSize = 12.sp)
+        OrionThinkingText(phrase, ChatMint)
         Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
             repeat(3) { index ->
                 val distance = kotlin.math.abs(((phase * 3f + index) % 3f) - 1.5f) / 1.5f
