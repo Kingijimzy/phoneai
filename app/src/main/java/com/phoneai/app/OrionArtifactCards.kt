@@ -1,5 +1,8 @@
 package com.phoneai.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+
 /**
  * Keeps chat clean: code, files and local previews inside a reply become tappable cards that open the right
  * space (Code Studio editor, file, Orion browser) instead of dumping text into the conversation.
@@ -63,5 +66,5 @@ internal object OrionArtifactCards {
 /** Previews and sites open as a floating window over the chat while the chat is on screen; otherwise they fall back to the full page. */
 internal object OrionFloatingWindow {
     @Volatile var enabled = false
-    var url by androidx.compose.runtime.mutableStateOf<String?>(null)
+    var url: String? by androidx.compose.runtime.mutableStateOf<String?>(null)
 }
