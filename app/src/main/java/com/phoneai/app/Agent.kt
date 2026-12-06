@@ -960,7 +960,8 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
             flaw.hint?.let { verifiedResult += "\n" + it }
             flaw.lesson?.let { OrionJournal.append(svc, goal = "self-correction: $tool", outcome = "recovered after a failure", lesson = it, verified = true) }
             if (flaw.failed) OrionSelfJudge.recordToolFailure(svc, tool)
-            if (flaw.repeated) OrionAppraisal.record(svc, "repeated_failure")
+            if (flaw.repeated) { OrionAppraisal.record(svc, "repeated_failure"); OrionDecisions.say("changing approach", "$tool keeps failing, so I will not repeat it") }
+            flaw.lesson?.let { OrionDecisions.say("recovered", it) }
             if (flaw.lesson != null) OrionAppraisal.record(svc, "task_success")
         }
         AgentPolicy.log(svc, tool, "result", !verifiedResult.trimStart().startsWith("error", ignoreCase = true),

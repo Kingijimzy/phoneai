@@ -125,8 +125,9 @@ internal object OrionTemperament {
         val model = OrionSelfJudge.block(c)
         val around = OrionSenses.block(c, hour, now)
         val pulse = OrionWorldPulse.block(c, now)
+        val priorities = OrionPriority.block(c, now)
         return listOf(
-            around, pulse,
+            around, pulse, priorities,
             if (inner.isBlank()) "" else "INNER STATE (changes how you act, never what is true or what you are allowed to do):\n$inner",
             model
         ).filter { it.isNotBlank() }.joinToString("\n\n")

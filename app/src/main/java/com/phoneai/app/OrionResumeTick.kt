@@ -59,6 +59,7 @@ internal object OrionResumeTick {
             verified = false
         )
         runCatching { OrionAppraisal.record(context, "task_resumed") }
+        OrionDecisions.say("resuming", "picking up where I stopped: " + loop.objective)
         OrionRuntimeNotifier.postResumeStarted(context, loop.objective)
         val spawn = runCatching { OrionWorkers.spawn(service, loop.objective, "resume") }
             .getOrDefault("error: worker runtime unavailable")
