@@ -1019,16 +1019,17 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         // matrix; the Central Brain embeds the same block, so it is stripped there rather than
         // repeated here. Before this, the model was told who it was in six overlapping layers
         // and given three different approval rules.
-        val prime = OrionPrimeDirective.contextBlock()
+        val fullPrime = OrionPrimeDirective.contextBlock()
+        val lean = OrionLean.enabled(svc)
         val identity = OrionPromptComposer.identity(
-            prime = prime,
-            core = OrionPersona.CORE,
-            character = OrionMindStore.character(svc),
+            prime = if (lean) OrionLean.PRIME + "\n\n" + OrionApprovalMatrix.promptBlock() else fullPrime,
+            core = if (lean) "" else OrionPersona.CORE,
+            character = if (lean) OrionLean.character(svc, OrionMindStore.character(svc)) else OrionMindStore.character(svc),
             ownerRules = OrionMindStore.rulesBlock(svc),
             operating = OrionPersona.OPERATING,
             entity = CharacterProfile.entityInstruction(Prefs.characterProfile(svc), svc)
         )
-        val executive = OrionPromptComposer.withoutBlock(central, prime)
+        val executive = OrionPromptComposer.withoutBlock(central, fullPrime)
         return identity + "\n\n" + voiceTurnNote() +
             "User name: " + (if (n.isEmpty()) "unknown" else n) + ". Now: " + Tools(svc).time() + "." +
             (if (executive.isBlank()) "" else "\n\nSHARED EXECUTIVE CONTEXT (Orion Central Brain):\n" + executive) +

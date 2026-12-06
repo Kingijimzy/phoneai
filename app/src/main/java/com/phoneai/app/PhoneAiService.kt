@@ -3396,12 +3396,30 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         } catch (_: Exception) { }
         // Orion's own keyboard is the best route when it is selected. When it is not, typing no longer
         // waits on the owner: the field is filled through accessibility (or the clipboard) right away.
-        val ownKeyboardSelected = runCatching {
-            android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD) ==
-                android.content.ComponentName(this, OrionKeyboardService::class.java).flattenToString()
-        }.getOrDefault(false)
-        if (!ownKeyboardSelected) typeWithoutKeyboard(field, text)?.let { return it }
-        return OrionKeyboardService.typeIntoFocusedField(this, text, targetPackage)
+        val ownId = android.content.ComponentName(this, OrionKeyboardService::class.java).flattenToString()
+        fun current() = runCatching {
+            android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)
+        }.getOrNull()
+        val previousKeyboard = current()
+        // Self-switch: when the owner granted WRITE_SECURE_SETTINGS, Orion selects its own keyboard for this
+        // one entry and puts the owner's keyboard back afterwards, so the owner never has to switch by hand.
+        var switched = false
+        if (previousKeyboard != ownId && checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            switched = runCatching {
+                android.provider.Settings.Secure.putString(contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD, ownId)
+                Thread.sleep(250)
+                current() == ownId
+            }.getOrDefault(false)
+        }
+        val ownKeyboardSelected = current() == ownId
+        try {
+            if (!ownKeyboardSelected) typeWithoutKeyboard(field, text)?.let { return it }
+            return OrionKeyboardService.typeIntoFocusedField(this, text, targetPackage)
+        } finally {
+            if (switched && previousKeyboard != null) runCatching {
+                android.provider.Settings.Secure.putString(contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD, previousKeyboard)
+            }
+        }
     }
 
     /** Fills a field through accessibility text entry, then the clipboard; null when neither is accepted. */

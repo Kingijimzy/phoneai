@@ -66,6 +66,7 @@ internal object OrionCompanion {
     fun dayRecap(c: Context, now: Long = System.currentTimeMillis()): String {
         val owner = runCatching { OrionConversationRepository.get(c).ownerMessagesSince(dayStart(now, 14), 400) }.getOrDefault(emptyList())
         val journal = runCatching { OrionJournal.recent(c, 30) }.getOrDefault(emptyList())
-        return recap(now, owner, journal)
+        val habits = runCatching { OrionHabits.learn(now, owner)?.let { OrionHabits.describe(it) } }.getOrNull().orEmpty()
+        return recap(now, owner, journal) + (if (habits.isBlank()) "" else "\n" + habits)
     }
 }
