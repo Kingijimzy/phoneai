@@ -60,9 +60,11 @@ internal object OrionPresenceChips {
 internal fun OrionPresenceStrip(line: String, busy: Boolean, onOpenWorld: () -> Unit) {
     val context = LocalContext.current
     var chips by remember { mutableStateOf<List<String>>(emptyList()) }
+    var feel by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         while (true) {
             chips = runCatching { OrionPresenceChips.from(OrionWorldState.build(context)) }.getOrDefault(emptyList())
+            feel = runCatching { OrionInnerLife.mood(context).label }.getOrDefault("")
             kotlinx.coroutines.delay(3000L)
         }
     }
@@ -74,7 +76,7 @@ internal fun OrionPresenceStrip(line: String, busy: Boolean, onOpenWorld: () -> 
     ) {
         OrionOrb(Modifier.size(30.dp), busy = busy)
         Column(Modifier.weight(1f)) {
-            Text(line, color = OrionUiPalette.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (busy && feel.isNotBlank()) "Orion · $feel" else line, color = OrionUiPalette.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (chips.isNotEmpty()) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     chips.forEach { Text(it.uppercase(), color = OrionUiPalette.muted, fontSize = 9.sp, letterSpacing = 0.8.sp, maxLines = 1) }

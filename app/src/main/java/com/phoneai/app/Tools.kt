@@ -1354,6 +1354,8 @@ class Tools(
 
     fun vaultGet(name: String, url: String): String = AppVault.get(svc, name, url)
 
+    fun vaultSend(name: String, url: String, method: String, body: String): String = AppVault.send(svc, name, url, method, body)
+
     fun standingOrder(action: String, kind: String, minutes: Int): String = when (action.lowercase()) {
         "add" -> StandingOrders.add(svc, kind.lowercase().trim(), minutes)
         "remove" -> StandingOrders.remove(svc, kind.lowercase().trim())

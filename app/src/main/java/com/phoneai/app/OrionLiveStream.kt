@@ -64,14 +64,14 @@ internal object OrionStreamText {
             status.trim().lowercase().trimEnd('.', '!', '…') in bookkeeping
         if (!generic) return status.removeSuffix("…").removeSuffix("...").take(80)
         return when (OrionEntityLoop.Stage.values().lastOrNull { it in reached }) {
-            null, OrionEntityLoop.Stage.OBSERVE -> "Reading the situation"
-            OrionEntityLoop.Stage.RECALL -> "Recalling what matters"
-            OrionEntityLoop.Stage.REASON -> "Working it out"
-            OrionEntityLoop.Stage.PLAN -> "Choosing the best route"
-            OrionEntityLoop.Stage.ACT -> "Doing it"
-            OrionEntityLoop.Stage.VERIFY -> "Checking the result"
-            OrionEntityLoop.Stage.LEARN -> "Keeping what I learned"
-            OrionEntityLoop.Stage.REPORT -> "Putting it into words"
+            null, OrionEntityLoop.Stage.OBSERVE -> "Listening"
+            OrionEntityLoop.Stage.RECALL -> "Remembering"
+            OrionEntityLoop.Stage.REASON -> "Thinking it through"
+            OrionEntityLoop.Stage.PLAN -> "Deciding what to do"
+            OrionEntityLoop.Stage.ACT -> "On it"
+            OrionEntityLoop.Stage.VERIFY -> "Making sure it worked"
+            OrionEntityLoop.Stage.LEARN -> "Taking note"
+            OrionEntityLoop.Stage.REPORT -> "Finding the words"
         }
     }
     fun trail(steps: List<OrionRunLog.Step>): List<String> =
