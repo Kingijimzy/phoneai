@@ -57,7 +57,7 @@ internal object OrionPresenceChips {
  * world chips. Tapping opens the full environment HUD. Nothing here is scripted — it renders live state.
  */
 @Composable
-internal fun OrionPresenceStrip(line: String, busy: Boolean, onOpenWorld: () -> Unit) {
+internal fun OrionPresenceStrip(line: String, busy: Boolean, onOpenWorld: () -> Unit, mode: OrbView.Mode = if (busy) OrbView.Mode.THINKING else OrbView.Mode.IDLE) {
     val context = LocalContext.current
     var chips by remember { mutableStateOf<List<String>>(emptyList()) }
     var feel by remember { mutableStateOf("") }
@@ -74,7 +74,7 @@ internal fun OrionPresenceStrip(line: String, busy: Boolean, onOpenWorld: () -> 
             .clickable(onClick = onOpenWorld).padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        OrionOrb(Modifier.size(30.dp), busy = busy)
+        OrionOrb(Modifier.size(30.dp), busy = busy, mode = mode)
         Column(Modifier.weight(1f)) {
             Text(if (busy && feel.isNotBlank()) "Orion · $feel" else line, color = OrionUiPalette.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (chips.isNotEmpty()) {

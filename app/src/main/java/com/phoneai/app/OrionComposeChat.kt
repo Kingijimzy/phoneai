@@ -742,7 +742,7 @@ internal fun OrionComposeChatScreen(
             OrionStatusPill(pillText, live = busy || effectiveOrbMode != OrbView.Mode.IDLE, onMic = onVoice, onEnd = { if (busy) onStop() else onVoice() })
             Spacer(Modifier.height(8.dp))
         } else {
-            OrionPresenceStrip(line = pillText, busy = busy, onOpenWorld = { showWorld = true })
+            OrionPresenceStrip(line = pillText, busy = busy, onOpenWorld = { showWorld = true }, mode = effectiveOrbMode)
             OrionLiveMetricsBar()
             val visibleLines = OrionChatFlood.fold(lines.filterNot(::isCompactExecutionNote))
             Box(Modifier.weight(1f).fillMaxWidth()) {
