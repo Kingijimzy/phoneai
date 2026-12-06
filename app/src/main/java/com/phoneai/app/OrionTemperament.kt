@@ -123,7 +123,10 @@ internal object OrionTemperament {
         )
         val inner = directive(state, ownerTired(recent, hour), body, hour)
         val model = OrionSelfJudge.block(c)
+        val around = OrionSenses.block(c, hour, now)
+        val pulse = OrionWorldPulse.block(c, now)
         return listOf(
+            around, pulse,
             if (inner.isBlank()) "" else "INNER STATE (changes how you act, never what is true or what you are allowed to do):\n$inner",
             model
         ).filter { it.isNotBlank() }.joinToString("\n\n")

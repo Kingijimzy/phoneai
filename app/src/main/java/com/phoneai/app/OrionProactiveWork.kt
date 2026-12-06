@@ -31,6 +31,10 @@ internal class OrionProactiveWorker(
         runCatching { OrionCapabilityAwareness.scan(applicationContext) }
         // Local health sensing still runs every heartbeat; unsolicited initiatives must pass the Proactive Gate.
         if (!OrionMasterControl.isEnabled(applicationContext)) return Result.success()
+        // Senses and world pulse refresh on the heartbeat (each reads only what Kingi granted), then Orion may speak first.
+        runCatching { OrionSenses.refresh(applicationContext) }
+        runCatching { OrionWorldPulse.refresh(applicationContext) }
+        runCatching { OrionSpontaneity.run(applicationContext) }
         OrionSoulLifecycle.watcherTick(applicationContext)
         if (!OrionMasterControl.isEnabled(applicationContext)) return Result.success()
         val gate = runCatching { OrionProactiveGate.decide(OrionProactiveGate.gather(applicationContext)) }

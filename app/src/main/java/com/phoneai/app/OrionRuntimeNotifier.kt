@@ -203,6 +203,25 @@ internal object OrionRuntimeNotifier {
         }
     }
 
+    /** Orion speaking first: a short line from Orion itself, not a task report. */
+    fun postOrionSays(context: Context, text: String) {
+        if (!allowed(context)) return
+        runCatching {
+            val id = NOTIFICATION_BASE + 800
+            manager(context).notify(
+                id,
+                builder(context)
+                    .setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle("Orion")
+                    .setContentText(text.take(140))
+                    .setStyle(android.app.Notification.BigTextStyle().bigText(text))
+                    .setContentIntent(openIntent(context, id))
+                    .setAutoCancel(true)
+                    .build()
+            )
+        }
+    }
+
     /** The loop is queued but the app process is not attached, so nothing can run yet. */
     fun postResumeWaiting(context: Context, objective: String) {
         if (!allowed(context)) return
