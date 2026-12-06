@@ -87,7 +87,7 @@ internal object OrionDevspace {
         if (!validName(project)) return null
         val d = "/workspace/$project"
         return "cd $d 2>/dev/null || { echo 'no such project: $project'; exit 1; }; echo '== files =='; find . -maxdepth 3 \\( -name .git -o -name node_modules -o -name '.venv*' -o -name __pycache__ -o -name .gradle -o -name build \\) -prune -o -print | head -n 60; " +
-            "echo '== git =='; (git status -sb 2>/dev/null | head -n 15; git log --oneline -n 5 2>/dev/null) || true; echo '== readme =='; head -n 15 README.md 2>/dev/null; echo '== size =='; du -sh . 2>/dev/null"
+            "echo '== git =='; (git status -sb 2>/dev/null | head -n 15; git log --oneline -n 5 2>/dev/null) || true; echo '== readme =='; head -n 15 README.md 2>/dev/null; echo '== rules =='; (head -c 1500 AGENTS.md || head -c 1500 CLAUDE.md || head -c 1500 CONTRIBUTING.md) 2>/dev/null; echo '== size =='; du -sh . 2>/dev/null"
     }
 
     // ---------- services ----------
@@ -205,7 +205,7 @@ internal object OrionDevspace {
         fun guest(script: String?, bad: String): String = if (script == null) "error: $bad" else ShellRunner.run(c, script, OrionUbuntu.where(c))
         return when (action) {
             "", "help" -> "devspace actions: playbook {name?} (engineering playbooks: build-platform, debugging, tdd, review, github-flow, inspect — read the right one before building or debugging), playbook_add {name, description, body} / playbook_import {name, url of a SKILL.md on GitHub} / playbook_remove {name} to extend them yourself, ubuntu_install (full Ubuntu 24.04 arm64 runtime with apt), runtime_status, setup {profile: base|web|data|media|db|net|all}, venv {name, packages?}, run {command, project?, venv?}, new_project {name, kind: python|cli|api|node|web}, " +
-                "project_view {project}, backup {project}, service_start {name, command, port?, project?}, service_stop {name}, service_list, service_logs {name, lines?}, service_health {name|port}, " +
+                "project_rules {project} (read the project own AGENTS.md/CLAUDE.md/CONTRIBUTING.md before changing it), test_baseline {project} before editing and test_check {project} after (only failures you introduced count), "project_view {project}, backup {project}, service_start {name, command, port?, project?}, service_stop {name}, service_list, service_logs {name, lines?}, service_health {name|port}, " +
                 "job_add {name, command, every_minutes|daily_at}, job_list, job_remove {name}, job_run {name}. All of it runs in the real Linux space under /workspace."
             "ubuntu_install" -> OrionUbuntu.install(c)
             "runtime_status" -> "Coding space runs on: " + (if (OrionUbuntu.isInstalled(c)) "Ubuntu 24.04 (arm64, apt)" else "Alpine (apk) — run ubuntu_install for the full Ubuntu runtime") + ". Workspace: /workspace."
@@ -218,6 +218,15 @@ internal object OrionDevspace {
             "playbook_import" -> OrionPlaybooks.import(c, a.optString("name"), a.optString("url"))
             "playbook_remove" -> OrionPlaybooks.remove(c, a.optString("name"))
             "project_view" -> guest(viewScript(project.ifBlank { a.optString("name") }), "project_view needs a valid project name.")
+            "project_rules" -> guest(OrionProjectChecks.rulesScript(project.ifBlank { a.optString("name") }), "project_rules needs a valid project name.")
+            "test_baseline", "test_check" -> {
+                val p = project.ifBlank { a.optString("name") }
+                val script = OrionProjectChecks.testScript(p)
+                if (script == null) "error: $action needs a valid project name."
+                else ShellRunner.run(c, script, OrionUbuntu.where(c)).let { out ->
+                    if (action == "test_baseline") OrionProjectChecks.saveBaseline(c, p, out) else OrionProjectChecks.compare(c, p, out)
+                }
+            }
             "backup" -> guest(backupScript(project.ifBlank { a.optString("name") }), "backup needs a valid project name.")
             "service_start" -> startService(c, a.optString("name"), a.optString("command"), a.optInt("port", 0), project)
             "service_stop" -> stopService(c, a.optString("name"))

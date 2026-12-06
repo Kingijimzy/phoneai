@@ -412,6 +412,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
     // Adaptive recovery: never repeat the exact same failed tool call in one task.
     // A different tool/argument set may still be attempted after inspecting the failure.
     private val failedCallGuard = AgentHooks.FailedCallGuard()
+    private val flawDetector = OrionFlawDetector()
 
     /**
      * The live picture of how the current task is going. Read before every round, written from real
@@ -954,6 +955,11 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         if (loopRecord.level == Level.WARNING && !loopRecord.message.isNullOrBlank()) {
             verifiedResult += "\n" + loopRecord.message
         }
+        runCatching {
+            val flaw = flawDetector.observe(tool, verifiedResult)
+            flaw.hint?.let { verifiedResult += "\n" + it }
+            flaw.lesson?.let { OrionJournal.append(svc, goal = "self-correction: $tool", outcome = "recovered after a failure", lesson = it, verified = true) }
+        }
         AgentPolicy.log(svc, tool, "result", !verifiedResult.trimStart().startsWith("error", ignoreCase = true),
             if (verifiedResult.trimStart().startsWith("error", ignoreCase = true)) "failed or unverified; details remain in the task transcript"
             else "tool returned; details remain in the task transcript")
@@ -1059,6 +1065,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         lastScreenSnapshot = ""
         lastScreenBeforeAction = ""
         failedCallGuard.clear()
+        flawDetector.reset()
         progress.reset()
         OrionObjectiveGraph.clear(svc)
     }
