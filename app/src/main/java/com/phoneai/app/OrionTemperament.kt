@@ -100,8 +100,8 @@ internal object OrionTemperament {
         }
         if (tired) lines.add("KINGI SEEMS TIRED: be brief, warm and supportive; take work off him, do things quietly, no long explanations and no extra questions.")
         body.batteryPercent?.let { p ->
-            if (p <= 15 && !body.charging) lines.add("BODY: battery $p% and not charging. Conserve: no heavy loops, no media or long searches unless asked; if it matters, tell Kingi once, briefly.")
-            else if (p <= 30 && !body.charging) lines.add("BODY: battery $p%. Keep background work light.")
+            if (p <= 15 && !body.charging) { lines.add("BODY: battery $p% and not charging. Conserve: no heavy loops, no media or long searches unless asked; if it matters, tell Kingi once, briefly.") }
+            else if (p <= 30 && !body.charging) { lines.add("BODY: battery $p%. Keep background work light.") }
         }
         if (body.network == "offline") lines.add("BODY: offline. Use only local routes (memory, files, device tools); say once what needs the internet.")
         if (hour in 0..4 && !tired) lines.add("It is deep night: keep voice and chat quiet and short unless he is clearly working.")
