@@ -531,8 +531,14 @@ internal fun ChatBubble(
                     !mine && !note && replyType == OrionReplyType.DIAGRAM -> DiagramCard(item.text)
                     else -> {
                         if (!mine && !note) {
-                            val formatted = formatOrionMarkdown(withoutSavedFileLines(item.text))
-                            ClickableText(
+                            val (shownBody, stickers) = remember(item.text) { OrionStickers.split(withoutSavedFileLines(item.text)) }
+                            val formatted = formatOrionMarkdown(shownBody)
+                            if (stickers.isNotEmpty()) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    stickers.forEach { Text(it, fontSize = 46.sp) }
+                                }
+                            }
+                            if (shownBody.isNotBlank()) ClickableText(
                                 maxLines = if (collapsible && !openBlock) 3 else Int.MAX_VALUE,
                                 text = formatted,
                                 style = TextStyle(color = ChatCopy, fontSize = 15.sp, lineHeight = 25.sp),

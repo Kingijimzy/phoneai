@@ -86,6 +86,17 @@ class OrionConversationRepository private constructor(context: Context) :
         // Intentionally preserve the superset schema; never drop user data on app downgrade.
     }
 
+    /** His own messages since a time, newest last, for the companion's memory of his days. */
+    fun ownerMessagesSince(since: Long, limit: Int): List<Pair<Long, String>> =
+        readableDatabase.rawQuery(
+            "SELECT created_at, content FROM messages WHERE role IN ('me','user') AND created_at >= ? AND length(content) < 1500 ORDER BY created_at DESC LIMIT ?",
+            arrayOf(since.toString(), limit.toString())
+        ).use { c ->
+            val out = ArrayList<Pair<Long, String>>()
+            while (c.moveToNext()) out.add(c.getLong(0) to c.getString(1))
+            out.reversed()
+        }
+
     private fun tableExists(db: SQLiteDatabase, table: String): Boolean =
         db.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", arrayOf(table)).use { it.moveToFirst() }
 

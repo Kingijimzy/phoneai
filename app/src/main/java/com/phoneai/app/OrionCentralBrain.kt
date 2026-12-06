@@ -152,6 +152,7 @@ internal object OrionCentralBrain {
         addObservedSection("self_facts") { OrionSelfFacts.block(app) }
         addObservedSection("world_state") { OrionWorldState.section(app) + "\n" + OrionMetacognition.INSTRUCTION + "\n" + OrionInitiativeStyle.INSTRUCTION }
         addObservedSection("scene") { OrionScenes.brief(request) }
+        addObservedSection("companion") { OrionCompanion.INSTRUCTION + "\n" + OrionCompanion.dayRecap(app) }
         addObservedSection("self") { OrionSelf.section(app) }
         addObservedSection("rhythm") { OrionRhythm.section(app) }
         addObservedSection("worldview") { OrionWorldview.section(app) }

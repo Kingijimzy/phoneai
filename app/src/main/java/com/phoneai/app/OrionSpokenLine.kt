@@ -103,7 +103,7 @@ object OrionSpokenLine {
      * so a flat engine still gets the rise, hold and fall of speech. [baseRate] is the owner's chosen speech rate.
      */
     fun plan(line: Line, baseRate: Float = 1f): List<Chunk> {
-        val sentences = splitSentences(line.text)
+        val sentences = splitSentences(OrionStickers.strip(line.text))
         if (sentences.isEmpty()) return emptyList()
         val out = ArrayList<Chunk>()
         sentences.forEachIndexed { i, original ->
