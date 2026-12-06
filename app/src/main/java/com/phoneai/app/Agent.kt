@@ -959,6 +959,9 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
             val flaw = flawDetector.observe(tool, verifiedResult)
             flaw.hint?.let { verifiedResult += "\n" + it }
             flaw.lesson?.let { OrionJournal.append(svc, goal = "self-correction: $tool", outcome = "recovered after a failure", lesson = it, verified = true) }
+            if (flaw.failed) OrionSelfJudge.recordToolFailure(svc, tool)
+            if (flaw.repeated) OrionAppraisal.record(svc, "repeated_failure")
+            if (flaw.lesson != null) OrionAppraisal.record(svc, "task_success")
         }
         AgentPolicy.log(svc, tool, "result", !verifiedResult.trimStart().startsWith("error", ignoreCase = true),
             if (verifiedResult.trimStart().startsWith("error", ignoreCase = true)) "failed or unverified; details remain in the task transcript"
@@ -1040,6 +1043,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
             "User name: " + (if (n.isEmpty()) "unknown" else n) + ". Now: " + Tools(svc).time() + "." +
             (if (executive.isBlank()) "" else "\n\nSHARED EXECUTIVE CONTEXT (Orion Central Brain):\n" + executive) +
             OrionJournal.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
+            OrionTemperament.block(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
             OrionAppraisal.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
             OrionRelationshipMemory.promptBlock(svc, q).let { if (it.isBlank()) "" else "\n\n" + it } +
             OrionReasoningEffort.promptBlock(svc) +
@@ -1637,6 +1641,11 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
         val called = calledThisCommand.toList()
         if (checkedAnswer.isNotBlank()) checkedAnswer = enforceClaimHonesty(OrionHonesty.scrub(checkedAnswer, called.map { it.lowercase() }.toSet()), called)
         if (checkedAnswer.isNotBlank()) checkedAnswer = runCatching { OrionPathGate.annotate(checkedAnswer, called) }.getOrDefault(checkedAnswer)
+        var askedBack = false
+        if (checkedAnswer.isNotBlank()) {
+            val (trimmed, cut) = OrionActionFirst.trim(checkedAnswer)
+            if (cut) { checkedAnswer = trimmed; askedBack = true }
+        }
         val safeAnswer = inOrionVoice(checkedAnswer.takeIf { it.isNotBlank() }
             ?: "I'm here. What would you like to talk about?")
         // A turn that used tools leaves a truthful trace: what was asked, what the reply says was done,
@@ -1644,6 +1653,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
         runCatching {
             val failed = OrionReflexion.looksFailed(safeAnswer)
             val lesson = OrionValuesCheck.lesson(command, safeAnswer, called)
+            if (called.isNotEmpty() || askedBack) OrionSelfJudge.recordRun(svc, failed, askedBack)
             if (called.isNotEmpty() || lesson.isNotEmpty()) {
                 OrionJournal.append(svc, command, safeAnswer, lesson = lesson, verified = called.isNotEmpty() && !failed)
                 OrionAppraisal.record(svc, if (failed) "task_failure" else if (called.isNotEmpty()) "task_success" else "conversation")

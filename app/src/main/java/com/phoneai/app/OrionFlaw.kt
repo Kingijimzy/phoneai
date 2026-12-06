@@ -5,7 +5,7 @@ package com.phoneai.app
  * when a failure was fixed so the lesson can be kept. Pure and per-conversation, so it is tested.
  */
 internal class OrionFlawDetector {
-    data class Observation(val hint: String? = null, val lesson: String? = null)
+    data class Observation(val hint: String? = null, val lesson: String? = null, val failed: Boolean = false, val repeated: Boolean = false)
 
     private var streak = 0
     private val seen = HashMap<String, Int>()
@@ -33,7 +33,7 @@ internal class OrionFlawDetector {
             else ->
                 "[SELF-CORRECT] That failed: \"$line\". Work out why (wrong target, stale screen, missing permission, bad input), fix it in this same turn and check the result, instead of reporting it as done or giving up."
         }
-        return Observation(hint = hint)
+        return Observation(hint = hint, failed = true, repeated = n >= 2 || streak >= 3)
     }
 
     companion object {
