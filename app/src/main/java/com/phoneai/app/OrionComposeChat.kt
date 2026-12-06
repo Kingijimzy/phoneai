@@ -758,6 +758,13 @@ internal fun OrionComposeChatScreen(
                 val pictures = storedPictures.filterIndexed { i, _ -> unseen[i] }
                 val pictureAnchors = OrionPicturePlacement.anchors(visibleLines.map { it.id }, visibleLines.map { it.kind == "me" }, pictures.map { it.createdAt })
                 val picturesByLine = pictures.indices.groupBy({ pictureAnchors[it] }, { pictures[it] })
+                val inlineArtifactIds = lines.flatMap { line ->
+                    line.content.blocks.filterIsInstance<OrionMessageBlock.GeneratedFile>().map { it.artifactId }
+                }.toSet()
+                // A file sits under the message it was sent with, not in a list that follows every new reply.
+                val listedFiles = OrionChatAttachmentPolicy.listed(attachments, inlineArtifactIds)
+                val fileAnchors = OrionPicturePlacement.anchors(visibleLines.map { it.id }, visibleLines.map { it.kind == "me" }, listedFiles.map { it.createdAt })
+                val filesByLine = listedFiles.indices.groupBy({ fileAnchors[it] }, { listedFiles[it] })
                 itemsIndexed(visibleLines, key = { _, item -> item.id }) { index, item ->
                     val previousUserMessage = if (item.kind == "ai") {
                         visibleLines.take(index).lastOrNull { it.kind == "me" }?.text
@@ -780,24 +787,16 @@ internal fun OrionComposeChatScreen(
                         } else null
                     ) }
                     picturesByLine[index]?.let { OrionPictureStrip(it, onOpenAttachment) }
+                    filesByLine[index]?.forEach { OrionChatAttachmentCard(it, onOpenAttachment, onShareAttachment) }
                     }
                 }
-                val inlineArtifactIds = lines.flatMap { line ->
-                    line.content.blocks.filterIsInstance<OrionMessageBlock.GeneratedFile>().map { it.artifactId }
-                }.toSet()
                 picturesByLine[-1]?.takeIf { it.isNotEmpty() }?.let { orphaned ->
                     item(key = "orion-chat-pictures") { OrionPictureStrip(orphaned, onOpenAttachment) }
                 }
-                val unattached = OrionChatAttachmentPolicy.listed(attachments, inlineArtifactIds)
-                if (unattached.isNotEmpty()) {
+                filesByLine[-1]?.takeIf { it.isNotEmpty() }?.let { orphaned ->
                     item(key = "orion-chat-attachments") {
-                        var showFiles by rememberSaveable { mutableStateOf(true) }
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(Modifier.clip(RoundedCornerShape(14.dp)).clickable { showFiles = !showFiles }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("FILES IN THIS CHAT · ${unattached.size}", color = OrionUiPalette.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .9.sp)
-                                Icon(if (showFiles) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = OrionUiPalette.muted, modifier = Modifier.size(16.dp))
-                            }
-                            if (showFiles) unattached.forEach { OrionChatAttachmentCard(it, onOpenAttachment, onShareAttachment) }
+                            orphaned.forEach { OrionChatAttachmentCard(it, onOpenAttachment, onShareAttachment) }
                         }
                     }
                 }
