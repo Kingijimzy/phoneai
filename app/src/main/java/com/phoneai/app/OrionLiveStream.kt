@@ -59,7 +59,9 @@ internal object OrionStreamText {
     }
     /** What Orion is doing in plain words, driven by the stage it has really reached; a specific runtime status wins over the generic ones. */
     fun thinkingPhrase(reached: Set<OrionEntityLoop.Stage>, status: String): String {
-        val generic = status.isBlank() || status.equals("Thinking", true) || status.startsWith("Thinking") || status.equals("Working...", true) || status.equals("Ready", true)
+        val bookkeeping = setOf("request received", "request accepted", "request finished", "request completed", "completed", "complete", "done", "finished", "started", "queued", "accepted", "success", "succeeded")
+        val generic = status.isBlank() || status.equals("Thinking", true) || status.startsWith("Thinking") || status.equals("Working...", true) || status.equals("Ready", true) ||
+            status.trim().lowercase().trimEnd('.', '!', '…') in bookkeeping
         if (!generic) return status.removeSuffix("…").removeSuffix("...").take(80)
         return when (OrionEntityLoop.Stage.values().lastOrNull { it in reached }) {
             null, OrionEntityLoop.Stage.OBSERVE -> "Reading the situation"
