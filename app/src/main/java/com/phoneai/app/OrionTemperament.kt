@@ -99,7 +99,8 @@ internal object OrionTemperament {
             else -> {}
         }
         if (tired) lines.add("KINGI SEEMS TIRED: be brief, warm and supportive; take work off him, do things quietly, no long explanations and no extra questions.")
-        body.batteryPercent?.let { p ->
+        val p = body.batteryPercent
+        if (p != null) {
             if (p <= 15 && !body.charging) { lines.add("BODY: battery $p% and not charging. Conserve: no heavy loops, no media or long searches unless asked; if it matters, tell Kingi once, briefly.") }
             else if (p <= 30 && !body.charging) { lines.add("BODY: battery $p%. Keep background work light.") }
         }
