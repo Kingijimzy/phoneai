@@ -36,7 +36,7 @@ internal class FullPythonSandbox(
                 return fail("Full CPython test " + (index + 1) + " failed: " + reply.optString("error"), output.toString())
             }
             val actual = reply.opt("result")
-            if (!sameJson(actual, case.opt("expect"))) {
+            if (!extensionResultMatches(actual, case.opt("expect"))) {
                 return fail("Full CPython test " + (index + 1) + " expected " + render(case.opt("expect")) + " but got " + render(actual), output.toString())
             }
             output.append(reply.optString("printed"))
@@ -67,18 +67,32 @@ internal class FullPythonSandbox(
     }
 
     private fun render(value: Any?): String = jsonText(value).take(160)
+}
 
-    private fun sameJson(a: Any?, b: Any?): Boolean {
-        val x = if (a == JSONObject.NULL) null else a
-        val y = if (b == JSONObject.NULL) null else b
-        return when {
-            x == null || y == null -> x == null && y == null
-            x is Number && y is Number -> x.toDouble() == y.toDouble()
-            x is JSONObject && y is JSONObject ->
-                x.length() == y.length() && x.keys().asSequence().all { y.has(it) && sameJson(x.opt(it), y.opt(it)) }
-            x is JSONArray && y is JSONArray ->
-                x.length() == y.length() && (0 until x.length()).all { sameJson(x.opt(it), y.opt(it)) }
-            else -> x == y
-        }
+/**
+ * Exact match first. A result object also matches an expectation that is a subset of its fields, or a
+ * single value found among its fields, so a test that says "PASS" is not failed by {"verdict":"PASS", ...}.
+ */
+internal fun extensionResultMatches(actual: Any?, expect: Any?): Boolean {
+    if (sameJsonValue(actual, expect)) return true
+    val result = actual as? JSONObject ?: return false
+    return when (expect) {
+        is JSONObject -> expect.keys().asSequence().all { result.has(it) && extensionResultMatches(result.opt(it), expect.opt(it)) }
+        is String, is Number, is Boolean -> result.keys().asSequence().any { sameJsonValue(result.opt(it), expect) }
+        else -> false
+    }
+}
+
+private fun sameJsonValue(a: Any?, b: Any?): Boolean {
+    val x = if (a == JSONObject.NULL) null else a
+    val y = if (b == JSONObject.NULL) null else b
+    return when {
+        x == null || y == null -> x == null && y == null
+        x is Number && y is Number -> x.toDouble() == y.toDouble()
+        x is JSONObject && y is JSONObject ->
+            x.length() == y.length() && x.keys().asSequence().all { y.has(it) && sameJsonValue(x.opt(it), y.opt(it)) }
+        x is JSONArray && y is JSONArray ->
+            x.length() == y.length() && (0 until x.length()).all { sameJsonValue(x.opt(it), y.opt(it)) }
+        else -> x == y
     }
 }

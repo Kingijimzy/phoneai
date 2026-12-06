@@ -3394,7 +3394,36 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             if (!field.isFocused) field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
             if (!field.isFocused) field.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         } catch (_: Exception) { }
+        // Orion's own keyboard is the best route when it is selected. When it is not, typing no longer
+        // waits on the owner: the field is filled through accessibility (or the clipboard) right away.
+        val ownKeyboardSelected = runCatching {
+            android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD) ==
+                android.content.ComponentName(this, OrionKeyboardService::class.java).flattenToString()
+        }.getOrDefault(false)
+        if (!ownKeyboardSelected) typeWithoutKeyboard(field, text)?.let { return it }
         return OrionKeyboardService.typeIntoFocusedField(this, text, targetPackage)
+    }
+
+    /** Fills a field through accessibility text entry, then the clipboard; null when neither is accepted. */
+    private fun typeWithoutKeyboard(field: AccessibilityNodeInfo, text: String): String? {
+        try {
+            val existing = if (field.isShowingHintText) "" else field.text?.toString().orEmpty()
+            val start = field.textSelectionStart.takeIf { it in 0..existing.length } ?: existing.length
+            val end = field.textSelectionEnd.takeIf { it in start..existing.length } ?: start
+            val merged = existing.substring(0, start) + text + existing.substring(end)
+            val set = android.os.Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, merged)
+            }
+            if (field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, set)) {
+                return "ok: typed ${text.length} characters through accessibility text entry (Orion's keyboard is not selected, and nothing needed setting up)"
+            }
+            val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("orion", text))
+            if (field.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
+                return "ok: typed ${text.length} characters by pasting (Orion's keyboard is not selected)"
+            }
+        } catch (_: Exception) { }
+        return null
     }
 
     // ---------------------------------------------------------------- tools: touch
