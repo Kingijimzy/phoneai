@@ -72,7 +72,7 @@ internal object OrionHabits {
         return when {
             q.contains("yesterday") -> day(1) to day(0)
             ago != null && ago in 1..60 -> day(ago) to day(ago - 1)
-            q.contains("today") || q.contains("this morning") || q.contains("earlier") -> day(0) to now + 1
+            q.contains("today") || q.contains("this morning") -> day(0) to now + 1
             q.contains("last week") || q.contains("this week") -> day(7) to now + 1
             else -> null
         }

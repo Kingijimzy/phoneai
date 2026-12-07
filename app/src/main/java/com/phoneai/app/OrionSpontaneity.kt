@@ -34,12 +34,12 @@ internal object OrionSpontaneity {
         if (i.spokenToday >= DAILY_LIMIT || i.minutesSinceLastSpoken < MIN_GAP_MINUTES) return null
         if (OrionInterruptPolicy.hold(false, i.hour, i.dnd, i.situation, i.minutesSinceOwnerActive) != null) return null
         if (i.batteryPct in 0..15 && !i.charging && i.screenOn)
-            return Initiative(Kind.BATTERY, "Battery is at ${i.batteryPct}%. I have paused heavy background work. Plug me in when you can.")
+            return Initiative(Kind.BATTERY, "Battery is at ${i.batteryPct}%. Plug me in when you can.")
         if (i.strained && i.stuckCause.isNotBlank())
             return Initiative(Kind.STUCK, "I hit the same wall on ${i.stuckCause.take(90)}. I am not repeating it: I am changing approach and will tell you what worked.")
         val start = i.usualStartHour ?: 7
         if (!i.morningSentToday && i.hour in start..(start + 3) && !i.worldHeadline.isNullOrBlank())
-            return Initiative(Kind.MORNING, "Good morning. In the world: ${i.worldHeadline!!.take(130)}. I am already working on your open items.")
+            return Initiative(Kind.MORNING, "Good morning. In the world: ${i.worldHeadline!!.take(130)}.")
         return null
     }
 
@@ -48,7 +48,7 @@ internal object OrionSpontaneity {
     /** Gathers the inputs, decides, and delivers. Returns what was said, or blank. */
     fun run(c: Context, now: Long = System.currentTimeMillis()): String {
         val p = prefs(c)
-        val day = now / 86_400_000L
+        val day = (now + java.util.TimeZone.getDefault().getOffset(now)) / 86_400_000L
         val spokenToday = if (p.getLong("day", -1) == day) p.getInt("count", 0) else 0
         val cal = java.util.Calendar.getInstance().apply { timeInMillis = now }
         val hour = cal.get(java.util.Calendar.HOUR_OF_DAY)

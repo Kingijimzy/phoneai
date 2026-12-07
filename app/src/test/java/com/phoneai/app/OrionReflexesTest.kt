@@ -40,4 +40,10 @@ class OrionReflexesTest {
         assertTrue(OrionInterruptPolicy.hold(false, 14, false, "", 1.0)!!.contains("using the phone"))
         assertTrue(OrionInterruptPolicy.hold(false, 2, false, "", 60.0)!!.contains("night"))
     }
+
+    @Test fun openReplyUsesWhatReallyHappened() {
+        val r = OrionReflexes.match("open whatsapp")!!
+        assertEquals("Opened WhatsApp.", OrionReflexes.reply(r, "opened WhatsApp; foreground package verified as com.whatsapp"))
+        assertTrue(OrionReflexes.reply(r, "launch request sent to WhatsApp (x), but Android has not exposed it").startsWith("launch request sent"))
+    }
 }

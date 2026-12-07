@@ -26,7 +26,7 @@ internal object OrionSkillLearner {
 
     fun clean(steps: List<Step>): List<Step> = steps.filter { usable(it.tool) && safeArgs(it.args) }.take(10)
 
-    fun signature(steps: List<Step>) = steps.joinToString(">") { it.tool }
+    fun signature(steps: List<Step>) = steps.joinToString(">") { it.tool + it.args.toString() }
 
     fun toMacro(steps: List<Step>): JSONArray = JSONArray().also { arr ->
         steps.forEachIndexed { i, s ->

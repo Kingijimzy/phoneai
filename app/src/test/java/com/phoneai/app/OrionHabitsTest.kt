@@ -36,4 +36,8 @@ class OrionHabitsTest {
         assertNotNull(text); assertTrue(text, text.contains("coffee homepage"))
         assertEquals("nothing recorded for that time", OrionHabits.format(at(5, 0), emptyList(), emptyList()))
     }
+
+    @Test fun earlierAloneIsNotADateWord() {
+        assertNull(OrionHabits.window("the earlier plan for the vault", 1_700_000_000_000L))
+    }
 }

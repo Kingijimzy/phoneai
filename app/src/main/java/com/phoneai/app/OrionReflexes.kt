@@ -36,6 +36,10 @@ internal object OrionReflexes {
     fun reply(r: Reflex, toolOutput: String, now: java.util.Date = java.util.Date()): String = when {
         r.tool == "" -> java.text.SimpleDateFormat("EEEE d MMMM, HH:mm", java.util.Locale.ENGLISH).format(now) + "."
         r.tool == "battery" -> toolOutput.lineSequence().firstOrNull { it.isNotBlank() }?.take(160) ?: "Battery status unavailable."
+        r.tool == "open_app" -> when {
+            toolOutput.startsWith("opened ") -> "Opened " + toolOutput.removePrefix("opened ").substringBefore(";").trim() + "."
+            else -> toolOutput.lineSequence().firstOrNull { it.isNotBlank() }?.take(200) ?: r.label
+        }
         else -> r.label
     }
 }
