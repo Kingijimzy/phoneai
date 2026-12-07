@@ -142,7 +142,10 @@ internal object OrionSenses {
         try {
             rec.startRecording()
             val n = rec.read(buf, 0, buf.size)
-            if (n <= 0) null else levelWord(sqrt(buf.take(n).sumOf { it.toDouble() * it } / n))
+            if (n <= 0) null else sqrt(buf.take(n).sumOf { it.toDouble() * it } / n).let { rms ->
+                // Android feeds pure silence to a background microphone; a real room never measures exactly zero, so that is "no reading", not "quiet".
+                if (rms < 1.0) null else levelWord(rms)
+            }
         } finally { runCatching { rec.stop() }; rec.release() }
     }.getOrNull()
 
