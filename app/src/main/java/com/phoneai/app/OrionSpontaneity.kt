@@ -89,5 +89,6 @@ internal object OrionSpontaneity {
     private fun deliver(c: Context, text: String) {
         runCatching { ChatHistoryStore.activeSessionId(c)?.let { ChatHistoryStore.appendTurnToSession(c, it, "ai", text) } }
         runCatching { OrionRuntimeNotifier.postOrionSays(c, text) }
+        runCatching { OrionOwnLog.record(c, "spoke first", text) }
     }
 }

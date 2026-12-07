@@ -36,6 +36,11 @@ internal class OrionProactiveWorker(
         runCatching { OrionWorldPulse.refresh(applicationContext) }
         runCatching { OrionSpontaneity.run(applicationContext) }
         runCatching { OrionMemoryAutoReview.sweep(applicationContext) }
+        runCatching {
+            OrionOwnLog.attach(applicationContext)
+            val loops = OrionOpenLoops.pending(applicationContext).size
+            OrionOwnLog.heartbeat(applicationContext, "refreshed senses and world news, kept up memory; $loops open loop${if (loops == 1) "" else "s"} tracked")
+        }
         OrionSoulLifecycle.watcherTick(applicationContext)
         if (!OrionMasterControl.isEnabled(applicationContext)) return Result.success()
         val gate = runCatching { OrionProactiveGate.decide(OrionProactiveGate.gather(applicationContext)) }

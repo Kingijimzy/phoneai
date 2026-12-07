@@ -563,6 +563,15 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
             session = null
             active = false
             liveConnected = false
+            // The call really ended here; say so, instead of leaving "ready · speak naturally" over a dead session.
+            runCatching {
+                orionVoice?.stopSpeaking()
+                visual.mode = OrbView.Mode.IDLE
+                visual.speechAmplitude = 0f
+                statusView.text = "PAUSED · TAP START TO RESUME"
+                transcriptView.text = "Live stopped when Orion left the screen, so the microphone is never left open. Start it again when you are back."
+                updateControls()
+            }
         }
         attachedService?.detachMainChat(this)
         attachedService = null

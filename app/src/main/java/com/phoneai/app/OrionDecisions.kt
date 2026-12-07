@@ -9,6 +9,7 @@ internal object OrionDecisions {
     fun say(kind: String, text: String) {
         if (text.isBlank()) return
         runCatching { OrionThoughts.append(line(kind, text)) }
+        OrionOwnLog.recordAttached(kind, text)
     }
 }
 

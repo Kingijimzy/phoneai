@@ -52,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -232,6 +233,20 @@ internal fun SoulEngineComposeScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         EngineButton("Refresh status", Icons.Rounded.Refresh, Modifier.weight(1f), onRefresh)
                         EngineButton("Run self-test", Icons.Rounded.CheckCircle, Modifier.weight(1f), onSelfTest)
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionTitle("WHAT ORION DID ON HIS OWN", "Between your chats · real events, newest first")
+                    val ctx = LocalContext.current
+                    val own = remember(status, metrics) { OrionOwnLog.recent(ctx, 12) }
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(EnginePanel)
+                            .border(1.dp, EngineLine, RoundedCornerShape(18.dp)).padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        if (own.isEmpty()) Text("Nothing yet. When Orion speaks first, keeps a memory, learns a skill or corrects himself, it shows here.", color = EngineMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                        else own.forEach { Text(it, color = EngineWhite, fontSize = 12.sp, lineHeight = 17.sp) }
                     }
                 }
 
