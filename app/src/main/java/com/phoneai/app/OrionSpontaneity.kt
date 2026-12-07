@@ -31,9 +31,8 @@ internal object OrionSpontaneity {
     const val MIN_GAP_MINUTES = 120.0
 
     fun decide(i: Inputs): Initiative? {
-        if (i.dnd || i.spokenToday >= DAILY_LIMIT || i.minutesSinceLastSpoken < MIN_GAP_MINUTES) return null
-        if (i.hour in 0..5 || i.situation.contains("asleep") || i.situation.contains("do not make sound")) return null
-        if (i.minutesSinceOwnerActive < 3.0) return null
+        if (i.spokenToday >= DAILY_LIMIT || i.minutesSinceLastSpoken < MIN_GAP_MINUTES) return null
+        if (OrionInterruptPolicy.hold(false, i.hour, i.dnd, i.situation, i.minutesSinceOwnerActive) != null) return null
         if (i.batteryPct in 0..15 && !i.charging && i.screenOn)
             return Initiative(Kind.BATTERY, "Battery is at ${i.batteryPct}%. I have paused heavy background work. Plug me in when you can.")
         if (i.strained && i.stuckCause.isNotBlank())

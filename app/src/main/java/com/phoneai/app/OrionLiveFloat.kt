@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -39,6 +40,9 @@ import kotlin.math.roundToInt
 
 /** What the floating card shows for one running step: a few trailing output lines, never raw dumps. */
 internal object OrionLiveFloatPolicy {
+    /** How long the live window stays after Orion stops, so a finished render can still be looked at. */
+    const val LINGER_MS = 8_000L
+
     fun tail(output: String, lines: Int = 4, width: Int = 52): List<String> =
         output.lineSequence().map { it.trimEnd() }.filter { it.isNotBlank() }.toList().takeLast(lines).map { it.take(width) }
 
@@ -78,8 +82,18 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
     var big by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf("") }
     val html = step?.let { OrionLiveFloatPolicy.htmlPreview(it) }
-    LaunchedEffect((html?.length ?: 0) / 300, html == null) { if (html != null) shown = html }
-    if (step == null || !busy || closedRun == runKey) return
+    // The last page being written stays rendered for the whole run: the next tool call must not make it vanish.
+    var pinnedRun by remember { mutableLongStateOf(-1L) }
+    LaunchedEffect((html?.length ?: 0) / 300, html == null) {
+        if (html != null) { shown = html; pinnedRun = runKey }
+    }
+    // The window also lingers briefly after a run, and across the gaps between rounds when busy flickers off.
+    var alive by remember { mutableStateOf(false) }
+    LaunchedEffect(busy, runKey) {
+        if (busy) alive = true else { delay(OrionLiveFloatPolicy.LINGER_MS); alive = false }
+    }
+    if (step == null || !(busy || alive) || closedRun == runKey) return
+    val page = if (html != null) shown else if (pinnedRun == runKey && shown.isNotBlank()) shown else null
     val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "dock-pulse").animateFloat(
         initialValue = 0.35f, targetValue = 1f,
         animationSpec = androidx.compose.animation.core.infiniteRepeatable(
@@ -109,8 +123,8 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
             Text(if (big) "⤡" else "⤢", color = OrionUiPalette.muted, fontSize = 15.sp, modifier = Modifier.clickable { big = !big }.padding(horizontal = 6.dp))
             Text("✕", color = OrionUiPalette.muted, fontSize = 14.sp, modifier = Modifier.clickable { closedRun = runKey }.padding(horizontal = 6.dp))
         }
-        if (html != null) {
-            Box(Modifier.fillMaxWidth().height(if (big) 300.dp else 150.dp).clip(RoundedCornerShape(10.dp))) { OrionLivePage(shown, Modifier.fillMaxSize()) }
+        if (page != null) {
+            Box(Modifier.fillMaxWidth().height(if (big) 300.dp else 150.dp).clip(RoundedCornerShape(10.dp))) { OrionLivePage(page, Modifier.fillMaxSize()) }
         } else Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.background).padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(1.dp)

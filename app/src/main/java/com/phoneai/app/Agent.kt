@@ -1129,6 +1129,18 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         OrionBrain.beginGoal(command)
         // All action-capable entry points share the same owner-turn bookkeeping.
         recordOwnerTurn(command, "typed chat")
+        // Reflexes: a few plain requests are answered by code from the real result, with no model call.
+        OrionReflexes.match(command)?.let { reflex ->
+            if (reflex.tool.isNotBlank()) setRequestScope(command)
+            val out = if (reflex.tool.isBlank()) "" else runCatching { exec(reflex.tool, reflex.args) }.getOrDefault("error: reflex failed")
+            if (!OrionFlawDetector.isFailure(out) && !out.contains("BLOCKED", ignoreCase = true)) {
+                val reply = OrionReflexes.reply(reflex, out)
+                chatHist.put(msg("user", command)); chatHist.put(msg("assistant", reply))
+                OrionDecisions.say("reflex", if (reflex.tool.isBlank()) "answered from the clock, no model" else "ran ${reflex.tool} directly, no model")
+                ui.say(reply)
+                return
+            }
+        }
         val intentResolution = OrionContextualIntentInterpreter.resolve(command, recentConversationTurns(), contextualActiveObjective())
         // Orion Chat is the front door. Requests use one model-facing native tool loop;
         // task coordination and multi-step execution are model-selected tools, not a second planner.
