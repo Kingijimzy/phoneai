@@ -1039,7 +1039,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         return true
     }
 
-    fun retryLastResponse(prompt: String) {
+    fun retryLastResponse(prompt: String, commandMode: Boolean = false) {
         main.post {
             clearIfStale()
             if (running) {
@@ -1050,11 +1050,11 @@ class PhoneAiService : AccessibilityService(), AgentUi {
                 mainChatListener?.onMessage("ai", "I couldn't match that message to the saved conversation, so I did not retry it. Send it again manually.")
                 return@post
             }
-            submit(prompt, conversationOnly = true, autoRoute = true)
+            submit(prompt, conversationOnly = !commandMode, autoRoute = !commandMode)
         }
     }
 
-    fun editAndResend(original: String, edited: String) {
+    fun editAndResend(original: String, edited: String, commandMode: Boolean = false) {
         val replacement = edited.trim()
         if (replacement.isEmpty()) return
         main.post {
@@ -1067,7 +1067,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
                 mainChatListener?.onMessage("ai", "I couldn't match that message to the saved conversation, so I did not replace it. Copy the text into a new message instead.")
                 return@post
             }
-            submit(replacement, conversationOnly = true, autoRoute = true)
+            submit(replacement, conversationOnly = !commandMode, autoRoute = !commandMode)
         }
     }
 

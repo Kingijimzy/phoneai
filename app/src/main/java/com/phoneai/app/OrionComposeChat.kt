@@ -571,9 +571,10 @@ internal fun OrionComposeChatScreen(
         if (draft.isBlank() && selectedImages.isEmpty()) return
         val value = draft.trim()
         val original = editingOriginal
-        if (original != null) {
+        if (original != null && selectedImages.isEmpty()) {
             if (value.isNotBlank()) onEditSend(original, value)
         } else {
+            // Editing cannot carry a new picture, so a draft with pictures goes out as a normal message instead of dropping them.
             onSend(value)
         }
         draft = ""

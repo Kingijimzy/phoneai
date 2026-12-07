@@ -44,7 +44,7 @@ internal object OrionLiveFloatPolicy {
     const val LINGER_MS = 8_000L
 
     fun tail(output: String, lines: Int = 4, width: Int = 52): List<String> =
-        output.lineSequence().map { it.trimEnd() }.filter { it.isNotBlank() }.toList().takeLast(lines).map { it.take(width) }
+        OrionEvidenceText.strip(OrionEvidenceText.unwrap(output)).lineSequence().map { it.trimEnd() }.filter { it.isNotBlank() }.toList().takeLast(lines).map { it.take(width) }
 
     private val writeTools = setOf("dev_write", "workspace_write", "save_file", "devspace")
 

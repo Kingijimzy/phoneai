@@ -1638,8 +1638,8 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                     onModeChange = { enabled -> commandMode = enabled; composeCommandMode.value = enabled },
                     onSend = { message -> input.setText(message); sendMessage() },
                     onPickImage = { val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type = "*/*"; addCategory(Intent.CATEGORY_OPENABLE); putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) }; startActivityForResult(Intent.createChooser(picker, "Attach images or files"), 44) }, onRemoveImage = { index -> if (index in selectedImageUris.indices) selectedImageUris.removeAt(index); composeSelectedImages.value = selectedImageUris.toList(); refreshImagePreview(selectedImageUris.firstOrNull()) }, onVoice = { toggleInChatVoice() }, onBrowser = { url -> showChatBrowserPopup(url) }, onTasks = { startActivity(Intent(this@MainChatActivity, TaskCenterActivity::class.java)) }, onMenuAction = { action -> handleChatMenuAction(action) }, onStop = { if (::stop.isInitialized) stop.performClick() },
-                    onRetry = { prompt -> PhoneAiService.instance?.retryLastResponse(prompt) },
-                    onEditSend = { original, edited -> PhoneAiService.instance?.editAndResend(original, edited) }
+                    onRetry = { prompt -> PhoneAiService.instance?.retryLastResponse(prompt, commandMode) },
+                    onEditSend = { original, edited -> PhoneAiService.instance?.editAndResend(original, edited, commandMode) }
                 )
             }
         }
