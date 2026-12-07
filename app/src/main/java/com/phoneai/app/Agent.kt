@@ -1347,7 +1347,10 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                         args = args,
                         cancelled = { stopped },
                         isRegistered = { candidate -> (nativeTools.any { it.name == candidate } && ToolRegistry.find(candidate) != null) || ToolRegistry.isImplemented(candidate) },
-                        execute = { toolName, toolArgs -> OrionToolGuard.annotate(toolName, toolArgs, safeDispatch(toolName, toolArgs)) }
+                        execute = { toolName, toolArgs ->
+                        OrionDecisions.say("using", toolName + " " + toolArgs.toString().take(90))
+                        OrionToolGuard.annotate(toolName, toolArgs, safeDispatch(toolName, toolArgs))
+                    }
                     )
                     if (callbackToolReceipts.length() >= 12) callbackToolReceipts.remove(0)
                     callbackToolReceipts.put(JSONObject()
@@ -1478,7 +1481,10 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     calls = turn.toolCalls,
                     cancelled = { stopped },
                     isRegistered = { name -> (nativeTools.any { it.name == name } && ToolRegistry.find(name) != null) || ToolRegistry.isImplemented(name) },
-                    execute = { toolName, toolArgs -> OrionToolGuard.annotate(toolName, toolArgs, safeDispatch(toolName, toolArgs)) }
+                    execute = { toolName, toolArgs ->
+                        OrionDecisions.say("using", toolName + " " + toolArgs.toString().take(90))
+                        OrionToolGuard.annotate(toolName, toolArgs, safeDispatch(toolName, toolArgs))
+                    }
                 )
                 val priorRoundFailed = OrionReflexion.roundFailed(lastRoundResults)
                 lastRoundResults = outcomes.map { it.content }
