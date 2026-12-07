@@ -68,6 +68,18 @@ internal object OrionLiveFloatPolicy {
             .replace("\\n", "\n").replace("\\t", "  ").replace("\\\"", "\"").replace("\\/", "/").replace("\\\\", "\\")
     }
 
+    private val shellTools = setOf("dev_shell", "shell", "termux_command", "python_exec", "dev_python", "devspace")
+
+    /** Pure: a dev server Orion just started on this phone ("Serving HTTP on 0.0.0.0 port 8000", "Local: http://localhost:5173/"). */
+    fun siteFromOutput(tool: String, output: String): String? {
+        if (tool !in shellTools) return null
+        Regex("https?://(?:localhost|127\\.0\\.0\\.1):(\\d{2,5})").find(output)?.let { return "http://localhost:" + it.groupValues[1] + "/" }
+        Regex("Serving HTTP on \\S+ port (\\d{2,5})").find(output)?.let { return "http://localhost:" + it.groupValues[1] + "/" }
+        return null
+    }
+
+    fun siteUrl(step: OrionRunLog.Step): String? = siteFromOutput(step.tool, step.output)
+
     fun headline(step: OrionRunLog.Step): String = step.title.ifBlank { step.tool }.replace(Regex("\\s+"), " ").take(40)
 }
 
@@ -81,6 +93,10 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
     var offset by remember { mutableStateOf(Offset.Zero) }
     var big by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf("") }
+    val site = step?.let { OrionLiveFloatPolicy.siteUrl(it) }
+    var shownSite by remember { mutableStateOf("") }
+    var sitePinnedRun by remember { mutableLongStateOf(-1L) }
+    LaunchedEffect(site) { if (site != null) { shownSite = site; sitePinnedRun = runKey } }
     val html = step?.let { OrionLiveFloatPolicy.htmlPreview(it) }
     // The last page being written stays rendered for the whole run: the next tool call must not make it vanish.
     var pinnedRun by remember { mutableLongStateOf(-1L) }
@@ -123,8 +139,11 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
             Text(if (big) "⤡" else "⤢", color = OrionUiPalette.muted, fontSize = 15.sp, modifier = Modifier.clickable { big = !big }.padding(horizontal = 6.dp))
             Text("✕", color = OrionUiPalette.muted, fontSize = 14.sp, modifier = Modifier.clickable { closedRun = runKey }.padding(horizontal = 6.dp))
         }
+        val liveSite = if (page == null) (site ?: shownSite.takeIf { it.isNotBlank() && sitePinnedRun == runKey }) else null
         if (page != null) {
             Box(Modifier.fillMaxWidth().height(if (big) 300.dp else 150.dp).clip(RoundedCornerShape(10.dp))) { OrionLivePage(page, Modifier.fillMaxSize()) }
+        } else if (liveSite != null) {
+            Box(Modifier.fillMaxWidth().height(if (big) 300.dp else 150.dp).clip(RoundedCornerShape(10.dp))) { OrionLivePage("", Modifier.fillMaxSize(), url = liveSite) }
         } else Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.background).padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(1.dp)
@@ -141,7 +160,7 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
 
 /** A tiny live render of the HTML being written. Touch is ignored; the page scales to fit. */
 @Composable
-internal fun OrionLivePage(html: String, modifier: Modifier = Modifier) {
+internal fun OrionLivePage(html: String, modifier: Modifier = Modifier, url: String? = null) {
     androidx.compose.ui.viewinterop.AndroidView(
         modifier = modifier,
         factory = { c ->
@@ -155,7 +174,9 @@ internal fun OrionLivePage(html: String, modifier: Modifier = Modifier) {
             }
         },
         update = { w ->
-            if (html.isNotBlank() && w.tag != html) {
+            if (url != null) {
+                if (w.tag != url) { w.tag = url; w.webViewClient = android.webkit.WebViewClient(); w.loadUrl(url) }
+            } else if (html.isNotBlank() && w.tag != html) {
                 w.tag = html
                 w.loadDataWithBaseURL("https://preview.local/", html, "text/html", "utf-8", null)
             }

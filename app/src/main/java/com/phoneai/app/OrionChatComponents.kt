@@ -303,6 +303,7 @@ private fun OrionStructuredBlockCard(
         is OrionMessageBlock.Image -> ImageResultCard(block.legacyPayload)
         is OrionMessageBlock.Preview -> PagePreviewCard(block.legacyPayload)
         is OrionMessageBlock.Chart -> OrionChartCard(block)
+        is OrionMessageBlock.Ui -> OrionGenUiView(block.spec)
     }
 }
 
@@ -472,6 +473,7 @@ internal fun ChatBubble(
                                 is OrionMessageBlock.Image -> "Image"
                                 is OrionMessageBlock.Preview -> "Preview"
                                 is OrionMessageBlock.Chart -> "Chart"
+                                is OrionMessageBlock.Ui -> "Interface"
                                 is OrionMessageBlock.Code -> "Writing code"
                                 else -> when (replyType) {
                                     OrionReplyType.RESEARCH -> "Research"

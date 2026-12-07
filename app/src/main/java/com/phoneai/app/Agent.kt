@@ -342,6 +342,13 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         // present_chart's own result is already the validated {title,kind,labels,values} JSON;
         // just tag it so OrionMessageContent renders it as a chart instead of raw JSON text.
         if (!failed && tool == "present_chart") return "[CHART]\n$result"
+        // render_ui's result is already the validated {title, blocks} JSON; OrionGenUi draws it natively.
+        if (!failed && tool == "render_ui") return "[UI]\n$result"
+        if (!failed && tool == "capture_page") {
+            val shot = Regex("images/(page-[0-9]+\\.png)").find(result)?.groupValues?.get(1)
+            val file = shot?.let { java.io.File(svc.filesDir, "orion-python/workspace/images/$it") }?.takeIf { it.isFile }
+            if (file != null) return "[IMAGE]\n${file.absolutePath}\n${(args.optString("url").ifBlank { "page capture" }).take(120)}"
+        }
         // Generated or shown images render inline in the chat instead of only opening an external viewer.
         if (!failed && (tool == "image_generate" || tool == "show_file")) {
             val name = Regex("images/([A-Za-z0-9_.-]+\\.(?:png|jpg|jpeg|webp))").find(result)?.groupValues?.get(1)
@@ -415,6 +422,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
     private val flawDetector = OrionFlawDetector()
     private val skillSteps: MutableList<OrionSkillLearner.Step> = java.util.Collections.synchronizedList(mutableListOf())
     @Volatile private var runHadFailure = false
+    private val autoCaptured: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
 
     /**
      * The live picture of how the current task is going. Read before every round, written from real
@@ -437,7 +445,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
     /** Every entry point (chat, command, resume) must set the scope, or a stale one blocks real tools. */
     private fun setRequestScope(command: String) {
         val scope = TaskScopePolicy.scopeFor(command, lastActionScope, System.currentTimeMillis() - lastActionScopeAt)
-        skillSteps.clear(); runHadFailure = false; activeRequestScope = scope; OrionSituation.noteOwnerMessage(); runCatching { OrionCorrections.learn(svc, command) }; runCatching { OrionRhythm.record(svc, command) }; runCatching { OrionRouteMemory.begin(svc, command) }; calledThisCommand.clear()
+        skillSteps.clear(); autoCaptured.clear(); runHadFailure = false; activeRequestScope = scope; OrionSituation.noteOwnerMessage(); runCatching { OrionCorrections.learn(svc, command) }; runCatching { OrionRhythm.record(svc, command) }; runCatching { OrionRouteMemory.begin(svc, command) }; calledThisCommand.clear()
         if (TaskScopePolicy.modeFor(scope) != TaskMode.CHAT) { lastActionScope = scope; lastActionScopeAt = System.currentTimeMillis() }
     }
     // Last locally perceived screen, used for post-action comparison without another model call.
@@ -966,6 +974,20 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
             if (flaw.repeated) { OrionAppraisal.record(svc, "repeated_failure"); OrionDecisions.say("changing approach", "$tool keeps failing, so I will not repeat it") }
             flaw.lesson?.let { OrionDecisions.say("recovered", it) }
             if (flaw.lesson != null) OrionAppraisal.record(svc, "task_success")
+        }
+        runCatching {
+            val seen = OrionAutoCapture.target(tool, args, verifiedResult)
+            if (seen != null && OrionAutoCapture.allowed(autoCaptured, seen)) {
+                autoCaptured.add(seen.key)
+                OrionDecisions.say("checking", "photographing what I just built")
+                val shot = OrionPageCapture.capture(svc, seen.url, seen.html, 390, 844, true, 15_000L)
+                val name = Regex("images/(page-[0-9]+\\.png)").find(shot)?.groupValues?.get(1)
+                val file = name?.let { java.io.File(svc.filesDir, "orion-python/workspace/images/$it") }?.takeIf { it.isFile }
+                if (file != null) {
+                    ui.note("[IMAGE]\n${file.absolutePath}\n${(seen.url.ifBlank { "page I just wrote" }).take(120)}")
+                    verifiedResult += "\n[auto-capture] saved images/$name from ${seen.url.ifBlank { "the html you wrote" }.take(80)}; this is what the page really looks like, judge it before telling Kingi it is done."
+                } else verifiedResult += "\n[auto-capture failed] " + shot.take(140)
+            }
         }
         AgentPolicy.log(svc, tool, "result", !verifiedResult.trimStart().startsWith("error", ignoreCase = true),
             if (verifiedResult.trimStart().startsWith("error", ignoreCase = true)) "failed or unverified; details remain in the task transcript"
