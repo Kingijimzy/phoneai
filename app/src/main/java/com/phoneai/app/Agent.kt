@@ -1080,7 +1080,9 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
 
     private fun indexMemoryObservation(text: String, sourceLabel: String) {
         runCatching {
-            MemoryAutoIndexer.observe(svc, text)?.let { memory ->
+            MemoryAutoIndexer.observe(svc, text)?.let { observed ->
+                if (observed.reviewStatus == "pending") OrionMemoryAutoReview.sweep(svc)
+                val memory = MemoryStore.all(svc).firstOrNull { it.id == observed.id } ?: observed
                 val ownerConfirmed = memory.sourceRole == "owner" && memory.reviewStatus == "approved"
                 OrionConversationRepository.get(svc).recordEvent(
                     svc, null,
