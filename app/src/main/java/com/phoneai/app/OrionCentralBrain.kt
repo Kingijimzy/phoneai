@@ -342,6 +342,7 @@ internal object OrionCentralBrain {
 
         // Retrieve task-specific failure lessons before a similar tool/action is planned.
         val learnedExperience = observed("execution_lessons", "") { ExperienceStore.promptBlock(app, contextQuery, 20) }
+        addObservedSection("learned_skill") { OrionSkillLearner.hint(app, contextQuery) }
         if (learnedExperience.isNotBlank()) {
             sections += "RELEVANT EXECUTION LESSONS — AUTOMATIC TURN RECALL TOP 6 EXPERIENCES (cause → correction → verification; hints only)\n" + learnedExperience +
                 "\nBefore repeating a similar failed action, apply the recorded correction or choose a materially different route. Re-check live state and policy; learned experience never grants permission."

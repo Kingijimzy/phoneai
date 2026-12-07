@@ -413,6 +413,8 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
     // A different tool/argument set may still be attempted after inspecting the failure.
     private val failedCallGuard = AgentHooks.FailedCallGuard()
     private val flawDetector = OrionFlawDetector()
+    private val skillSteps: MutableList<OrionSkillLearner.Step> = java.util.Collections.synchronizedList(mutableListOf())
+    @Volatile private var runHadFailure = false
 
     /**
      * The live picture of how the current task is going. Read before every round, written from real
@@ -435,7 +437,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
     /** Every entry point (chat, command, resume) must set the scope, or a stale one blocks real tools. */
     private fun setRequestScope(command: String) {
         val scope = TaskScopePolicy.scopeFor(command, lastActionScope, System.currentTimeMillis() - lastActionScopeAt)
-        activeRequestScope = scope; OrionSituation.noteOwnerMessage(); runCatching { OrionCorrections.learn(svc, command) }; runCatching { OrionRhythm.record(svc, command) }; runCatching { OrionRouteMemory.begin(svc, command) }; calledThisCommand.clear()
+        skillSteps.clear(); runHadFailure = false; activeRequestScope = scope; OrionSituation.noteOwnerMessage(); runCatching { OrionCorrections.learn(svc, command) }; runCatching { OrionRhythm.record(svc, command) }; runCatching { OrionRouteMemory.begin(svc, command) }; calledThisCommand.clear()
         if (TaskScopePolicy.modeFor(scope) != TaskMode.CHAT) { lastActionScope = scope; lastActionScopeAt = System.currentTimeMillis() }
     }
     // Last locally perceived screen, used for post-action comparison without another model call.
@@ -959,7 +961,8 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
             val flaw = flawDetector.observe(tool, verifiedResult)
             flaw.hint?.let { verifiedResult += "\n" + it }
             flaw.lesson?.let { OrionJournal.append(svc, goal = "self-correction: $tool", outcome = "recovered after a failure", lesson = it, verified = true) }
-            if (flaw.failed) OrionSelfJudge.recordToolFailure(svc, tool)
+            if (flaw.failed) { OrionSelfJudge.recordToolFailure(svc, tool); runHadFailure = true }
+            else if (!isNonLoggedAction(tool, args)) skillSteps.add(OrionSkillLearner.Step(tool, JSONObject(args.toString())))
             if (flaw.repeated) { OrionAppraisal.record(svc, "repeated_failure"); OrionDecisions.say("changing approach", "$tool keeps failing, so I will not repeat it") }
             flaw.lesson?.let { OrionDecisions.say("recovered", it) }
             if (flaw.lesson != null) OrionAppraisal.record(svc, "task_success")
@@ -1655,6 +1658,9 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             val failed = OrionReflexion.looksFailed(safeAnswer)
             val lesson = OrionValuesCheck.lesson(command, safeAnswer, called)
             if (called.isNotEmpty() || askedBack) OrionSelfJudge.recordRun(svc, failed, askedBack)
+            if (!failed && !runHadFailure && skillSteps.isNotEmpty()) runCatching {
+                OrionSkillLearner.observe(svc, command, skillSteps.toList())?.let { OrionDecisions.say("learned a skill", "\"$it\" will run without re-deciding next time") }
+            }
             if (called.isNotEmpty() || lesson.isNotEmpty()) {
                 OrionJournal.append(svc, command, safeAnswer, lesson = lesson, verified = called.isNotEmpty() && !failed)
                 OrionAppraisal.record(svc, if (failed) "task_failure" else if (called.isNotEmpty()) "task_success" else "conversation")
