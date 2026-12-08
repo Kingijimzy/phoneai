@@ -167,9 +167,34 @@ internal object OrionWorldPulse {
             .filter { Regex("^\\d+\\.\\s+").containsMatchIn(it) }
             .map { it.replace(Regex("^\\d+\\.\\s+"), "").take(140) }.take(max).toList()
 
+    /** Pure: "M5.1 - place (3h ago)" lines from a USGS geojson summary feed, strongest first. */
+    fun quakes(json: String?, now: Long, max: Int = 2): List<String> = runCatching {
+        val features = org.json.JSONObject(json.orEmpty()).optJSONArray("features") ?: return@runCatching emptyList<String>()
+        (0 until features.length()).mapNotNull { i ->
+            val p = features.optJSONObject(i)?.optJSONObject("properties") ?: return@mapNotNull null
+            val mag = p.optDouble("mag", Double.NaN)
+            val place = p.optString("place", "").trim()
+            val t = p.optLong("time", 0L)
+            if (mag.isNaN() || place.isEmpty() || t <= 0L) null else Triple(mag, place, t)
+        }.sortedByDescending { it.first }.take(max).map { (mag, place, t) ->
+            val h = ((now - t) / 3_600_000L).coerceAtLeast(0L)
+            "Earthquake M" + String.format(java.util.Locale.US, "%.1f", mag) + " - " + place.take(80) + " (" + (if (h < 1) "just now" else "${h}h ago") + ")"
+        }
+    }.getOrDefault(emptyList())
+
+    private fun fetchQuakes(now: Long): List<String> = runCatching {
+        val conn = (java.net.URL("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson").openConnection() as java.net.HttpURLConnection).apply {
+            connectTimeout = 10_000; readTimeout = 10_000
+        }
+        val text = try {
+            if (conn.responseCode !in 200..299) "" else conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().take(400_000) }
+        } finally { conn.disconnect() }
+        quakes(text, now)
+    }.getOrDefault(emptyList())
+
     fun refresh(c: Context, now: Long = System.currentTimeMillis()): Boolean {
         if (now - prefs(c).getLong("at", 0L) < EVERY_MS) return false
-        val lines = headlines(runCatching { LiveNews.rss("world news") }.getOrNull())
+        val lines = headlines(runCatching { LiveNews.rss("world news") }.getOrNull()) + fetchQuakes(now)
         if (lines.isEmpty()) return false
         prefs(c).edit().putLong("at", now).putString("lines", lines.joinToString("\n")).apply()
         return true

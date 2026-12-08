@@ -6,8 +6,12 @@ import android.content.Context
 internal object OrionDecisions {
     fun line(kind: String, text: String): String = "◆ ${kind.uppercase()}: ${text.replace(Regex("\\s+"), " ").trim().take(160)}\n"
 
+    /** Set while a run is active so the ongoing "working" notice can follow the latest decision. */
+    @Volatile var onSay: ((String) -> Unit)? = null
+
     fun say(kind: String, text: String) {
         if (text.isBlank()) return
+        runCatching { onSay?.invoke(text.replace(Regex("\\s+"), " ").trim()) }
         runCatching { OrionThoughts.append(line(kind, text)) }
         OrionOwnLog.recordAttached(kind, text)
     }

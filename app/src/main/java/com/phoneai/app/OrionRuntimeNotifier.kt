@@ -82,6 +82,62 @@ internal object OrionRuntimeNotifier {
 
 
 
+    private const val WORKING_ID = NOTIFICATION_BASE + 0x3ffc
+    private const val WORKING_CHANNEL = "orion_active_task"
+    private val workHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+    @Volatile private var workToken = 0
+    @Volatile private var lastWorkText = ""
+    @Volatile private var lastWorkAt = 0L
+
+    /** Pure: shows the notice only for runs that outlast the delay. */
+    fun workingShouldShow(runningMs: Long, delayMs: Long = 8_000L): Boolean = runningMs >= delayMs
+
+    private fun workingPost(context: Context, text: String) {
+        if (!allowed(context)) return
+        runCatching {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(WORKING_CHANNEL) == null) {
+                nm.createNotificationChannel(android.app.NotificationChannel(WORKING_CHANNEL, "Orion working", android.app.NotificationManager.IMPORTANCE_LOW))
+            }
+            val b = if (Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(context, WORKING_CHANNEL)
+                else @Suppress("DEPRECATION") android.app.Notification.Builder(context)
+            nm.notify(WORKING_ID, b.setSmallIcon(android.R.drawable.ic_popup_sync)
+                .setContentTitle("Orion is working")
+                .setContentText(text.take(120))
+                .setContentIntent(openIntent(context, WORKING_ID))
+                .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(true)
+                .setTimeoutAfter(6 * 3_600_000L)
+                .build())
+        }
+    }
+
+    /** Ongoing notice for a long run; appears after 8s, text follows the latest decision, rate limited. */
+    fun workingStart(context: Context) {
+        val app = context.applicationContext
+        val token = ++workToken
+        lastWorkText = "Working on your request"
+        workHandler.postDelayed({ if (workToken == token) workingPost(app, lastWorkText) }, 8_000L)
+    }
+
+    fun workingUpdate(context: Context, text: String) {
+        val now = System.currentTimeMillis()
+        if (text.isBlank() || workToken == 0 || now - lastWorkAt < 4_000L) return
+        lastWorkAt = now
+        lastWorkText = text
+        val app = context.applicationContext
+        val token = workToken
+        workHandler.post { if (workToken == token) runCatching {
+            val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            if (nm.activeNotifications.any { it.id == WORKING_ID }) workingPost(app, text)
+        } }
+    }
+
+    fun workingStop(context: Context) {
+        workToken++
+        val app = context.applicationContext
+        workHandler.post { runCatching { (app.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).cancel(WORKING_ID) } }
+    }
+
     private fun appForeground(): Boolean {
         val process = android.app.ActivityManager.RunningAppProcessInfo()
         runCatching { android.app.ActivityManager.getMyMemoryState(process) }

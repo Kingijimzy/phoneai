@@ -1123,7 +1123,12 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
     }
 
     @Volatile private var transientRetries = 0
-    fun runConversation(input: String) = withInteractionTrace { transientRetries = 0; runConversationBody(input) }
+    fun runConversation(input: String) = withInteractionTrace {
+        transientRetries = 0
+        runCatching { OrionRuntimeNotifier.workingStart(svc); OrionDecisions.onSay = { OrionRuntimeNotifier.workingUpdate(svc, it) } }
+        try { runConversationBody(input) }
+        finally { runCatching { OrionDecisions.onSay = null; OrionRuntimeNotifier.workingStop(svc) } }
+    }
 
     /** Shared owner-turn bookkeeping for typed chat and action-capable voice turns. */
     private fun recordOwnerTurn(command: String, source: String) {
