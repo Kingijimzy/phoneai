@@ -67,6 +67,7 @@ internal object DeviceOperationRoutePolicy {
 
 internal object DeviceOperationRouter {
     fun execute(context: Context, rawOperation: String, argument: String = ""): String {
+        if (rawOperation.trim().lowercase(Locale.ROOT).startsWith("side_screen_")) return sideScreen(context.applicationContext, rawOperation.trim().lowercase(Locale.ROOT), argument)
         val operation = DeviceOperation.parse(rawOperation)
             ?: return "error: unsupported device operation. Supported: " + DeviceOperation.values().joinToString(", ") { it.wireName }
         val app = context.applicationContext
@@ -116,6 +117,20 @@ internal object DeviceOperationRouter {
         }
     }
 
+    /** Hidden second display: Orion drives an app there without touching the owner's screen. Needs Shizuku. */
+    private fun sideScreen(app: Context, op: String, argument: String): String {
+        val wire = "side_" + op.removePrefix("side_screen_")
+        if (wire == "side_help") return OrionSideScreenPolicy.HELP
+        val result = OrionShizukuBridge.execute(app, wire, argument)
+        if (wire != "side_shot" || !result.startsWith("jpg:")) return result
+        return runCatching {
+            val bytes = android.util.Base64.decode(result.removePrefix("jpg:"), android.util.Base64.DEFAULT)
+            val dir = java.io.File(app.filesDir, "orion-python/workspace").apply { mkdirs() }
+            java.io.File(dir, "side_screen.jpg").writeBytes(bytes)
+            "side screen frame saved as side_screen.jpg (${OrionSideScreenPolicy.WIDTH}x${OrionSideScreenPolicy.HEIGHT}); call look {question, path: \"side_screen.jpg\"} to see it"
+        }.getOrElse { "error: could not save the side-screen frame (" + it.javaClass.simpleName + ")" }
+    }
+
     private fun capabilityReport(context: Context): String {
         val shizuku = OrionShizukuBridge.state()
         val canWrite = Settings.System.canWrite(context)
@@ -137,6 +152,7 @@ internal object DeviceOperationRouter {
             appendLine("Connectivity: Wi-Fi/Bluetooth settings panels; airplane-mode state read-only")
             appendLine("Notification reading/replies: " + if (notificationAccess) "NotificationListener granted" else "NotificationListener access not granted")
             appendLine("Orion notification posting: " + if (postNotifications) "allowed" else "Android 13+ notification permission not granted; background health alerts cannot be shown")
+            appendLine("Side screen (hidden second display): " + if (shizuku.ready) "available via Shizuku; operations side_screen_start/shot/tap/swipe/text/key/stop" else "needs Shizuku running with Orion permission")
             appendLine("Applications: PackageManager launchable inventory, open_app/deep links, and WhatsApp prefilled-chat handoff (manual Send)")
             appendLine("Files: existing MediaStore Downloads and SAF document tools")
             appendLine("System info: battery, network, storage, memory, Android build")
