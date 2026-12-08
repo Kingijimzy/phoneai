@@ -15,6 +15,7 @@ import org.json.JSONObject
  * [run] executes (source, inputJson) and returns the JSON string produced by orion_exec.run_extension.
  */
 internal class RestrictedPythonSandbox(private val run: (source: String, inputJson: String) -> String) : ExtensionSandbox {
+    override val replaysFaithfully: Boolean get() = true
 
     override fun test(extension: GeneratedExtension, testCases: List<JSONObject>): ExtensionTestReport {
         val hash = SelfExtendingExtensionPolicy.sha256(extension.source)

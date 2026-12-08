@@ -2916,6 +2916,21 @@ class PhoneAiService : AccessibilityService(), AgentUi {
 
     // ---------------------------------------------------------------- tools: reading the screen
 
+    /** Cheap fingerprint of what is visible right now (no OCR), for "did that click change anything". Null when no window is readable. */
+    fun screenFingerprint(): String? {
+        val root = rootInActiveWindow ?: return null
+        val parts = ArrayList<String>(120)
+        fun visit(n: AccessibilityNodeInfo, depth: Int) {
+            if (parts.size >= 300 || depth > 30 || !n.isVisibleToUser) return
+            val text = if (n.isEditable || n.isPassword) "" else (n.text?.toString() ?: n.contentDescription?.toString() ?: "")
+            parts.add("${n.className}|${n.viewIdResourceName}|${text.take(60)}|${n.isChecked}|${n.isSelected}")
+            for (i in 0 until n.childCount) n.getChild(i)?.let { visit(it, depth + 1) }
+        }
+        parts.add(root.packageName?.toString().orEmpty())
+        visit(root, 0)
+        return OrionClickVerify.fingerprint(parts)
+    }
+
     fun readScreen(): String {
         // Android can briefly return null during app/window transitions even when the service
         // remains connected. Retry a few short times before reporting a genuine missing root.

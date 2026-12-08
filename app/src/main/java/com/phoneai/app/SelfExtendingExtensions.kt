@@ -162,6 +162,8 @@ internal data class ExtensionTestReport(
  * authoritative for host resources.
  */
 internal interface ExtensionSandbox {
+    /** True only for sandboxes whose execute() runs the same interpreter as test(), so replaying a test case through it is meaningful. */
+    val replaysFaithfully: Boolean get() = false
     fun test(extension: GeneratedExtension, testCases: List<JSONObject>): ExtensionTestReport
     fun execute(extension: GeneratedExtension, input: JSONObject, grantedCapabilities: Set<String>): JSONObject
 }

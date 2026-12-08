@@ -1373,7 +1373,14 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                         isRegistered = { candidate -> (nativeTools.any { it.name == candidate } && ToolRegistry.find(candidate) != null) || ToolRegistry.isImplemented(candidate) },
                         execute = { toolName, toolArgs ->
                         OrionDecisions.say("using", toolName + " " + toolArgs.toString().take(90))
-                        OrionToolGuard.annotate(toolName, toolArgs, safeDispatch(toolName, toolArgs))
+                        val watch = OrionClickVerify.watches(toolName)
+                        val beforeShot = if (watch) runCatching { svc.screenFingerprint() }.getOrNull() else null
+                        val out = OrionToolGuard.annotate(toolName, toolArgs, safeDispatch(toolName, toolArgs))
+                        val afterShot = if (watch && beforeShot != null) {
+                            runCatching { Thread.sleep(OrionClickVerify.SETTLE_MS); svc.screenFingerprint() }.getOrNull()
+                        } else null
+                        val warn = OrionClickVerify.hint(toolName, out, beforeShot, afterShot)
+                        if (warn != null) { OrionDecisions.say("checking", "the screen did not change after $toolName"); out + "\n" + warn } else out
                     }
                     )
                     if (callbackToolReceipts.length() >= 12) callbackToolReceipts.remove(0)
@@ -1507,7 +1514,14 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     isRegistered = { name -> (nativeTools.any { it.name == name } && ToolRegistry.find(name) != null) || ToolRegistry.isImplemented(name) },
                     execute = { toolName, toolArgs ->
                         OrionDecisions.say("using", toolName + " " + toolArgs.toString().take(90))
-                        OrionToolGuard.annotate(toolName, toolArgs, safeDispatch(toolName, toolArgs))
+                        val watch = OrionClickVerify.watches(toolName)
+                        val beforeShot = if (watch) runCatching { svc.screenFingerprint() }.getOrNull() else null
+                        val out = OrionToolGuard.annotate(toolName, toolArgs, safeDispatch(toolName, toolArgs))
+                        val afterShot = if (watch && beforeShot != null) {
+                            runCatching { Thread.sleep(OrionClickVerify.SETTLE_MS); svc.screenFingerprint() }.getOrNull()
+                        } else null
+                        val warn = OrionClickVerify.hint(toolName, out, beforeShot, afterShot)
+                        if (warn != null) { OrionDecisions.say("checking", "the screen did not change after $toolName"); out + "\n" + warn } else out
                     }
                 )
                 val priorRoundFailed = OrionReflexion.roundFailed(lastRoundResults)

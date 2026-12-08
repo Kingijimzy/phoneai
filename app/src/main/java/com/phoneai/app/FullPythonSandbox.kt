@@ -15,6 +15,7 @@ internal class FullPythonSandbox(
     private val restricted: ExtensionSandbox,
     private val runFull: (source: String, inputJson: String) -> String
 ) : ExtensionSandbox {
+    override val replaysFaithfully: Boolean get() = true
 
     override fun test(extension: GeneratedExtension, testCases: List<JSONObject>): ExtensionTestReport {
         if (extension.runtime != "python_full") return restricted.test(extension, testCases)

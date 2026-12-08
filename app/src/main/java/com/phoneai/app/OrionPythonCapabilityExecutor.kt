@@ -222,6 +222,11 @@ internal class OrionPythonCapabilityExecutor(
                 "${report.summary}. A suite that cannot fail cannot prove the extension computes anything. " +
                 "Add cases whose expected results differ from each other, then run extension_test again."
         }
+        val smoke = ExtensionSmoke.run(extensionSandbox, extension, cases)
+        if (!smoke.ok) {
+            testReceipts.remove(id, extension.sourceSha256)
+            return "error: SMOKE TEST FAILED for $id: it passed the test suite but ${smoke.summary}. Fix the source and test again; the extension is not enabled."
+        }
         if (!testReceipts.record(id, report)) {
             return "error: sandbox tests passed but their durable verification receipt could not be saved; extension remains disabled"
         }
