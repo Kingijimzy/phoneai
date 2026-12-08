@@ -26,6 +26,8 @@ internal class OrionProactiveWorker(
         val proactiveEnabled = runCatching { AgentPolicy.backgroundEnabled(applicationContext, "proactive") }.getOrDefault(false)
         if (!OrionProactivePolicy.shouldRun(coreEnabled, proactiveEnabled)) return Result.success()
 
+        // Keep-alive: if the accessibility service everything rides on has stopped, switch it back on.
+        runCatching { OrionServiceRevival.ensure(applicationContext) }
         // Reconcile capability and environment changes even when the owner is not chatting.
         // This is observational only; it does not invoke tools or grant permissions.
         runCatching { OrionCapabilityAwareness.scan(applicationContext) }

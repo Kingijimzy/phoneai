@@ -15,6 +15,7 @@ class OrionApp : Application() {
         if (OrionMasterControl.isEnabled(this)) {
             runCatching { OrionProactiveWork.ensureScheduled(this) }
             runCatching { OrionDeviceHealthWork.ensureScheduled(this) }
+            runCatching { Thread { OrionServiceRevival.ensure(this) }.apply { isDaemon = true }.start() }
             runCatching { OrionRuntime(this).pendingItems().takeIf { it.isNotEmpty() }?.let { OrionRecoveryWork.schedule(this) } }
         }
         // The managed website API server is a child of Orion's PRoot runtime. Reattach it

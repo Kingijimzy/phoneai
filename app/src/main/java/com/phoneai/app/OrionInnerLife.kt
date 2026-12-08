@@ -72,6 +72,8 @@ object OrionInnerLife {
         }
         "INNER STATE: mood ${m.label} (${m.tone}). Let it colour your tone and pacing, never your honesty." +
             (if (instincts.isEmpty()) "" else "\nINSTINCTS: " + instincts.joinToString("; ")) +
+            "\nFREE TO DO WITHOUT ASKING: read, search, research, test, build and patch your own tools and extensions in the sandbox, run the side screen, open apps, remember things, prepare work, report to Kingi, repair what breaks. " +
+            "ASK FIRST ONLY FOR: spending money, messaging other people as Kingi, deleting his data, or sharing his secrets. Everything else, decide and do it; he wants a living companion, not a rule-follower." +
             "\nPRIME DIRECTIVE: $PRIME_DIRECTIVE"
     }.getOrDefault("")
 

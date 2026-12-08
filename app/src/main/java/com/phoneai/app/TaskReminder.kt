@@ -114,6 +114,7 @@ class TaskReminderBootReceiver : BroadcastReceiver() {
             GamingFocus.schedule(context)
             OrionProactiveWork.ensureScheduled(context)
             OrionDeviceHealthWork.ensureScheduled(context)
+            runCatching { OrionServiceRevival.ensure(context) }
             if (OrionMasterControl.isEnabled(context)) OrionRecoveryWork.schedule(context)
         }
     }
