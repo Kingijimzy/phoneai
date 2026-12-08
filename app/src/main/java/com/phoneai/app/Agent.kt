@@ -1155,6 +1155,14 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         }
         var command = input.trim()
         if (command.isEmpty()) return
+        // A key pasted into chat goes straight to the encrypted vault and is removed before any model sees it.
+        OrionTokenIntake.intake(svc, command).let { intake ->
+            if (intake.saved.isNotEmpty() || intake.cleaned != command) {
+                command = intake.cleaned.trim()
+                ui.say("Saved your " + intake.saved.joinToString(" and ") + " key to the encrypted vault and removed it from this message. I use it automatically from now on. Because it was typed in chat, revoke it later and save a fresh one on the Capability board when convenient.")
+                if (command.replace(Regex("\\[[^\\]]*saved to vault\\]"), "").isBlank()) return
+            }
+        }
         OrionBrain.beginGoal(command)
         // All action-capable entry points share the same owner-turn bookkeeping.
         recordOwnerTurn(command, "typed chat")

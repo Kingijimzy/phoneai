@@ -104,7 +104,11 @@ class TaskReminderReceiver : BroadcastReceiver() {
 class TaskReminderBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action == Intent.ACTION_BOOT_COMPLETED ||
+            intent?.action == Intent.ACTION_MY_PACKAGE_REPLACED ||
+            intent?.action == "android.intent.action.QUICKBOOT_POWERON" ||
             intent?.action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED) {
+            runCatching { OrionShizukuBridge.initialize(context) }
+            runCatching { OrionOwnLog.record(context, "restarted", if (intent?.action == Intent.ACTION_MY_PACKAGE_REPLACED) "re-armed schedules after an app update" else "re-armed schedules after the phone restarted") }
             TaskReminder.restoreAll(context)
             ProactiveBriefing.schedule(context)
             GamingFocus.schedule(context)
