@@ -99,7 +99,15 @@ internal class GeminiLiveSession(
                         val activeSetup = setupConfig
                         if (activeSetup == null || !webSocket.send(JSONObject().put("setup", activeSetup).toString())) {
                             fail("Gemini Live setup could not be sent. Check the connection and try again.")
+                            return
                         }
+                        // The socket can open and then never answer; a bounded wait beats an endless "connecting".
+                        Thread({
+                            try { Thread.sleep(GeminiLivePolicy.SETUP_TIMEOUT_MS) } catch (_: InterruptedException) { return@Thread }
+                            if (!stopped.get() && !audioStarted.get()) {
+                                fail("Gemini Live connected but did not finish starting within ${GeminiLivePolicy.SETUP_TIMEOUT_MS / 1000}s. Tap to try again; if it repeats, check the network or Gemini quota.")
+                            }
+                        }, "OrionGeminiLiveSetupWatchdog").apply { isDaemon = true; start() }
                     }
 
                     override fun onMessage(webSocket: WebSocket, text: String) {
