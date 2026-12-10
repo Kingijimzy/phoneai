@@ -84,7 +84,7 @@ class OrionProgressTrackerTest {
         val t = OrionProgressTracker().apply { beginIfNew("endless job", budgetMs = 1000, now = 0L) }
         var now = 0L
         var i = 0
-        while (now < 4500) {
+        while (now < 1000L * OrionProgressTracker.HARD_CEILING_FACTOR + 500) {
             now += 900
             t.round(now)
             t.record("shell", JSONObject().put("c", "s${i++}"), "r$i", false, now)
