@@ -13,7 +13,7 @@ import java.util.Locale
 internal object OrionTasksCapabilityExecutor {
     private val supportedTools = setOf(
         "agent_jobs", "agent_cancel", "agent_reassign", "ask_agent", "queue_agent", "specialist_job_status", "create_agent", "task_list", "task_add", "task_update", "complete_objective", "task_delete", "ask_user",
-        "morning_brief", "standing_order", "goal_add", "goal_list", "goal_remove", "goal_toggle",
+        "morning_brief", "standing_order", "goal_add", "goal_list", "goal_remove", "goal_toggle", "intent", "policy",
         "proactive_check", "proactive_status", "followup_add", "followup_list", "followup_done", "quiet_period_set"
     )
 
@@ -98,6 +98,12 @@ internal object OrionTasksCapabilityExecutor {
                     args.optString("action"), args.optString("kind"), args.optInt("every_minutes", 60)
                 )
             }
+        }
+        "intent" -> OrionIntentStore.run(service, args.optString("op", "list"), args)
+        "policy" -> when (args.optString("op", "list").trim().lowercase()) {
+            "set" -> OrionPolicy.set(service, args.optString("key"), args.optDouble("value", Double.NaN), args.optString("why"))
+            "reset" -> OrionPolicy.reset(service, args.optString("key"))
+            else -> OrionPolicy.describe(service)
         }
         "goal_add" -> AutonomyGoalStore.add(service, args.optString("prompt"), args.optInt("every_minutes", 120))
         "goal_list" -> "Scheduled goals (autonomy ${if (OrionAutonomySettings.read(service).mode == OrionMode.AUTOPILOT) "AUTOPILOT" else "inactive"}):\n" + AutonomyGoalStore.describe(service)
