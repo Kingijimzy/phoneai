@@ -26,6 +26,7 @@ class OrionTokenIntakeTest {
     @Test fun hfImageReplyLocation() {
         assertEquals("https://x/y.png", OrionHfImage.locate("""{"images":[{"url":"https://x/y.png"}]}"""))
         assertEquals("base64:QUJD", OrionHfImage.locate("""{"data":[{"b64_json":"QUJD"}]}"""))
+        assertEquals("base64:QUJD", OrionHfImage.locate("""{"artifacts":[{"base64":"QUJD","finishReason":"SUCCESS"}]}"""))
         assertNull(OrionHfImage.locate("""{"error":"x"}"""))
         assertNull(OrionHfImage.locate("not json"))
     }

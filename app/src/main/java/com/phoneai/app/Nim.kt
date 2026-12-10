@@ -501,10 +501,11 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                                 val d = choice?.optJSONObject("delta")
                                 toolAcc.feed(d?.optJSONArray("tool_calls"))
                                 d?.let { dd ->
-                                    val thought = dd.optString("reasoning_content", "").ifEmpty { dd.optString("reasoning", "") }
-                                    if (thought.isNotEmpty() && thought != "null") OrionThoughts.append(thought)
+                                    // JSON null means no fragment; the text "null" is real content and must be kept.
+                                    val thought = ((dd.opt("reasoning_content") as? String).orEmpty()).ifEmpty { (dd.opt("reasoning") as? String).orEmpty() }
+                                    if (thought.isNotEmpty()) OrionThoughts.append(thought)
                                 }
-                                d?.optString("content", "")?.takeIf { it != "null" } ?: ""
+                                (d?.opt("content") as? String) ?: ""
                             }
                         }
                     } catch (_: Exception) { "" }

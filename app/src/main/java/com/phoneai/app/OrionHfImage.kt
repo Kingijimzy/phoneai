@@ -14,12 +14,26 @@ internal object OrionHfImage {
         }
     )
 
+    /** NVIDIA's hosted FLUX (build.nvidia.com): bearer nvapi key, reply carries artifacts[0].base64. */
+    val nvidiaAttempts: List<Attempt> = listOf(
+        Attempt("NVIDIA FLUX.1 dev", "https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-dev") { p, w, h ->
+            JSONObject().put("prompt", p).put("width", nearest(w)).put("height", nearest(h)).put("steps", 28).put("cfg_scale", 3.5).put("seed", 0).toString()
+        },
+        Attempt("NVIDIA FLUX.1 schnell", "https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-schnell") { p, w, h ->
+            JSONObject().put("prompt", p).put("width", nearest(w)).put("height", nearest(h)).put("steps", 4).put("seed", 0).toString()
+        }
+    )
+
+    /** NVIDIA accepts only a fixed set of sizes; pick the closest. */
+    fun nearest(v: Int): Int = intArrayOf(768, 832, 896, 960, 1024, 1088, 1152, 1216, 1280, 1344).minByOrNull { kotlin.math.abs(it - v) } ?: 1024
+
     private fun falBody(p: String, w: Int, h: Int): String =
         JSONObject().put("prompt", p).put("image_size", JSONObject().put("width", w).put("height", h)).put("sync_mode", true).toString()
 
     /** Where the picture is in a JSON reply: an https/data URL, or base64. Null when none. */
     fun locate(json: String): String? = runCatching {
         val o = JSONObject(json)
+        o.optJSONArray("artifacts")?.optJSONObject(0)?.optString("base64")?.takeIf { it.isNotBlank() }?.let { return@runCatching "base64:$it" }
         val item = o.optJSONArray("images")?.optJSONObject(0)
             ?: o.optJSONArray("data")?.optJSONObject(0)
             ?: o.optJSONObject("image")

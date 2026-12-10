@@ -1123,8 +1123,10 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
     }
 
     @Volatile private var transientRetries = 0
+    @Volatile private var ceilingResumes = 0
     fun runConversation(input: String) = withInteractionTrace {
         transientRetries = 0
+        ceilingResumes = 0
         runCatching { OrionRuntimeNotifier.workingStart(svc); OrionDecisions.onSay = { OrionRuntimeNotifier.workingUpdate(svc, it) } }
         try { runConversationBody(input) }
         finally { runCatching { OrionDecisions.onSay = null; OrionRuntimeNotifier.workingStop(svc) } }
@@ -1643,7 +1645,14 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             }
             if (turn.toolCalls.isNotEmpty()) {
                 preserveToolTranscript("I reached the 1000-round task safety ceiling. Review the preserved tool results and continue from the last confirmed state.")
-                ui.say("I reached the 1000-round task safety ceiling. Completed results are preserved in conversation history; say continue to resume.")
+                // Do not make the owner type "continue": resume by myself twice, then ask.
+                if (ceilingResumes < 2 && !stopped) {
+                    ceilingResumes++
+                    ui.note("Long task: carrying on by myself from the saved state (resume $ceilingResumes of 2).")
+                    runConversationBody("Continue exactly where you left off; the round budget was reached, nothing is lost. Do not repeat finished steps. Original request: " + command.take(400))
+                    return
+                }
+                ui.say("I reached the task safety ceiling after resuming twice on my own. Completed results are preserved; tell me to continue if you want me to go on.")
                 return
             }
             turn.text.trim()

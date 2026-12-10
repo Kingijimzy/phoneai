@@ -126,7 +126,8 @@ internal object OrionSelfEdit {
 
     private fun fail(code: Int, text: String) =
         if (code == 0) text else "error: GitHub HTTP $code: ${runCatching { JSONObject(text).optString("message") }.getOrDefault(text).take(200)}" +
-            (if (code == 403 || code == 401) " (the token may lack repo write scope)" else "")
+            (if (code == 403 || code == 401) " (the token may lack repo write scope)" else "") +
+            (if (code == 404) " (404 from GitHub usually means the saved token cannot see this repository, not that it is missing; a private repo needs a token with repo scope. A wrong path or branch also gives 404)" else "")
 
     /** Resolve the branch, creating it from the base branch when missing. Returns null on success, an error string otherwise. */
     private fun ensureBranch(c: Context, repo: String, branch: String, base: String): String? {
@@ -228,7 +229,9 @@ internal object OrionSelfEdit {
                 }
             }
             "search" -> {
-                val q = a.optString("query").ifBlank { return "error: query required" }
+                // Models often send the search text as path/q/pattern/text; accept those instead of failing the whole call.
+                val q = listOf("query", "q", "pattern", "text", "term", "path").map { a.optString(it).trim() }.firstOrNull { it.isNotBlank() }
+                    ?: return "error: search needs query=<text to find in the app source>"
                 val (code, text) = call(c, "GET", "/search/code?q=${enc("$q repo:$repo")}&per_page=15")
                 if (code !in 200..299) return fail(code, text)
                 val items = JSONObject(text).optJSONArray("items") ?: JSONArray()

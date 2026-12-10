@@ -212,22 +212,24 @@ internal object OrionMediaTools {
     fun generateImage(c: Context, prompt: String, model: String, size: String): String {
         if (prompt.isBlank()) return "error: image_generate needs a prompt"
         // The owner's saved Hugging Face key is used for images whichever chat model is active.
-        val hfKey = runCatching { Prefs.key(c, "huggingface") }.getOrDefault("")
         var hfNote = ""
-        if (hfKey.isNotBlank()) {
-            val hf = generateViaHuggingFace(c, hfKey, prompt, size)
-            if (!hf.startsWith("error:")) return hf
-            hfNote = hf.removePrefix("error: ") + " Fell back to another image route."
+        for ((pid, routes) in listOf("nvidia" to OrionHfImage.nvidiaAttempts, "huggingface" to OrionHfImage.attempts)) {
+            val key = runCatching { Prefs.key(c, pid) }.getOrDefault("")
+            if (key.isBlank()) continue
+            val r = generateViaRoutes(c, key, routes, prompt, size)
+            if (!r.startsWith("error:")) return r
+            hfNote += r.removePrefix("error: ") + " "
         }
+        if (hfNote.isNotBlank()) hfNote += "Fell back to another image route."
         val fallback = generateImageFallback(c, prompt, model, size)
         return if (hfNote.isNotBlank() && !fallback.startsWith("error:")) "$fallback ($hfNote)" else if (hfNote.isNotBlank()) "$fallback | $hfNote" else fallback
     }
 
     /** Tries each Hugging Face route in turn; the result names the exact route that produced the file. */
-    private fun generateViaHuggingFace(c: Context, key: String, prompt: String, size: String): String {
+    private fun generateViaRoutes(c: Context, key: String, routes: List<OrionHfImage.Attempt>, prompt: String, size: String): String {
         val (w, h) = OrionHfImage.dims(size.ifBlank { "1024x1024" })
         val failures = ArrayList<String>()
-        for (attempt in OrionHfImage.attempts) {
+        for (attempt in routes) {
             try {
                 val conn = (URL(attempt.url).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"; doOutput = true; connectTimeout = 20000; readTimeout = 120000
@@ -239,7 +241,7 @@ internal object OrionMediaTools {
                 val code = conn.responseCode
                 if (code !in 200..299) {
                     val err = conn.errorStream?.bufferedReader()?.readText().orEmpty().replace(Regex("\\s+"), " ").take(90)
-                    failures.add(attempt.label.substringAfterLast("/ ") + " HTTP $code" + if (err.isNotBlank()) " ($err)" else "")
+                    failures.add(attempt.label + " HTTP $code" + (if (code == 401 || code == 403) " (the key was rejected; check it on the Capability board)" else "") + if (err.isNotBlank()) " ($err)" else "")
                     continue
                 }
                 val type = conn.contentType.orEmpty().lowercase()
@@ -261,7 +263,7 @@ internal object OrionMediaTools {
                 failures.add(attempt.label.substringAfterLast("/ ") + " " + e.javaClass.simpleName)
             }
         }
-        return "error: Hugging Face image routes failed: " + failures.joinToString("; ").take(300)
+        return "error: image routes failed: " + failures.joinToString("; ").take(300)
     }
 
     private fun generateImageFallback(c: Context, prompt: String, model: String, size: String): String {
