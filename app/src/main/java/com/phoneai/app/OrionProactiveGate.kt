@@ -49,7 +49,7 @@ internal object OrionProactiveGate {
             // Curiosity: even with nothing queued, Orion studies, practises and builds after a few idle hours.
             ((s.hoursSinceLastInitiative - t.curiosityIdleHours) / 4.0).coerceIn(0.0, 1.0) +
             // An intent Orion wrote himself is a reason of his own to act.
-            s.activeIntents.coerceAtMost(3) * 0.7
+            s.activeIntents.coerceAtMost(3) * 1.0
         // Quiet hours: only urgent value may start unprompted work.
         val need = t.openAt * (if (s.hourOfDay in 0..5) t.quietFactor else 1.0)
         val ok = value >= need
