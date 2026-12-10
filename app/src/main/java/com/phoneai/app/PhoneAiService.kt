@@ -2199,6 +2199,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
                 return
             }
             OrionDrives.onInitiative(this)
+            runCatching { OrionIntentStore.seedGrowth(this) }
             val initiativePrompt = (
                 "[ORION INITIATIVE — Kingi did not ask for this; you are acting on your own judgment] " + OrionDrives.initiativeHint(this) + " " + OrionIntentCompiler.hint(this) + " " + OrionIntentStore.promptBlock(this) + " " + OrionPolicy.promptBlock(this) + " Review your mood, lessons, " +
                     "memory and recent failures. Decide whether there is something worth doing now for Kingi or for yourself " +

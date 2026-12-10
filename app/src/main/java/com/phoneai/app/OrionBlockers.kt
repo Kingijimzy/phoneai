@@ -10,9 +10,9 @@ internal object OrionBlockers {
 
     private val rules = listOf(
         Rule("process killed", Regex("""(?i)guest process was terminated|command cancelled|\bkilled\b|signal 9|exit(ed)? (code|status) 137|sigkill"""),
-            "The process was killed (stop request, memory, or the sandbox ending it). Do not rerun the same long command. Save progress to files first, run long work in the background (nohup cmd > log.txt 2>&1 &), poll the log in short calls, and resume from the files if it dies again. A server you start does not survive past this reply, so test it and finish in the same run."),
+            "The process was killed (stop request, memory, or the sandbox ending it). Do not rerun the same long command; start it with the bg_job tool so it outlives this reply. Save progress to files first, run long work in the background (nohup cmd > log.txt 2>&1 &), poll the log in short calls, and resume from the files if it dies again. A server you start does not survive past this reply, so test it and finish in the same run."),
         Rule("timeout", Regex("""(?i)timed? ?out|deadline exceeded|exceeded .*timeout"""),
-            "It timed out. Split the work into steps under about 5 minutes, raise the command timeout only if one step truly needs it, or run it in the background with a log and poll."),
+            "It timed out. Split the work into steps under about 5 minutes, raise the command timeout only if one step truly needs it, or start it with the bg_job tool (it keeps running after the reply) and poll its log."),
         Rule("missing command", Regex("""(?i)command not found|no such command"""),
             "A program is missing. Install it (apt-get install -y <pkg>, or pip install --break-system-packages <pkg>, or npm install <pkg>), confirm with which <cmd>, then retry. If install is blocked, use a different tool that does the same job."),
         Rule("missing module", Regex("""(?i)modulenotfounderror|no module named|cannot find module|importerror"""),

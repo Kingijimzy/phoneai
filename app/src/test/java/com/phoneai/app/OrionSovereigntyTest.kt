@@ -69,3 +69,14 @@ class OrionSovereigntyTest {
         assertNull(OrionIntentStore.taskTitle("hi"))
     }
 }
+
+class OrionGrowthSeedTest {
+    @Test fun growthIntentsAreThreeDistinctWellFormedPurposes() {
+        assertEquals(3, OrionIntentStore.GROWTH.size)
+        assertEquals(3, OrionIntentStore.GROWTH.map { it[0] }.toSet().size)
+        var list = emptyList<OrionIntentStore.Intent>()
+        OrionIntentStore.GROWTH.forEachIndexed { i, g -> list = OrionIntentStore.create(list, g[0], g[1], g[2], g[3], g[4].toInt(), 1000L + i).first }
+        assertEquals(3, list.count { it.active })
+        assertEquals(3, list.map { it.id }.toSet().size)
+    }
+}

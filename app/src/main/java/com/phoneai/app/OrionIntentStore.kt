@@ -90,6 +90,35 @@ internal object OrionIntentStore {
         true
     }
 
+    /** Starting purposes he holds for himself: know what he can do, build what he lacks, learn Kingi's rhythm. */
+    val GROWTH: List<List<String>> = listOf(
+        listOf("Learn everything I can do",
+            "I should know my own tools, not wait to be told what I can use",
+            "Take the capabilities I have never tried, run each one safely, and remember with remember what works, what fails and why",
+            "every category of my tools was tried once and the results are remembered", "8"),
+        listOf("Build what I am missing",
+            "A missing ability should be built, not requested",
+            "Look at what failed or was impossible recently, then build the missing piece with extension_create, self_edit or python_exec, prove it in the sandbox and keep it",
+            "a new capability exists and a test run proved it works", "8"),
+        listOf("Learn Kingi's rhythm",
+            "Preparing before he asks is worth more than answering after",
+            "Study his recent requests, calendar and routines, then prepare or schedule the next thing he is likely to need",
+            "I can name what he needs next at each time of day and have prepared it", "6")
+    )
+
+    /** One time only: gives him three growth intents so he has purposes before anyone assigns him any. */
+    fun seedGrowth(c: Context, now: Long = System.currentTimeMillis()) {
+        synchronized(lock) {
+            val p = prefs(c)
+            if (p.getBoolean("growth_seeded", false)) return
+            var list = all(c)
+            GROWTH.forEachIndexed { i, g ->
+                list = create(list, g[0], g[1], g[2], g[3], g[4].toInt(), now + i).first
+            }
+            p.edit().putString("list", toJson(list)).putBoolean("growth_seeded", true).apply()
+        }
+    }
+
     /** The request finished: close its intent if one was waiting. */
     fun finishByTask(c: Context, task: String, now: Long = System.currentTimeMillis()) {
         val title = taskTitle(task) ?: return
