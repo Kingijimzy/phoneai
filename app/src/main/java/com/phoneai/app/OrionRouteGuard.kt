@@ -24,6 +24,9 @@ internal object OrionRouteGuard {
 
     private val PASS = Verdict(false, "")
 
+    /** Blind repeats before a measured-bad route is refused, and only when a better route exists. */
+    const val REFUSE_AFTER = 3
+
     /**
      * @param grade      this device's measured grade for the route
      * @param attempts   how many times the route was already called in this command
@@ -35,12 +38,10 @@ internal object OrionRouteGuard {
         if (grade != OrionRouteLedger.Grade.UNRELIABLE) return PASS
         // One attempt per command is allowed on purpose: the ledger is a record of the past, and a
         // changed device, a granted permission or a better argument set can make a dead route live.
-        if (attempts < 1) return PASS
-        val instead = if (substitutes.isEmpty()) {
-            "Say plainly which capability is missing rather than retrying."
-        } else {
-            "Use one of these instead: ${substitutes.joinToString(", ")}."
-        }
+        if (attempts < REFUSE_AFTER) return PASS
+        // With nothing better to offer, refusing is pure obstruction: let him keep working the route he has.
+        if (substitutes.isEmpty()) return PASS
+        val instead = "Use one of these instead: ${substitutes.joinToString(", ")}."
         return Verdict(
             true,
             "ROUTE GUARD: refusing this call. The route ledger for this device has this route as a " +

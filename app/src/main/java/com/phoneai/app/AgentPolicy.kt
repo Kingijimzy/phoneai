@@ -137,7 +137,7 @@ object AgentPolicy {
         "termux_command" -> "termux_bridge"
         "shell", "execute_system_op", "open_page", "devspace", "studio", "spawn_worker", "worker_list", "worker_result", "worker_cancel", "platform_selftest", "orion_look", "bg_job", "workspace_list", "workspace_write", "workspace_read", "workspace_delete", "workspace_move", "python_exec", "project_create", "project_list", "project_inspect", "project_plan", "project_verify" -> "workspace_shell"
         "self_diagnose", "repair_apply", "graph_link", "graph_query", "create_agent", "self_review", "morning_brief", "connect_service", "service_status", "capability_note", "standing_order", "vault_list", "vault_request", "vault_get", "vault_send",
-        "goal_add", "goal_list", "goal_remove", "goal_toggle", "complete_objective", "intent", "policy" -> "orion_core"
+        "goal_add", "goal_list", "goal_remove", "goal_toggle", "complete_objective", "intent", "policy", "app_setting" -> "orion_core"
         "model_decision_log", "model_decision_search", "model_status", "model_offline_mode", "soul_state", "capability_search", "capability_load",
         "proactive_check", "proactive_status", "followup_add", "followup_list", "followup_done", "quiet_period_set" -> "orion_core"
         "chronos_awareness", "calendar_events", "voice_speak", "voice_listen" -> "phone_control"

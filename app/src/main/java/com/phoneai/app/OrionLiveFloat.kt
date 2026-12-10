@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,6 +81,13 @@ internal object OrionLiveFloatPolicy {
 
     fun siteUrl(step: OrionRunLog.Step): String? = siteFromOutput(step.tool, step.output)
 
+    /** Keeps a dragged dock fully on screen. It sits bottom-end with [pad] around it, so 0 is home and the minimum is the far corner. */
+    fun clampOffset(x: Float, y: Float, screenW: Float, screenH: Float, w: Float, h: Float, pad: Float): Pair<Float, Float> {
+        val minX = -(screenW - w - 2 * pad).coerceAtLeast(0f)
+        val minY = -(screenH - h - 2 * pad).coerceAtLeast(0f)
+        return x.coerceIn(minX, 0f) to y.coerceIn(minY, 0f)
+    }
+
     fun headline(step: OrionRunLog.Step): String = step.title.ifBlank { step.tool }.replace(Regex("\\s+"), " ").take(40)
 }
 
@@ -118,16 +126,38 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
         label = "dock-pulse-alpha"
     )
     val shape = RoundedCornerShape(18.dp)
-    val preview = OrionLiveFloatPolicy.codePreview(step, lines = if (big) 12 else 6)
-    val lines = preview?.second ?: OrionLiveFloatPolicy.tail(step.output, lines = if (big) 12 else 6, width = 44)
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val screenWpx = with(density) { cfg.screenWidthDp.dp.toPx() }
+    val screenHpx = with(density) { cfg.screenHeightDp.dp.toPx() }
+    val padPx = with(density) { 12.dp.toPx() }
+    var sizePx by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    // Re-seat the window whenever its size changes (expand, shrink, rotate) so it can never sit past the screen edge.
+    LaunchedEffect(sizePx, big, screenWpx, screenHpx) {
+        val c = OrionLiveFloatPolicy.clampOffset(offset.x, offset.y, screenWpx, screenHpx, sizePx.width.toFloat(), sizePx.height.toFloat(), padPx)
+        if (c.first != offset.x || c.second != offset.y) offset = Offset(c.first, c.second)
+    }
+    val dockWidthDp = if (big) minOf(340f, cfg.screenWidthDp - 24f) else minOf(210f, cfg.screenWidthDp * 0.62f)
+    val previewHeight = if (big) 260.dp else 104.dp
+    val previewLines = if (big) 10 else 4
+    val preview = OrionLiveFloatPolicy.codePreview(step, lines = previewLines)
+    val lines = preview?.second ?: OrionLiveFloatPolicy.tail(step.output, lines = previewLines, width = 40)
     val (done, total, _) = OrionRunLog.progress(run)
     val running = step.status == OrionRunLog.Status.RUNNING
     val title = preview?.let { "Writing " + it.first.substringAfterLast('/') } ?: OrionLiveFloatPolicy.headline(step)
     Column(
         modifier.padding(12.dp).offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
-            .width(if (big) 340.dp else 250.dp).clip(shape).background(OrionUiPalette.panel)
+            .width(dockWidthDp.dp).clip(shape).background(OrionUiPalette.panel)
             .border(1.dp, OrionUiPalette.borderStrong, shape)
-            .pointerInput(Unit) { detectDragGestures { change, drag -> change.consume(); offset += drag } }
+            .androidx_onSize { sizePx = it }
+            .pointerInput(Unit) {
+                detectDragGestures { change, drag ->
+                    change.consume()
+                    val moved = offset + drag
+                    val c = OrionLiveFloatPolicy.clampOffset(moved.x, moved.y, screenWpx, screenHpx, sizePx.width.toFloat(), sizePx.height.toFloat(), padPx)
+                    offset = Offset(c.first, c.second)
+                }
+            }
             .animateContentSize().padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -141,9 +171,9 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
         }
         val liveSite = if (page == null) (site ?: shownSite.takeIf { it.isNotBlank() && sitePinnedRun == runKey }) else null
         if (page != null) {
-            Box(Modifier.fillMaxWidth().height(if (big) 300.dp else 150.dp).clip(RoundedCornerShape(10.dp))) { OrionLivePage(page, Modifier.fillMaxSize()) }
+            Box(Modifier.fillMaxWidth().height(previewHeight).clip(RoundedCornerShape(10.dp))) { OrionLivePage(page, Modifier.fillMaxSize()) }
         } else if (liveSite != null) {
-            Box(Modifier.fillMaxWidth().height(if (big) 300.dp else 150.dp).clip(RoundedCornerShape(10.dp))) { OrionLivePage("", Modifier.fillMaxSize(), url = liveSite) }
+            Box(Modifier.fillMaxWidth().height(previewHeight).clip(RoundedCornerShape(10.dp))) { OrionLivePage("", Modifier.fillMaxSize(), url = liveSite) }
         } else Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.background).padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(1.dp)
@@ -183,3 +213,7 @@ internal fun OrionLivePage(html: String, modifier: Modifier = Modifier, url: Str
         }
     )
 }
+
+/** Reports this node's size so the dock can keep itself on screen. */
+private fun Modifier.androidx_onSize(onSize: (androidx.compose.ui.unit.IntSize) -> Unit): Modifier =
+    this.then(Modifier.onSizeChanged(onSize))

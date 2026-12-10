@@ -148,7 +148,9 @@ object ShellRunner {
         runStreaming(c, command, where) { }
 
     /** Executes a command while forwarding stdout/stderr chunks as they arrive. */
-    fun runStreaming(c: Context, command: String, where: String, onOutput: (String) -> Unit): String {
+    fun runStreaming(c: Context, rawCommand: String, where: String, onOutput: (String) -> Unit): String {
+        // Translate paths into the world the command will run in, so a cd fallback chain does not die on the wrong one.
+        val command = ShellPathMap.forBackend(c, rawCommand, ShellExecutionRouting.backend(where))
         // Shell risk classification is advisory; it never prevents backend dispatch.
         val normalized = command.trim()
         if (normalized.isEmpty()) return "error: command is required"

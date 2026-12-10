@@ -20,22 +20,28 @@ class OrionRouteGuardTest {
     }
 
     @Test
-    fun aSecondAttemptOnAMeasuredDeadRouteIsRefused() {
-        val verdict = OrionRouteGuard.judge(OrionRouteLedger.Grade.UNRELIABLE, attempts = 1, substitutes = listOf("shell"))
+    fun aSecondAttemptOnAMeasuredDeadRouteIsStillAllowed() {
+        assertFalse(OrionRouteGuard.judge(OrionRouteLedger.Grade.UNRELIABLE, attempts = 1, substitutes = listOf("shell")).blocked)
+        assertFalse(OrionRouteGuard.judge(OrionRouteLedger.Grade.UNRELIABLE, attempts = 2, substitutes = listOf("shell")).blocked)
+    }
+
+    @Test
+    fun aBlindFourthRepeatIsRefusedWhenABetterRouteExists() {
+        val verdict = OrionRouteGuard.judge(OrionRouteLedger.Grade.UNRELIABLE, attempts = 3, substitutes = listOf("shell"))
         assertTrue(verdict.blocked)
         assertTrue(verdict.message.contains("ROUTE GUARD"))
     }
 
     @Test
     fun theRefusalNamesWhatToUseInstead() {
-        val verdict = OrionRouteGuard.judge(OrionRouteLedger.Grade.UNRELIABLE, 1, listOf("shell", "open_app"))
+        val verdict = OrionRouteGuard.judge(OrionRouteLedger.Grade.UNRELIABLE, 3, listOf("shell", "open_app"))
         assertTrue(verdict.message.contains("shell, open_app"))
     }
 
     @Test
-    fun withNoSubstituteItAsksForTheMissingCapabilityInsteadOfARetry() {
-        val verdict = OrionRouteGuard.judge(OrionRouteLedger.Grade.UNRELIABLE, 1, emptyList())
-        assertTrue(verdict.message.contains("capability is missing"))
+    fun withNoSubstituteItNeverBlocksSoHeKeepsWorking() {
+        val verdict = OrionRouteGuard.judge(OrionRouteLedger.Grade.UNRELIABLE, 9, emptyList())
+        assertFalse(verdict.blocked)
     }
 
     @Test

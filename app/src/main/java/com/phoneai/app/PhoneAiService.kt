@@ -1049,7 +1049,8 @@ class PhoneAiService : AccessibilityService(), AgentUi {
                 return@post
             }
             if (!rewindTranscriptToPrompt(prompt)) {
-                mainChatListener?.onMessage("ai", "I couldn't match that message to the saved conversation, so I did not retry it. Send it again manually.")
+                // The saved transcript no longer holds that message (it was trimmed or reworded). Send it again as a new message instead of dropping it.
+                submit(prompt, conversationOnly = !commandMode, autoRoute = !commandMode)
                 return@post
             }
             submit(prompt, conversationOnly = !commandMode, autoRoute = !commandMode)
@@ -1066,7 +1067,8 @@ class PhoneAiService : AccessibilityService(), AgentUi {
                 return@post
             }
             if (!rewindTranscriptToPrompt(original)) {
-                mainChatListener?.onMessage("ai", "I couldn't match that message to the saved conversation, so I did not replace it. Copy the text into a new message instead.")
+                // Same: the old message is not in the saved transcript, so send the edited text as a new message.
+                submit(replacement, conversationOnly = !commandMode, autoRoute = !commandMode)
                 return@post
             }
             submit(replacement, conversationOnly = !commandMode, autoRoute = !commandMode)
