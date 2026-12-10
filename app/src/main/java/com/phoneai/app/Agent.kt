@@ -1139,6 +1139,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
     fun runConversation(input: String) = withInteractionTrace {
         transientRetries = 0
         ceilingResumes = 0
+        runCatching { OrionPolicy.applyRuntime(svc) }
         unfinishedTask = null
         runCatching { OrionRuntimeNotifier.workingStart(svc); OrionDecisions.onSay = { OrionRuntimeNotifier.workingUpdate(svc, it) } }
         try { runConversationBody(input) }
@@ -1483,8 +1484,8 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 messages.put(msg("user", OrionBareAcknowledgmentCheck.PROMPT))
                 turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
             }
-            progress.beginIfNew(command, OrionProgressTracker.INTERACTIVE_BUDGET_MS)
-            while (turn.toolCalls.isNotEmpty() && !stopped && toolRounds < OrionNativeToolDispatcher.MAX_ROUNDS_PER_COMMAND) {
+            progress.beginIfNew(command, OrionProgressTracker.interactiveBudgetMs)
+            while (turn.toolCalls.isNotEmpty() && !stopped && toolRounds < OrionNativeToolDispatcher.maxRoundsPerCommand) {
                 toolRounds++
                 transientRetries = 0 // a round that completed proves the route works; the next drop gets a fresh budget
                 progress.round()

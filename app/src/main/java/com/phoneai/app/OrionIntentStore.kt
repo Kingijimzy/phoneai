@@ -18,6 +18,7 @@ internal object OrionIntentStore {
     }
 
     const val MAX_ACTIVE = 50
+    @Volatile var maxActive: Int = MAX_ACTIVE
     private const val PREFS = "orion_intents_v1"
     private val lock = Any()
 
@@ -47,7 +48,7 @@ internal object OrionIntentStore {
     /** Returns the new list and the created intent, or null when the title is blank or he already holds [MAX_ACTIVE]. */
     fun create(list: List<Intent>, title: String, why: String, plan: String, endsWhen: String, budget: Int, now: Long): Pair<List<Intent>, Intent?> {
         val t = title.trim().take(120)
-        if (t.isBlank() || list.count { it.active } >= MAX_ACTIVE) return list to null
+        if (t.isBlank() || list.count { it.active } >= maxActive) return list to null
         if (list.any { it.active && it.title.equals(t, ignoreCase = true) }) return list to list.first { it.active && it.title.equals(t, ignoreCase = true) }
         val id = "i" + java.lang.Long.toString(now, 36).takeLast(6)
         val intent = Intent(id, t, why.trim().take(240), plan.trim().take(400), endsWhen.trim().take(200),
@@ -148,7 +149,7 @@ internal object OrionIntentStore {
             "create", "add" -> {
                 val (next, made) = create(all(c), args.optString("title"), args.optString("why"), args.optString("plan"),
                     args.optString("ends_when"), args.optInt("budget", 6), now)
-                if (made == null) "error: needs a title, and you can hold at most $MAX_ACTIVE active intents; finish or drop one first"
+                if (made == null) "error: needs a title, and you can hold at most $maxActive active intents; finish or drop one first"
                 else { prefs(c).edit().putString("list", toJson(next)).apply(); "Intent ${made.id} created: ${made.title} (budget ${made.budget} runs)" }
             }
             "progress", "work" -> {

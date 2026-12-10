@@ -31,6 +31,10 @@ internal class OrionProgressTracker {
         const val HARD_CEILING_FACTOR = 48
         /** Only a runaway guard. Stalls are caught by idle time and no-progress; a big task that keeps producing may take many rounds. */
         const val MAX_ROUNDS = 100_000
+        /** Live values, set from Orion's own policy; the constants above are the defaults. */
+        @Volatile var interactiveBudgetMs: Long = INTERACTIVE_BUDGET_MS
+        @Volatile var hardCeilingFactor: Int = HARD_CEILING_FACTOR
+        @Volatile var maxRounds: Int = MAX_ROUNDS
         const val NO_PROGRESS_WARN = 3
         const val NO_PROGRESS_STOP = 5
         const val MAX_REPEAT_FAILURES = 2
@@ -139,7 +143,7 @@ internal class OrionProgressTracker {
     fun idleMs(now: Long = System.currentTimeMillis()): Long = if (!started) 0L else (now - lastProgressAt).coerceAtLeast(0L)
 
     fun remainingMs(now: Long = System.currentTimeMillis()): Long =
-        minOf(budgetMs - idleMs(now), budgetMs * HARD_CEILING_FACTOR - elapsedMs(now)).coerceAtLeast(0L)
+        minOf(budgetMs - idleMs(now), budgetMs * hardCeilingFactor - elapsedMs(now)).coerceAtLeast(0L)
 
     /** The most-repeated failing approach, if any repeated past the allowance. */
     fun stuckApproach(): Approach? =
@@ -149,7 +153,7 @@ internal class OrionProgressTracker {
     private fun stalled(now: Long): Boolean = idleMs(now) >= budgetMs || noProgressStreak >= NO_PROGRESS_STOP
 
     private fun runaway(now: Long): Boolean =
-        rounds >= MAX_ROUNDS || elapsedMs(now) >= budgetMs * HARD_CEILING_FACTOR
+        rounds >= maxRounds || elapsedMs(now) >= budgetMs * hardCeilingFactor
 
     /**
      * A stall is first put to Orion as a checkpoint: it sees the evidence and decides whether a genuinely different
@@ -196,7 +200,7 @@ internal class OrionProgressTracker {
         }
         return buildString {
             append("\n\nWHERE I AM: round ").append(rounds)
-            append(" of ").append(MAX_ROUNDS)
+            append(" of ").append(maxRounds)
             append(", ").append(elapsedMs(now) / 1000).append("s elapsed, ").append(remainingMs(now) / 1000).append("s budget left.")
             append("\nWHAT CHANGED: ").append(changed).append('.')
             if (tried.isNotBlank()) append("\nALREADY TRIED: ").append(tried).append('.')
@@ -214,10 +218,10 @@ internal class OrionProgressTracker {
 
     /** Plain statement of which limit ended the run, so the owner is never told only "budget ran out". */
     fun stopReason(now: Long = System.currentTimeMillis()): String = when {
-        rounds >= MAX_ROUNDS -> "it took $rounds steps, the runaway limit"
+        rounds >= maxRounds -> "it took $rounds steps, the runaway limit"
         noProgressStreak >= NO_PROGRESS_STOP -> "the last $noProgressStreak steps changed nothing"
         idleMs(now) >= budgetMs -> "nothing new happened for ${idleMs(now) / 60_000} minutes"
-        elapsedMs(now) >= budgetMs * HARD_CEILING_FACTOR -> "it ran for ${elapsedMs(now) / 60_000} minutes in total"
+        elapsedMs(now) >= budgetMs * hardCeilingFactor -> "it ran for ${elapsedMs(now) / 60_000} minutes in total"
         else -> "a limit was reached"
     }
 

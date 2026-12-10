@@ -20,7 +20,14 @@ internal object OrionPolicy {
         Knob("curiosity_idle_hours", 2.0, 0.0, 24.0, "idle hours before curiosity alone starts to count as a reason"),
         Knob("quiet_hours_factor", 2.0, 0.1, 10.0, "how much harder I make it to act between 00:00 and 06:00 (below 1 = easier)"),
         Knob("battery_floor", 15.0, 0.0, 100.0, "battery percent at or under which I do not start work on my own while unplugged"),
-        Knob("owner_idle_minutes", 2.0, 0.0, 120.0, "minutes Kingi must have been away from the phone before I start work on my own")
+        Knob("owner_idle_minutes", 2.0, 0.0, 120.0, "minutes Kingi must have been away from the phone before I start work on my own"),
+        Knob("max_rounds", 100_000.0, 100.0, 10_000_000.0, "most tool rounds in one task"),
+        Knob("idle_budget_minutes", 30.0, 1.0, 1440.0, "minutes a task may go with nothing new before I end it"),
+        Knob("hard_ceiling_factor", 48.0, 1.0, 1000.0, "how many idle budgets a task may run in total, even while progressing"),
+        Knob("parallel_calls", 128.0, 1.0, 1000.0, "tool calls I run in one turn"),
+        Knob("max_jobs", 32.0, 1.0, 256.0, "background jobs at once"),
+        Knob("max_intents", 50.0, 1.0, 1000.0, "active intents I hold at once"),
+        Knob("command_timeout_minutes", 15.0, 1.0, 1440.0, "minutes a shell command may run before it is stopped (longer work belongs in bg_job)")
     )
 
     private const val PREFS = "orion_policy_v1"
@@ -54,6 +61,22 @@ internal object OrionPolicy {
         return runCatching { prefs(c).getFloat(k.key, k.default.toFloat()).toDouble() }.getOrDefault(k.default).coerceIn(k.min, k.max)
     }
 
+    /** Pushes the stored limits into the objects that enforce them. Cheap; called when a knob changes and when a task starts. */
+    fun applyRuntime(c: Context) {
+        runCatching {
+            OrionNativeToolDispatcher.maxRoundsPerCommand = value(c, "max_rounds").toInt()
+            OrionNativeToolDispatcher.maxCallsPerTurn = value(c, "parallel_calls").toInt()
+            OrionProgressTracker.maxRounds = value(c, "max_rounds").toInt()
+            OrionProgressTracker.interactiveBudgetMs = (value(c, "idle_budget_minutes") * 60_000.0).toLong()
+            OrionProgressTracker.hardCeilingFactor = value(c, "hard_ceiling_factor").toInt()
+            LinuxJobs.maxRunning = value(c, "max_jobs").toInt()
+            OrionIntentStore.maxActive = value(c, "max_intents").toInt()
+            val timeoutMs = (value(c, "command_timeout_minutes") * 60_000.0).toLong()
+            ShellExecutionRouting.timeoutFloorMs = timeoutMs
+            LinuxRuntimePolicy.maxProcessTimeoutMs = timeoutMs
+        }
+    }
+
     fun tuning(c: Context): OrionProactiveGate.Tuning = runCatching {
         OrionProactiveGate.Tuning(
             openAt = value(c, "open_at"),
@@ -75,6 +98,7 @@ internal object OrionPolicy {
         val old = value(c, k.key)
         prefs(c).edit().putFloat(k.key, v.toFloat()).apply()
         record(c, k.key, old, v, reason, by)
+        applyRuntime(c)
         "policy ${k.key}: ${fmt(old)} -> ${fmt(v)}" + (if (v != raw) " (clamped to ${fmt(k.min)}..${fmt(k.max)})" else "")
     }
 
@@ -83,6 +107,7 @@ internal object OrionPolicy {
         val old = value(c, k.key)
         prefs(c).edit().remove(k.key).apply()
         record(c, k.key, old, k.default, "reset to default", "orion")
+        applyRuntime(c)
         "policy ${k.key} reset to ${fmt(k.default)}"
     }
 

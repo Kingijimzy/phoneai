@@ -49,3 +49,42 @@ class OrionPathAndSettingsTest {
         assertFalse(OrionAppSettings.SETTINGS.isEmpty())
     }
 }
+
+class OrionSandboxSelfExtendTest {
+    @Test fun aCompoundCdIsAScriptNotADirectoryChange() {
+        assertTrue(ShellRunner.isPlainCd("cd /workspace/x"))
+        assertTrue(ShellRunner.isPlainCd("cd"))
+        assertFalse(ShellRunner.isPlainCd("cd /a 2>/dev/null || cd /b; echo ok"))
+        assertFalse(ShellRunner.isPlainCd("cd /a && ls"))
+        assertFalse(ShellRunner.isPlainCd("cd \$(pwd)/x"))
+        assertFalse(ShellRunner.isPlainCd("ls"))
+    }
+
+    @Test fun everyLimitIsAKnobHeCanExtend() {
+        val keys = OrionPolicy.KNOBS.map { it.key }.toSet()
+        listOf("max_rounds", "idle_budget_minutes", "hard_ceiling_factor", "parallel_calls", "max_jobs", "max_intents", "command_timeout_minutes")
+            .forEach { assertTrue("missing knob $it", it in keys) }
+        assertEquals(10_000_000.0, OrionPolicy.clamp("max_rounds", 1e12)!!, 0.0)
+        assertEquals(1440.0, OrionPolicy.clamp("command_timeout_minutes", 99999.0)!!, 0.0)
+    }
+
+    @Test fun aLongerTimeoutFloorRaisesBothTheCommandAndTheProcessCeiling() {
+        val before = ShellExecutionRouting.commandTimeoutMs("python3 --version")
+        try {
+            ShellExecutionRouting.timeoutFloorMs = 3_600_000L
+            LinuxRuntimePolicy.maxProcessTimeoutMs = 3_600_000L
+            assertEquals(3_600_000L, ShellExecutionRouting.commandTimeoutMs("python3 --version"))
+            assertEquals(3_600_000L, LinuxRuntimePolicy.normalizeProcessTimeout(Long.MAX_VALUE))
+        } finally {
+            ShellExecutionRouting.timeoutFloorMs = 0L
+            LinuxRuntimePolicy.maxProcessTimeoutMs = LinuxRuntimePolicy.MAX_PROCESS_TIMEOUT_MS
+        }
+        assertEquals(before, ShellExecutionRouting.commandTimeoutMs("python3 --version"))
+    }
+
+    @Test fun missingNumpyPointsAtABackgroundInstall() {
+        val move = OrionBlockers.move("shell", "ModuleNotFoundError: No module named 'numpy'")!!
+        assertTrue(move.contains("bg_job"))
+        assertTrue(move.contains("python3-numpy"))
+    }
+}

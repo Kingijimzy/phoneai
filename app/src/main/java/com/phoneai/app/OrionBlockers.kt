@@ -15,6 +15,8 @@ internal object OrionBlockers {
             "It timed out. Split the work into steps under about 5 minutes, raise the command timeout only if one step truly needs it, or start it with the bg_job tool (it keeps running after the reply) and poll its log."),
         Rule("missing command", Regex("""(?i)command not found|no such command"""),
             "A program is missing. Install it (apt-get install -y <pkg>, or pip install --break-system-packages <pkg>, or npm install <pkg>), confirm with which <cmd>, then retry. If install is blocked, use a different tool that does the same job."),
+        Rule("missing scientific library", Regex("""(?i)no module named '?(numpy|pandas|scipy|matplotlib|sklearn|scikit)|numpy: absent|cannot import name .* from 'numpy"""),
+            "The scientific stack is not installed in this guest. Install it once, in the background because it is large: bg_job start {command:\"apt-get install -y python3-numpy python3-pandas python3-scipy python3-matplotlib\"} on Ubuntu, or apk add py3-numpy py3-pandas py3-scipy on Alpine, then poll its log. Until it finishes, run vectorised work in smaller batches in pure Python."),
         Rule("missing module", Regex("""(?i)modulenotfounderror|no module named|cannot find module|importerror"""),
             "A library is missing. Install it with pip install --break-system-packages <name> (or npm install <name>), then retry the same script."),
         Rule("permission", Regex("""(?i)permission denied|operation not permitted|eacces|read-only file system"""),

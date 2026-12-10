@@ -66,11 +66,15 @@ object ShellRunner {
             .any { path -> File(path).let { it.isFile && it.canExecute() } }
     }
 
+    /** Only a lone `cd dir` is a directory change. `cd A 2>/dev/null || cd B; ls` is a shell script and must go to the shell. */
+    internal fun isPlainCd(normalized: String): Boolean =
+        (normalized == "cd" || normalized.startsWith("cd ")) && !Regex("""[;&|<>`\n]|\$\(""").containsMatchIn(normalized)
+
     fun runBuiltin(c: Context, command: String, timeoutSec: Long = 20, onOutput: (String) -> Unit = {}): String {
         val normalized = command.trim()
         if (normalized.isEmpty()) return "error: command is required"
         if (normalized.length > LinuxRuntimePolicy.MAX_COMMAND) return "error: command exceeds the ${LinuxRuntimePolicy.MAX_COMMAND} character runtime limit"
-        if (normalized == "cd" || normalized.startsWith("cd ")) {
+        if (isPlainCd(normalized)) {
             return changeDirectory(c, normalized.removePrefix("cd").trim())
         }
         if (normalized == "pwd") {

@@ -12,6 +12,7 @@ internal object LinuxJobs {
     class Job(val id: String, val command: String, val startedAt: Long, val process: Process, val log: File)
 
     const val MAX_RUNNING = 32
+    @Volatile var maxRunning: Int = MAX_RUNNING
     private val jobs = LinkedHashMap<String, Job>()
     private val lock = Any()
 
@@ -31,7 +32,7 @@ internal object LinuxJobs {
         val cmd = ShellPathMap.forBackend(c, command.trim(), ShellExecutionRouting.Backend.LINUX)
         if (cmd.isEmpty()) return "error: command is required"
         val running = synchronized(lock) { jobs.values.count { it.process.isAlive } }
-        if (running >= MAX_RUNNING) return "error: $MAX_RUNNING jobs are already running; stop one with bg_job stop {id} or wait for it to finish"
+        if (running >= maxRunning) return "error: $maxRunning jobs are already running; stop one with bg_job stop {id} or wait for it to finish"
         val dir = File(ShellRunner.workspace(c), "jobs").apply { mkdirs() }
         val id = synchronized(lock) { counter += 1; idFor(counter) }
         val log = File(dir, "$id-${System.currentTimeMillis() / 1000}.log")
