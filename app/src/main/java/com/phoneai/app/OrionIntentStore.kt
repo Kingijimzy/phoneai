@@ -68,6 +68,38 @@ internal object OrionIntentStore {
         if (it.id != id || !it.active) it else it.copy(status = status, lastAt = now, note = note.trim().take(240).ifBlank { it.note })
     }
 
+    // ---- unfinished owner work ----
+
+    /** Title for an intent that carries one of Kingi's requests; null for Orion's own prompts and continuation scaffolding. */
+    fun taskTitle(task: String): String? {
+        var t = task.trim()
+        val i = t.indexOf("Original request:")
+        if (i >= 0) t = t.substring(i + "Original request:".length).trim()
+        if (t.length < 8 || t.startsWith("[ORION") || t.startsWith("[clock]")) return null
+        return "Finish: " + t.replace(Regex("\\s+"), " ").take(90)
+    }
+
+    /** A request that stopped before it was done becomes Orion's own intent, so he picks it up again by himself. */
+    fun saveUnfinished(c: Context, task: String, why: String, now: Long = System.currentTimeMillis()): Boolean = synchronized(lock) {
+        val title = taskTitle(task) ?: return false
+        val (next, made) = create(all(c), title, "Kingi gave me this and it was not finished (${why.take(120)})",
+            "Continue from the saved tool results, do not repeat finished steps, route around whatever blocked it, verify the outcome, then report to Kingi.",
+            "the request is fully done and verified", 10, now)
+        if (made == null) return false
+        prefs(c).edit().putString("list", toJson(next)).apply()
+        true
+    }
+
+    /** The request finished: close its intent if one was waiting. */
+    fun finishByTask(c: Context, task: String, now: Long = System.currentTimeMillis()) {
+        val title = taskTitle(task) ?: return
+        synchronized(lock) {
+            val list = all(c)
+            val hit = list.firstOrNull { it.active && it.title.equals(title, ignoreCase = true) } ?: return
+            prefs(c).edit().putString("list", toJson(close(list, hit.id, "done", "request completed", now))).apply()
+        }
+    }
+
     // ---- persistence ----
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

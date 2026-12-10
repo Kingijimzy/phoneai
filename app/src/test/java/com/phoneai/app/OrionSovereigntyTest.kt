@@ -61,4 +61,11 @@ class OrionSovereigntyTest {
         val closed = OrionIntentStore.close(list, list.first().id, "dropped", "no longer useful", 6000L)
         assertNotNull(OrionIntentStore.create(closed, "one more", "w", "p", "e", 3, 7000L).second)
     }
+
+    @Test fun unfinishedRequestsBecomeFinishIntents() {
+        assertEquals("Finish: build me a 3D homepage", OrionIntentStore.taskTitle("  build me a   3D homepage "))
+        assertEquals("Finish: build the app", OrionIntentStore.taskTitle("Continue exactly where you left off; Original request: build the app"))
+        assertNull(OrionIntentStore.taskTitle("[ORION INITIATIVE] do things"))
+        assertNull(OrionIntentStore.taskTitle("hi"))
+    }
 }

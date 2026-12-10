@@ -1134,12 +1134,24 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
 
     @Volatile private var transientRetries = 0
     @Volatile private var ceilingResumes = 0
+    @Volatile private var unfinishedTask: String? = null
+    @Volatile private var unfinishedWhy = ""
     fun runConversation(input: String) = withInteractionTrace {
         transientRetries = 0
         ceilingResumes = 0
+        unfinishedTask = null
         runCatching { OrionRuntimeNotifier.workingStart(svc); OrionDecisions.onSay = { OrionRuntimeNotifier.workingUpdate(svc, it) } }
         try { runConversationBody(input) }
-        finally { runCatching { OrionDecisions.onSay = null; OrionRuntimeNotifier.workingStop(svc) } }
+        finally {
+            runCatching {
+                val open = unfinishedTask
+                if (open != null) {
+                    if (!stopped && OrionIntentStore.saveUnfinished(svc, open, unfinishedWhy))
+                        ui.note("I kept this as my own unfinished intent and will pick it up again by myself when you are idle.")
+                } else if (!stopped) OrionIntentStore.finishByTask(svc, input)
+            }
+            runCatching { OrionDecisions.onSay = null; OrionRuntimeNotifier.workingStop(svc) }
+        }
     }
 
     /** Shared owner-turn bookkeeping for typed chat and action-capable voice turns. */
@@ -1360,6 +1372,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     .also { r -> runCatching { OrionWorkProducts.record(svc, name, args, r) } }
                     .also { r -> if (OrionReflexion.looksFailed(r)) runCatching { OrionFailureNotes.record(svc, name, r) } }
                     .let { r -> r + OrionKilledScript.hint(name, r) }
+                    .let { r -> if (OrionReflexion.looksFailed(r) && !OrionKilledScript.wasKilled(name, r)) r + OrionBlockers.hint(name, r) else r }
                     .let { r -> forecast?.let { OrionForesight.note(it) }?.takeIf { it.isNotBlank() }?.let { r + "\n" + it } ?: r }
             } catch (e: Throwable) {
                 OrionRunLog.finish(stepId, "error: ${e.message ?: e.javaClass.simpleName}", true)
@@ -1520,6 +1533,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                             verified = false
                         )
                     }
+                    unfinishedTask = command; unfinishedWhy = progress.stopReason()
                     messages.put(msg("user", progress.stopInstruction()))
                     break
                 }
@@ -1667,6 +1681,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     runConversationBody("Continue exactly where you left off; the round budget was reached, nothing is lost. Do not repeat finished steps. Original request: " + command.take(400))
                     return
                 }
+                unfinishedTask = command; unfinishedWhy = "round ceiling after two self-resumes"
                 ui.say("I reached the task safety ceiling after resuming twice on my own. Completed results are preserved; tell me to continue if you want me to go on.")
                 return
             }

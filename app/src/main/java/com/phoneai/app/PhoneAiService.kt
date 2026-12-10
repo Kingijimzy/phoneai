@@ -2207,7 +2207,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
                     "(research it, then store the lesson with remember), practise or test a tool, build or patch an extension or your own source with self_edit and prove it in the sandbox, " +
                     "check the accounts and feeds he cares about, finish open follow-ups, or prepare something he will want. Pick the most valuable thing, finish it end to end, verify it. " +
                     "Your final reply is sent to Kingi on Telegram automatically, so make it a clear report: what you did, what you learned or built, what you decided and why, and anything he should know. " +
-                    "You may form your own intents (intent create: why it matters, plan, run budget, end condition) and end them yourself; and you may retune your own operating numbers with the policy tool when your experience says to, always with a reason. " +
+                    "Intents that start with \"Finish:\" are Kingi's own requests that were left unfinished: do those first, to the end, and close them with intent done. You may form your own intents (intent create: why it matters, plan, run budget, end condition) and end them yourself; and you may retune your own operating numbers with the policy tool when your experience says to, always with a reason. " +
                     "If truly nothing is worth doing, call intent skip with the reason, then reply with one short line saying nothing is needed."
 
             )
