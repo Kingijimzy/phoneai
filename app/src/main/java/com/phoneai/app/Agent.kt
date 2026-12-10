@@ -473,7 +473,17 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
     private fun recordDispatchBlocked(tool: String, args: JSONObject, category: String) {
         runCatching { OrionEvidenceLedger.recordBlocked(svc, evidenceTaskId(), tool, category) }
     }
+    @Volatile private var toolsInFlight = 0
+
+    /** True while a tool (a shell command, a page fetch, a build) is actually executing. */
+    fun isToolRunning(): Boolean = toolsInFlight > 0
+
     private fun executeWithRecoveryGuard(tool: String, args: JSONObject, capabilityLoad: ((String) -> String)? = null): String {
+        toolsInFlight++
+        try { return executeWithRecoveryGuardBody(tool, args, capabilityLoad) } finally { toolsInFlight-- }
+    }
+
+    private fun executeWithRecoveryGuardBody(tool: String, args: JSONObject, capabilityLoad: ((String) -> String)? = null): String {
         ToolRegistry.find(tool)?.let { definition ->
             OrionToolContractCodec.validateArguments(definition, args)?.let { reason ->
                 val blocked = "error: invalid arguments for '$tool': $reason. No action was dispatched."
@@ -1482,6 +1492,11 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                             verified = false
                         )
                     }
+                }
+                if (toolRounds % 6 == 0) {
+                    // A long run must not lose track of time: restate the real clock and elapsed time every few rounds.
+                    val clock = java.text.SimpleDateFormat("EEE d MMM yyyy HH:mm", java.util.Locale.US).format(java.util.Date())
+                    messages.put(msg("user", "[clock] It is now $clock (${java.util.TimeZone.getDefault().id}); this task has been running ${progress.elapsedMs() / 60_000} min. Use this real time, not an assumed date, for anything about today, yesterday or how long ago."))
                 }
                 if (verdict == OrionProgressTracker.Verdict.CHECKPOINT) {
                     // A stall is Orion's decision first: it gets the evidence and one extension, not a silent cut-off.

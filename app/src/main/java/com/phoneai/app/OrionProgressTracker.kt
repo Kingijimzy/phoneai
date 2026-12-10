@@ -28,9 +28,9 @@ internal class OrionProgressTracker {
         const val INTERACTIVE_BUDGET_MS = 10L * 60 * 1000
         const val BACKGROUND_BUDGET_MS = 20L * 60 * 1000
         /** Absolute ceiling as a multiple of the idle allowance, so a run that "progresses" forever still ends. */
-        const val HARD_CEILING_FACTOR = 4
+        const val HARD_CEILING_FACTOR = 6
         /** Only a runaway guard. Stalls are caught by idle time and no-progress; a big task that keeps producing may take many rounds. */
-        const val MAX_ROUNDS = 300
+        const val MAX_ROUNDS = 600
         const val NO_PROGRESS_WARN = 3
         const val NO_PROGRESS_STOP = 5
         const val MAX_REPEAT_FAILURES = 2

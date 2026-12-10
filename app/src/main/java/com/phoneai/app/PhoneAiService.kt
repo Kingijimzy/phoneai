@@ -2577,6 +2577,9 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         main.post {
             speechStreamer.mute()
             voice.stopSpeaking()
+            // Room noise or Orion's own voice can look like barge-in. While a command, fetch or build is really
+            // executing, only cut the speech; killing the tool here is what made long jobs "randomly stop".
+            if (running && agent.isToolRunning()) return@post
             if (running) stopAll()
             startLive()
         }
