@@ -17,7 +17,7 @@ internal object OrionIntentStore {
         val active: Boolean get() = status == "active"
     }
 
-    const val MAX_ACTIVE = 5
+    const val MAX_ACTIVE = 50
     private const val PREFS = "orion_intents_v1"
     private val lock = Any()
 
@@ -51,8 +51,8 @@ internal object OrionIntentStore {
         if (list.any { it.active && it.title.equals(t, ignoreCase = true) }) return list to list.first { it.active && it.title.equals(t, ignoreCase = true) }
         val id = "i" + java.lang.Long.toString(now, 36).takeLast(6)
         val intent = Intent(id, t, why.trim().take(240), plan.trim().take(400), endsWhen.trim().take(200),
-            budget.coerceIn(1, 30), 0, "active", now, now, "")
-        return (list + intent).takeLast(40) to intent
+            budget.coerceIn(1, 10_000), 0, "active", now, now, "")
+        return (list + intent).takeLast(300) to intent
     }
 
     /** One more unit of work; at the budget the intent stops being active so it cannot run forever. */

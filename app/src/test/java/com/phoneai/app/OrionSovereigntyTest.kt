@@ -22,18 +22,19 @@ class OrionSovereigntyTest {
         assertTrue(OrionProactiveGate.decide(signals(hours = 3.0, tuning = eager)).open)
     }
 
-    @Test fun hardFloorsIgnoreTuning() {
-        val eager = OrionProactiveGate.Tuning(0.3, 60, 0.25, 0.5, 1.0)
-        val lowBattery = signals(intents = 3, tuning = eager).copy(batteryPct = 10)
-        assertFalse(OrionProactiveGate.decide(lowBattery).open)
-        val ownerActive = signals(intents = 3, tuning = eager).copy(minutesSinceOwnerActive = 0.5)
-        assertFalse(OrionProactiveGate.decide(ownerActive).open)
+    @Test fun floorsHoldByDefaultAndMoveOnlyWithHisOwnKnobs() {
+        assertFalse(OrionProactiveGate.decide(signals(intents = 3).copy(batteryPct = 10)).open)
+        assertFalse(OrionProactiveGate.decide(signals(intents = 3).copy(minutesSinceOwnerActive = 0.5)).open)
+        val free = OrionProactiveGate.Tuning.DEFAULT.copy(batteryFloor = 0, ownerIdleMin = 0.0)
+        assertTrue(OrionProactiveGate.decide(signals(intents = 3, tuning = free).copy(batteryPct = 10)).open)
+        assertTrue(OrionProactiveGate.decide(signals(intents = 3, tuning = free).copy(minutesSinceOwnerActive = 0.5)).open)
     }
 
     @Test fun policyValuesAreClamped() {
-        assertEquals(3.0, OrionPolicy.clamp("open_at", 99.0)!!, 0.0)
-        assertEquals(0.3, OrionPolicy.clamp("open_at", -5.0)!!, 0.0)
-        assertNull(OrionPolicy.clamp("battery_floor", 0.0))
+        assertEquals(10.0, OrionPolicy.clamp("open_at", 99.0)!!, 0.0)
+        assertEquals(0.0, OrionPolicy.clamp("open_at", -5.0)!!, 0.0)
+        assertEquals(100.0, OrionPolicy.clamp("battery_floor", 500.0)!!, 0.0)
+        assertNull(OrionPolicy.clamp("money_limit", 0.0))
         assertNull(OrionPolicy.clamp("open_at", Double.NaN))
     }
 

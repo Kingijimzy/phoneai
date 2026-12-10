@@ -4,9 +4,9 @@ import org.json.JSONObject
 
 /** Serializes native model tool calls through Central Brain's existing guarded executor. */
 internal object OrionNativeToolDispatcher {
-    const val MAX_CALLS_PER_TURN = 32
+    const val MAX_CALLS_PER_TURN = 128
     const val MAX_RESULT_CHARS = 96_000
-    const val MAX_ROUNDS_PER_COMMAND = 1000
+    const val MAX_ROUNDS_PER_COMMAND = 100_000
 
     data class Outcome(val call: OrionModelToolCall, val content: String, val dispatched: Boolean)
 

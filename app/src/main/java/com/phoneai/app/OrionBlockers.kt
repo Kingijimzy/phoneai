@@ -28,7 +28,7 @@ internal object OrionBlockers {
         Rule("rate limited", Regex("""(?i)\b429\b|rate.?limit|too many requests|quota"""),
             "Rate limited. Wait a short while or switch to another provider or route, and do the offline parts of the job meanwhile."),
         Rule("missing path", Regex("""(?i)no such file or directory|enoent|file not found|does not exist"""),
-            "That path is wrong. List the directory, confirm the exact name, then use the real path."),
+            "That path is wrong. Inside the Linux guest the phone is mapped: workspace = /workspace, shared storage (/storage/emulated/0) = /sdcard, this app's private files (/data/user/0/com.phoneai.app) = /android-app. Host paths like /storage/emulated/0 or /data/user/0 do not exist there; use the mapped ones. Otherwise list the directory, confirm the exact name, then use the real path."),
         Rule("code error", Regex("""(?i)syntaxerror|nameerror|typeerror|traceback \(most recent call last\)|unexpected token|referenceerror|compilation (error|failed)"""),
             "The code itself failed. Read the exact line in the error, fix that line, and rerun; do not rewrite the whole file."),
         Rule("out of memory", Regex("""(?i)out of memory|\boom\b|cannot allocate memory|memoryerror|heap space"""),

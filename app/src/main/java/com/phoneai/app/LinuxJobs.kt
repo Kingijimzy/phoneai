@@ -11,7 +11,7 @@ import java.io.File
 internal object LinuxJobs {
     class Job(val id: String, val command: String, val startedAt: Long, val process: Process, val log: File)
 
-    const val MAX_RUNNING = 4
+    const val MAX_RUNNING = 32
     private val jobs = LinkedHashMap<String, Job>()
     private val lock = Any()
 

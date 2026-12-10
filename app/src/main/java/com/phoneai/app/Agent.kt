@@ -2203,7 +2203,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
         ui.phase("acting")
         val currentSize = svc.replayScreenSize()
         // Saved routines are bounded by the same owner-configured per-command tool-step ceiling.
-        val routineStepLimit = OrionAutonomySettings.read(svc).maxToolSteps.coerceIn(1, 1000)
+        val routineStepLimit = OrionAutonomySettings.read(svc).maxToolSteps.coerceIn(1, 100_000)
         val routineStopIndex = minOf(steps.length(), nextIndex + routineStepLimit)
         for (index in nextIndex until routineStopIndex) {
             if (stopped) {
@@ -2740,8 +2740,8 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
     private fun play(goal: String, steps: Int): String {
         if (goal.isBlank()) return "error: a goal is required"
         var note = ""
-        val requestedSteps = steps.coerceIn(1, 1000)
-        val n = minOf(requestedSteps, OrionAutonomySettings.read(svc).maxToolSteps.coerceIn(1, 1000))
+        val requestedSteps = steps.coerceIn(1, 100_000)
+        val n = minOf(requestedSteps, OrionAutonomySettings.read(svc).maxToolSteps.coerceIn(1, 100_000))
         for (i in 1..n) {
             if (stopped) return "stopped at step $i"
             if (!reserveVisionStep()) {

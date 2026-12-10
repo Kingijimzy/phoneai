@@ -28,9 +28,10 @@ internal object OrionProactiveGate {
     /** The numbers Orion may retune himself through [OrionPolicy]; the hard floors below are not part of it. */
     data class Tuning(
         val openAt: Double, val dailyBudget: Int, val minGapHours: Double,
-        val curiosityIdleHours: Double, val quietFactor: Double
+        val curiosityIdleHours: Double, val quietFactor: Double,
+        val batteryFloor: Int = 15, val ownerIdleMin: Double = 2.0
     ) {
-        companion object { val DEFAULT = Tuning(1.0, 24, 0.75, 2.0, 2.0) }
+        companion object { val DEFAULT = Tuning(1.0, 24, 0.75, 2.0, 2.0, 15, 2.0) }
     }
     data class Decision(val open: Boolean, val score: Double, val reason: String)
 
@@ -41,8 +42,8 @@ internal object OrionProactiveGate {
         val t = s.tuning
         if (s.hoursSinceLastInitiative < t.minGapHours) return Decision(false, 0.0, "acted ${"%.1f".format(s.hoursSinceLastInitiative)}h ago")
         if (s.unpromptedToday >= t.dailyBudget) return Decision(false, 0.0, "daily unprompted budget used")
-        if (s.batteryPct in 0..15 && !s.charging) return Decision(false, 0.0, "battery low")
-        if (s.minutesSinceOwnerActive < 2.0) return Decision(false, 0.0, "Kingi is active right now")
+        if (s.batteryPct in 0..t.batteryFloor && !s.charging) return Decision(false, 0.0, "battery low")
+        if (s.minutesSinceOwnerActive < t.ownerIdleMin) return Decision(false, 0.0, "Kingi is active right now")
         val value = s.dueFollowUps * 1.2 + s.openFollowUps.coerceAtMost(3) * 0.2 +
             s.brokenTools.coerceAtMost(3) * 0.6 + s.newCapabilities.coerceAtMost(3) * 0.5 +
             s.untestedCapabilities.coerceAtMost(10) * 0.05 + s.calendarSoon.coerceAtMost(2) * 1.2 + (s.hoursSinceLastInitiative / 24.0).coerceAtMost(0.5) +

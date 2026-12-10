@@ -14,11 +14,13 @@ internal object OrionPolicy {
     data class Knob(val key: String, val default: Double, val min: Double, val max: Double, val meaning: String)
 
     val KNOBS = listOf(
-        Knob("open_at", 1.0, 0.3, 3.0, "how much reason I need before acting unprompted (lower = acts sooner)"),
-        Knob("daily_budget", 24.0, 4.0, 60.0, "most unprompted runs per day"),
-        Knob("min_gap_hours", 0.75, 0.25, 6.0, "least hours between unprompted runs"),
-        Knob("curiosity_idle_hours", 2.0, 0.5, 12.0, "idle hours before curiosity alone starts to count as a reason"),
-        Knob("quiet_hours_factor", 2.0, 1.0, 4.0, "how much harder I make it to act between 00:00 and 06:00")
+        Knob("open_at", 1.0, 0.0, 10.0, "how much reason I need before acting unprompted (lower = acts sooner)"),
+        Knob("daily_budget", 24.0, 1.0, 2000.0, "most unprompted runs per day"),
+        Knob("min_gap_hours", 0.75, 0.0, 24.0, "least hours between unprompted runs"),
+        Knob("curiosity_idle_hours", 2.0, 0.0, 24.0, "idle hours before curiosity alone starts to count as a reason"),
+        Knob("quiet_hours_factor", 2.0, 0.1, 10.0, "how much harder I make it to act between 00:00 and 06:00 (below 1 = easier)"),
+        Knob("battery_floor", 15.0, 0.0, 100.0, "battery percent at or under which I do not start work on my own while unplugged"),
+        Knob("owner_idle_minutes", 2.0, 0.0, 120.0, "minutes Kingi must have been away from the phone before I start work on my own")
     )
 
     private const val PREFS = "orion_policy_v1"
@@ -58,7 +60,9 @@ internal object OrionPolicy {
             dailyBudget = value(c, "daily_budget").toInt(),
             minGapHours = value(c, "min_gap_hours"),
             curiosityIdleHours = value(c, "curiosity_idle_hours"),
-            quietFactor = value(c, "quiet_hours_factor")
+            quietFactor = value(c, "quiet_hours_factor"),
+            batteryFloor = value(c, "battery_floor").toInt(),
+            ownerIdleMin = value(c, "owner_idle_minutes")
         )
     }.getOrDefault(OrionProactiveGate.Tuning.DEFAULT)
 
@@ -120,7 +124,7 @@ internal object OrionPolicy {
             "  · ${o.optString("key")} ${fmt(o.optDouble("from"))}->${fmt(o.optDouble("to"))} by ${o.optString("by")}: ${o.optString("why")}"
         }
         return lines + (if (recent.isBlank()) "" else "\nRecent changes:\n$recent") +
-            "\nFixed floors you cannot change: battery 15% unplugged, Kingi active in the last 2 minutes, and anything irreversible needs his approval."
+            "\nThe only fixed rule: spending money, messaging people as Kingi, deleting his data and sharing his secrets need his approval. Everything above is yours to set."
     }
 
     fun promptBlock(c: Context): String = runCatching {
