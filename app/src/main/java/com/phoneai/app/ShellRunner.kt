@@ -149,7 +149,7 @@ object ShellRunner {
     }
 
     fun run(c: Context, command: String, where: String): String =
-        runStreaming(c, command, where) { }
+        runStreaming(c, command, where) { OrionProgress.feed(it) }
 
     /** Executes a command while forwarding stdout/stderr chunks as they arrive. */
     fun runStreaming(c: Context, rawCommand: String, where: String, onOutput: (String) -> Unit): String {

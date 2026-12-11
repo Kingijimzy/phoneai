@@ -163,6 +163,15 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
             delay(1500L)
         }
     }
+    var stageOpen by remember { mutableStateOf(false) }
+    // The pulse colour follows Orion's appraisal: alert red, strained amber, engaged cyan, calm silver.
+    val moodName = remember(runKey) { runCatching { OrionAppraisal.current(appCtx)?.mood()?.name }.getOrNull() }
+    val moodColor = when (moodName) {
+        "ALERT" -> androidx.compose.ui.graphics.Color(0xFFF87171)
+        "STRAINED" -> androidx.compose.ui.graphics.Color(0xFFFBBF24)
+        "ENGAGED" -> OrionStageStyle.cyan
+        else -> OrionUiPalette.accent
+    }
     val shape = RoundedCornerShape(18.dp)
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -185,8 +194,8 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
     val title = preview?.let { "Writing " + it.first.substringAfterLast('/') } ?: OrionLiveFloatPolicy.headline(step)
     Column(
         modifier.padding(12.dp).offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
-            .width(dockWidthDp.dp).clip(shape).background(OrionUiPalette.panel.copy(alpha = 0.88f))
-            .border(1.dp, OrionUiPalette.borderStrong, shape)
+            .width(dockWidthDp.dp).clip(shape).background(OrionStageStyle.graphite)
+            .border(1.dp, if (running) OrionStageStyle.cyan.copy(alpha = 0.35f + 0.4f * pulse) else OrionUiPalette.borderStrong, shape)
             .androidx_onSize { sizePx = it }
             .pointerInput(Unit) {
                 detectDragGestures { change, drag ->
@@ -201,7 +210,7 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text(if (running) "●" else if (step.status == OrionRunLog.Status.FAILED) "!" else "✓",
-                color = OrionUiPalette.accent.copy(alpha = if (running) pulse else 1f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                color = moodColor.copy(alpha = if (running) pulse else 1f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text(title, color = OrionUiPalette.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Text(if (big) "⤡" else "⤢", color = OrionUiPalette.muted, fontSize = 15.sp, modifier = Modifier.clickable { big = !big }.padding(horizontal = 6.dp))
@@ -220,6 +229,10 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
             Box(Modifier.fillMaxWidth().height(previewHeight).clip(RoundedCornerShape(10.dp))) { OrionLivePage(page, Modifier.fillMaxSize()) }
         } else if (liveSite != null) {
             Box(Modifier.fillMaxWidth().height(previewHeight).clip(RoundedCornerShape(10.dp))) { OrionLivePage("", Modifier.fillMaxSize(), url = liveSite) }
+        } else if (preview != null) {
+            OrionMiniCode(lines)
+        } else if (OrionLiveScene.of(step).kind == OrionLiveScene.Kind.SHELL) {
+            OrionMiniTerminal(step.detail.ifBlank { step.title }, lines, running)
         } else if (!big) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.background).padding(8.dp)) {
             OrionSceneView(OrionLiveScene.of(step), running)
         } else Column(
@@ -232,7 +245,8 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             val workerCount = OrionWorkers.runningCount()
             Text("${minOf(done + if (running) 1 else 0, total)}/$total" + if (workerCount > 0) " · $workerCount worker" + (if (workerCount > 1) "s" else "") else "", color = OrionUiPalette.muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
-            Text("Details", color = OrionUiPalette.secondaryText, fontSize = 11.sp, modifier = Modifier.clickable(onClick = onOpen).padding(4.dp))
+            Text("Details", color = OrionUiPalette.secondaryText, fontSize = 11.sp, modifier = Modifier.clickable { stageOpen = true }.padding(4.dp))
+            if (stageOpen) OrionWorkstage { stageOpen = false }
         }
     }
 }
