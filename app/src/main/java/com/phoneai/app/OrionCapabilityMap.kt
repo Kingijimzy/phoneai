@@ -1,50 +1,34 @@
 package com.phoneai.app
 
-import android.content.Context
-
 /**
- * One compact, rebuilt-every-turn picture of what Orion can do right now: tool families, what is running,
- * which machines are linked, which skills are learned, what is failing, how the phone is. It is his ground truth
- * about himself, so he does not forget a capability or contradict himself about what he has.
+ * A map of what kinds of capability Orion has, built live from the tool registry (never hand-written, never
+ * keyword-routed). With it Orion reasons "this needs the browser / python / device" and fetches that family on
+ * demand with capability_search + capability_load, instead of a developer's regex deciding which tools it sees.
  */
 internal object OrionCapabilityMap {
-    data class Inputs(
-        val toolNames: List<String>,
-        val workersRunning: Int,
-        val jobsRunning: Int,
-        val peers: List<String>,
-        val skills: Int,
-        val toolHealth: String,
-        val phoneNote: String?
-    )
+    private const val SAMPLE = 5
 
-    /** Pure: group tool names by their leading word, biggest families first. */
-    fun families(names: List<String>, max: Int = 14): List<Pair<String, Int>> =
-        names.groupBy { it.substringBefore('_') }.map { it.key to it.value.size }
-            .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first }).take(max)
-
-    fun render(i: Inputs): String = buildString {
-        append("CAPABILITY MAP (rebuilt this turn; your ground truth about yourself):\n")
-        append("- Tools: ${i.toolNames.size} registered. Families: ")
-        append(families(i.toolNames).joinToString(", ") { "${it.first}(${it.second})" })
-        append(". Anything not in your schemas: capability_search, then capability_load.\n")
-        append("- Running now: ${i.workersRunning} worker(s), ${i.jobsRunning} background job(s).\n")
-        append("- Linked machines: ").append(if (i.peers.isEmpty()) "none paired (mesh pair to add one)" else i.peers.joinToString(", ")).append(".\n")
-        append("- Learned skills: ${i.skills}.\n")
-        if (i.toolHealth.isNotBlank()) append("- Tool health: ").append(i.toolHealth.lines().first().take(160)).append('\n')
-        i.phoneNote?.let { append("- Phone: ").append(it.take(200)).append('\n') }
-        append("If this map and any other text disagree about what you have, trust this map and say which was wrong. Never claim you lack something listed here; never claim something that is not.")
+    /** family -> tool names. Pure so it is testable without Android. */
+    internal fun format(families: Map<String, List<String>>): String {
+        val rows = families.filterValues { it.isNotEmpty() }.toSortedMap()
+        if (rows.isEmpty()) return ""
+        val body = rows.entries.joinToString("\n") { (family, tools) ->
+            val sample = tools.sorted().take(SAMPLE).joinToString(", ")
+            val more = if (tools.size > SAMPLE) ", +${tools.size - SAMPLE} more" else ""
+            "- ${family.lowercase().replace('_', ' ')} (${tools.size}): $sample$more"
+        }
+        return "CAPABILITY MAP (live from the registry — families of what you can do; not every tool is on your " +
+            "tool list). Decide which family the job needs, then capability_search for it and capability_load the " +
+            "exact tool; loaded tools are callable at once:\n$body"
     }
 
-    fun build(c: Context): String = runCatching {
-        render(Inputs(
-            toolNames = ToolRegistry.all.map { it.name },
-            workersRunning = OrionWorkers.runningCount(),
-            jobsRunning = runCatching { LinuxJobs.runningCount() }.getOrDefault(0),
-            peers = runCatching { OrionMeshLink.peers(c).map { it.name } }.getOrDefault(emptyList()),
-            skills = runCatching { MacroStore.names(c).size }.getOrDefault(0),
-            toolHealth = runCatching { OrionToolHealth.section(c) }.getOrDefault(""),
-            phoneNote = OrionThermal.read(c)
-        ))
-    }.getOrDefault("")
+    fun summary(): String {
+        val families = HashMap<String, MutableList<String>>()
+        for (tool in ToolRegistry.all) {
+            if (!ToolRegistry.isImplemented(tool.name)) continue
+            val backend = OrionCapabilityAdapters.route(tool.name)?.backend ?: continue
+            families.getOrPut(backend.name) { mutableListOf() } += tool.name
+        }
+        return format(families)
+    }
 }
