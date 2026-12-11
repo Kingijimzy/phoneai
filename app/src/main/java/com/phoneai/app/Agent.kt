@@ -1823,6 +1823,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             OrionJournal.append(svc, goal = progress.objective().take(200), outcome = "stopped by the owner mid-run",
                 lesson = "Check what was left half-done before continuing; do not assume it finished.", verified = false)
         }
+        OrionStopSignal.request()
         researchCancelled.set(true)
         commandNim.cancel()
         talkNim.cancel()
