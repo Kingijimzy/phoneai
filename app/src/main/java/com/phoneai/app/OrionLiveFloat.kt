@@ -147,6 +147,22 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
             delay(if (f != null) OrionLiveFrames.POLL_MS else OrionLiveFrames.IDLE_POLL_MS)
         }
     }
+    // While a side-screen (virtual display) step runs, grab a frame about every 1.5 s so it can be watched live.
+    val sideRunning = step.status == OrionRunLog.Status.RUNNING && (step.args.contains("side_screen") || step.tool.contains("side_screen"))
+    LaunchedEffect(sideRunning) {
+        while (sideRunning) {
+            OrionVisibility.awaitForeground()
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val res = OrionShizukuBridge.execute(appCtx, "side_shot", "")
+                    if (res.startsWith("jpg:")) {
+                        OrionLiveFrames.publish(ShellRunner.workspace(appCtx), android.util.Base64.decode(res.removePrefix("jpg:"), android.util.Base64.DEFAULT))
+                    }
+                }
+            }
+            delay(1500L)
+        }
+    }
     val shape = RoundedCornerShape(18.dp)
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -169,7 +185,7 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
     val title = preview?.let { "Writing " + it.first.substringAfterLast('/') } ?: OrionLiveFloatPolicy.headline(step)
     Column(
         modifier.padding(12.dp).offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
-            .width(dockWidthDp.dp).clip(shape).background(OrionUiPalette.panel)
+            .width(dockWidthDp.dp).clip(shape).background(OrionUiPalette.panel.copy(alpha = 0.88f))
             .border(1.dp, OrionUiPalette.borderStrong, shape)
             .androidx_onSize { sizePx = it }
             .pointerInput(Unit) {
