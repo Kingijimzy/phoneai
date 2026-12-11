@@ -1,9 +1,9 @@
 package com.phoneai.app
 
 import java.io.File
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
+import org.junit.Test
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 
 class OrionLiveFramesTest {
     private fun dir() = java.nio.file.Files.createTempDirectory("ws").toFile()
@@ -32,6 +32,6 @@ class OrionLiveFramesTest {
     @Test fun helperIsWritten() {
         val ws = dir()
         OrionLiveFrames.ensureHelper(ws)
-        assert(File(ws, "orion_live.py").readText().contains("def watch"))
+        org.junit.Assert.assertTrue(File(ws, "orion_live.py").readText().contains("def watch"))
     }
 }
