@@ -204,6 +204,8 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
             Box(Modifier.fillMaxWidth().height(previewHeight).clip(RoundedCornerShape(10.dp))) { OrionLivePage(page, Modifier.fillMaxSize()) }
         } else if (liveSite != null) {
             Box(Modifier.fillMaxWidth().height(previewHeight).clip(RoundedCornerShape(10.dp))) { OrionLivePage("", Modifier.fillMaxSize(), url = liveSite) }
+        } else if (!big) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.background).padding(8.dp)) {
+            OrionSceneView(OrionLiveScene.of(step), running)
         } else Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.background).padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(1.dp)
