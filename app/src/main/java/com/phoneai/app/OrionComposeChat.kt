@@ -745,7 +745,7 @@ internal fun OrionComposeChatScreen(
         } else {
             OrionPresenceStrip(line = pillText, busy = busy, onOpenWorld = { showWorld = true }, mode = effectiveOrbMode)
             OrionLiveMetricsBar()
-            val visibleLines = OrionChatFlood.fold(lines.filterNot(::isCompactExecutionNote))
+            val visibleLines by remember(lines) { androidx.compose.runtime.derivedStateOf { OrionChatFlood.fold(lines.filterNot(::isCompactExecutionNote)) } }
             Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -802,7 +802,12 @@ internal fun OrionComposeChatScreen(
                     }
                 }
                 // One living line instead of cards: the conversation is the surface, execution streams under it.
-                item(key = "orion-live-stream") { OrionLiveStream(displayStatus, effectiveOrbMode) }
+                item(key = "orion-live-stream") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OrionLiveStream(displayStatus, effectiveOrbMode)
+                        OrionLiveRunCard()
+                    }
+                }
                 // Task progress is represented by the single Activity Hub card above.
                 // Do not append a second copy of the latest activity event to the transcript.
             }

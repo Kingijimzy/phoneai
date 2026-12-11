@@ -11,6 +11,7 @@ object OrionLiveFrames {
     const val LIVE_DIR = ".live"
     const val FRESH_MS = 20_000L
     const val POLL_MS = 700L
+    const val IDLE_POLL_MS = 2000L
     private val IMAGE = Regex("(?i).*\\.(png|jpe?g)$")
 
     /** The freshest frame (modified within [freshMs] of [now]) or null. The explicit live file wins over any other image. */

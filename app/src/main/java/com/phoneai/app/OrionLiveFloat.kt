@@ -143,7 +143,7 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
                 val bmp = withContext(Dispatchers.IO) { runCatching { android.graphics.BitmapFactory.decodeFile(f.path)?.asImageBitmap() }.getOrNull() }
                 if (bmp != null) { frame = bmp; frameLabel = f.name }
             }
-            delay(OrionLiveFrames.POLL_MS)
+            delay(if (f != null) OrionLiveFrames.POLL_MS else OrionLiveFrames.IDLE_POLL_MS)
         }
     }
     val shape = RoundedCornerShape(18.dp)
