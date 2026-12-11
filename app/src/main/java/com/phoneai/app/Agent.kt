@@ -1375,6 +1375,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     .also { r -> if (OrionReflexion.looksFailed(r)) runCatching { OrionFailureNotes.record(svc, name, r) } }
                     .let { r -> r + OrionKilledScript.hint(name, r) }
                     .let { r -> if (OrionReflexion.looksFailed(r) && !OrionKilledScript.wasKilled(name, r)) r + OrionBlockers.hint(name, r) else r }
+                    .let { r -> if (name in setOf("shell", "bg_job", "python_exec")) runCatching { OrionClaimCheck.annotate(r) }.getOrDefault(r) else r }
                     .let { r -> forecast?.let { OrionForesight.note(it) }?.takeIf { it.isNotBlank() }?.let { r + "\n" + it } ?: r }
             } catch (e: Throwable) {
                 OrionRunLog.finish(stepId, "error: ${e.message ?: e.javaClass.simpleName}", true)
