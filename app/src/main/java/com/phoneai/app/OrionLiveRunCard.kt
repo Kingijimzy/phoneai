@@ -72,6 +72,7 @@ internal fun OrionLiveRunCard(modifier: Modifier = Modifier) {
     // The agenda is stored JSON: read it off the main thread and only every few seconds.
     LaunchedEffect(Unit) {
         while (true) {
+            OrionVisibility.awaitForeground()
             agenda = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching { OrionIntentStore.all(ctx).filter { it.active }.take(4).map { it.title.take(48) + " · " + it.used + "/" + it.budget } }.getOrDefault(emptyList())
             }
@@ -80,6 +81,7 @@ internal fun OrionLiveRunCard(modifier: Modifier = Modifier) {
     }
     LaunchedEffect(Unit) {
         while (true) {
+            OrionVisibility.awaitForeground()
             snap = OrionLiveView.snapshot().copy(agenda = agenda)
             kotlinx.coroutines.delay(if (snap.empty) 1500L else 700L)
         }

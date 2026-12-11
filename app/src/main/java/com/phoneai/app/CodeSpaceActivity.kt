@@ -222,7 +222,7 @@ class CodeSpaceActivity : ComponentActivity() {
         val focusRight = rightSel != null || leftSel == null
         val synced = remember(left, right, refresh) { OrionFolderSync.isSynced(ctx, left, right) }
         // Folders that are synced keep both sides level in the background; also refresh the listing now and then.
-        LaunchedEffect(refresh) { while (true) { kotlinx.coroutines.delay(20_000); if (OrionFolderSync.pairs(ctx).isNotEmpty()) { Thread { OrionFolderSync.syncAll(ctx) }.start(); refresh++ } } }
+        LaunchedEffect(refresh) { while (true) { OrionVisibility.awaitForeground(); kotlinx.coroutines.delay(20_000); if (OrionFolderSync.pairs(ctx).isNotEmpty()) { Thread { OrionFolderSync.syncAll(ctx) }.start(); refresh++ } } }
 
         fun pickLeft(key: String) {
             if (key == "storage" && !allFilesAccess()) {

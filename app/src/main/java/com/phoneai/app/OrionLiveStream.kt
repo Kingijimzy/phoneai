@@ -164,7 +164,7 @@ internal fun OrionLiveStream(status: String, mode: OrbView.Mode, modifier: Modif
     var hud by remember { mutableStateOf(false) }
     var grade by remember { mutableStateOf(OrionConfidence.latest) }
     var reached by remember { mutableStateOf(emptySet<OrionEntityLoop.Stage>()) }
-    LaunchedEffect(Unit) { while (true) { busy = OrionEntityLoop.live?.let { it.endedAt == 0L } == true; reached = OrionEntityLoop.live?.reached.orEmpty(); now = System.currentTimeMillis(); grade = OrionConfidence.latest; kotlinx.coroutines.delay(350L) } }
+    LaunchedEffect(Unit) { while (true) { OrionVisibility.awaitForeground(); busy = OrionEntityLoop.live?.let { it.endedAt == 0L } == true; reached = OrionEntityLoop.live?.reached.orEmpty(); now = System.currentTimeMillis(); grade = OrionConfidence.latest; kotlinx.coroutines.delay(350L) } }
     val steps = OrionRunLog.currentRun()
     val running = steps.lastOrNull { it.status == OrionRunLog.Status.RUNNING }
     val confidence = OrionConfidenceView.label(grade, now)

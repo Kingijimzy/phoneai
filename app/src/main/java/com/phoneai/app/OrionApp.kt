@@ -6,6 +6,7 @@ import android.app.Application
 class OrionApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        runCatching { OrionVisibility.install(this) }
         runCatching { Prefs.loadCustomProviders(this) }
         // Initialize Shizuku binder listeners early; the optional UserService binds only after permission.
         runCatching { OrionShizukuBridge.initialize(this) }

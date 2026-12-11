@@ -136,6 +136,7 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
         OrionLiveFrames.ensureHelper(ws)
         var lastStamp = 0L
         while (true) {
+            OrionVisibility.awaitForeground()
             val f = withContext(Dispatchers.IO) { OrionLiveFrames.newest(ws) }
             if (f == null) { frame = null; frameLabel = "" }
             else if (f.lastModified() != lastStamp) {

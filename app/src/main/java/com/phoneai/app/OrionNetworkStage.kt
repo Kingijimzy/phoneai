@@ -85,7 +85,7 @@ internal fun OrionNetworkStage(
 ) {
     val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(busy) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(if (busy) 300L else 1200L) } }
+    LaunchedEffect(busy) { while (true) { OrionVisibility.awaitForeground(); now = System.currentTimeMillis(); kotlinx.coroutines.delay(if (busy) 300L else 1200L) } }
     val transition = rememberInfiniteTransition(label = "network")
     val driftState = transition.animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart), label = "drift")
     val flowState = transition.animateFloat(0f, 1f, infiniteRepeatable(tween(2000, easing = LinearEasing), RepeatMode.Restart), label = "flow")
