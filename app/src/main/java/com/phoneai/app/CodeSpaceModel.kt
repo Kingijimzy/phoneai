@@ -44,6 +44,14 @@ internal object CodeSpaceModel {
             .sortedByDescending { it.modified }
             .take(limit)
 
+    /** The web page to preview for a selected file or folder: an .html file itself, or a folder's index.html. */
+    fun previewPage(sel: File?): File? = when {
+        sel == null -> null
+        sel.isFile && sel.extension.lowercase() in setOf("html", "htm") -> sel
+        sel.isDirectory -> File(sel, "index.html").takeIf { it.isFile }
+        else -> null
+    }
+
     /** The command that runs [file] (by extension), or null when it is not a runnable script. [guestPath] is the path as the Linux guest sees it. */
     fun runCommand(file: File, guestPath: String): String? {
         val runner = RUNNERS[file.extension.lowercase()] ?: return null

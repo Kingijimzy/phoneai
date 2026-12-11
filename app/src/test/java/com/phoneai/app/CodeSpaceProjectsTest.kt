@@ -22,4 +22,14 @@ class CodeSpaceProjectsTest {
         assertEquals("cd '/workspace/app' && python3 '/workspace/app/main.py'", CodeSpaceModel.runCommand(File("main.py"), "/workspace/app/main.py"))
         assertNull(CodeSpaceModel.runCommand(File("notes.md"), "/workspace/notes.md"))
     }
+
+    @Test fun previewPicksHtmlFileOrFolderIndex() {
+        val root = java.nio.file.Files.createTempDirectory("ws").toFile()
+        val site = File(root, "site").apply { mkdirs() }
+        File(site, "index.html").writeText("<p>hi</p>")
+        assertEquals("index.html", CodeSpaceModel.previewPage(site)?.name)
+        assertEquals("index.html", CodeSpaceModel.previewPage(File(site, "index.html"))?.name)
+        assertNull(CodeSpaceModel.previewPage(root))
+        assertNull(CodeSpaceModel.previewPage(null))
+    }
 }

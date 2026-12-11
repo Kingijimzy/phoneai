@@ -218,6 +218,7 @@ class CodeSpaceActivity : ComponentActivity() {
         var message by remember { mutableStateOf("") }
         var asking by remember { mutableStateOf<String?>(null) }
         var confirmDelete by remember { mutableStateOf(false) }
+        var previewPage by remember { mutableStateOf<File?>(null) }
         var name by remember { mutableStateOf("") }
         val focusRight = rightSel != null || leftSel == null
         val synced = remember(left, right, refresh) { OrionFolderSync.isSynced(ctx, left, right) }
@@ -269,11 +270,12 @@ class CodeSpaceActivity : ComponentActivity() {
                     recent.forEach { p ->
                         Row(
                             Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable { rightKey = "workspace"; right = File(work, p.name); rightSel = null }
+                                .clickable { rightKey = "workspace"; right = File(work, p.name); rightSel = null; OrionProjectContext.set(ctx, p.name); message = "Chat project set to ${p.name}. Orion works in it now." }
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             if (p.active) Text("● ", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
+                            if (OrionProjectContext.get(ctx) == p.name) Text("✓ ", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
                             Text(p.name, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, maxLines = 1)
                         }
                     }
@@ -302,6 +304,8 @@ class CodeSpaceActivity : ComponentActivity() {
                         CodeSpaceModel.runCommand(f, guest)?.let { runInTerminal(it); onTerminal() } ?: run { message = "Not a runnable script (py, sh, js)." }
                     }
                 }, enabled = runnable != null) { Text("Run", fontSize = 12.sp) }
+                val page = CodeSpaceModel.previewPage(if (focusRight) rightSel else leftSel)
+                TextButton(onClick = { previewPage = page }, enabled = page != null) { Text("Preview", fontSize = 12.sp) }
                 Spacer(Modifier.weight(1f))
                 ToolButton(Icons.Rounded.Delete, "Delete", { confirmDelete = true }, enabled = (if (focusRight) rightSel else leftSel) != null, tint = MaterialTheme.colorScheme.error)
             }
@@ -325,6 +329,31 @@ class CodeSpaceActivity : ComponentActivity() {
                 },
                 dismissButton = { TextButton(onClick = { asking = null }) { Text("Cancel") } }
             )
+        }
+        previewPage?.let { page ->
+            androidx.compose.ui.window.Dialog(
+                onDismissRequest = { previewPage = null },
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding()) {
+                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Preview · " + page.parentFile?.name + "/" + page.name, color = MaterialTheme.colorScheme.onBackground, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { previewPage = null }) { Text("Close") }
+                    }
+                    androidx.compose.ui.viewinterop.AndroidView(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        factory = { c ->
+                            android.webkit.WebView(c).apply {
+                                settings.javaScriptEnabled = true
+                                settings.allowFileAccess = true
+                                settings.domStorageEnabled = true
+                                webViewClient = android.webkit.WebViewClient()
+                                loadUrl("file://" + page.absolutePath)
+                            }
+                        }
+                    )
+                }
+            }
         }
         if (confirmDelete) {
             val victim = if (focusRight) rightSel else leftSel

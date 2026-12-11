@@ -119,7 +119,7 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
     LaunchedEffect(busy, runKey) {
         if (busy) alive = true else { delay(OrionLiveFloatPolicy.LINGER_MS); alive = false }
     }
-    if (step == null || !(busy || alive) || closedRun == runKey) return
+    if (step == null || !(busy || alive || OrionWorkers.runningCount() > 0) || closedRun == runKey) return
     val page = if (html != null) shown else if (pinnedRun == runKey && shown.isNotBlank()) shown else null
     val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "dock-pulse").animateFloat(
         initialValue = 0.35f, targetValue = 1f,
@@ -230,7 +230,8 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
             rows.forEach { Text(it, color = OrionUiPalette.text.copy(alpha = .8f), fontSize = 10.sp, lineHeight = 14.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Clip) }
         }
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text("${minOf(done + if (running) 1 else 0, total)}/$total", color = OrionUiPalette.muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            val workerCount = OrionWorkers.runningCount()
+            Text("${minOf(done + if (running) 1 else 0, total)}/$total" + if (workerCount > 0) " · $workerCount worker" + (if (workerCount > 1) "s" else "") else "", color = OrionUiPalette.muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
             Text("Details", color = OrionUiPalette.secondaryText, fontSize = 11.sp, modifier = Modifier.clickable(onClick = onOpen).padding(4.dp))
         }
     }
