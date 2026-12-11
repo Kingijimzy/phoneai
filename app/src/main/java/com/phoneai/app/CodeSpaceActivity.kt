@@ -262,6 +262,23 @@ class CodeSpaceActivity : ComponentActivity() {
                     Text("OPEN", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
+            val recent = remember(refresh, right) { CodeSpaceModel.recentProjects(work) }
+            if (recent.isNotEmpty()) {
+                Text("PROJECTS ORION WORKS ON", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    recent.forEach { p ->
+                        Row(
+                            Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { rightKey = "workspace"; right = File(work, p.name); rightSel = null }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (p.active) Text("● ", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
+                            Text(p.name, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilePane(
                     "This phone", listOf("app" to "App", "storage" to "Storage"), leftKey, ::pickLeft, left, if (leftKey == "storage") storageRoot() else appFilesRoot(),
@@ -278,6 +295,13 @@ class CodeSpaceActivity : ComponentActivity() {
                 TextButton(onClick = { leftSel?.let { message = CodeSpaceModel.copyInto(it, right); refresh++ } }, enabled = leftSel != null) { Text("To workspace →", fontSize = 12.sp) }
                 TextButton(onClick = { rightSel?.let { message = CodeSpaceModel.copyInto(it, left); refresh++ } }, enabled = rightSel != null) { Text("← To phone", fontSize = 12.sp) }
                 TextButton(onClick = { (if (focusRight) rightSel else leftSel)?.takeIf { it.isFile }?.let { openFile(it) } }, enabled = (if (focusRight) rightSel else leftSel)?.isFile == true) { Text("Open", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                val runnable = (if (focusRight) rightSel else leftSel)?.takeIf { it.isFile }
+                TextButton(onClick = {
+                    runnable?.let { f ->
+                        val guest = f.path.replace(work.path, "/workspace")
+                        CodeSpaceModel.runCommand(f, guest)?.let { runInTerminal(it); onTerminal() } ?: run { message = "Not a runnable script (py, sh, js)." }
+                    }
+                }, enabled = runnable != null) { Text("Run", fontSize = 12.sp) }
                 Spacer(Modifier.weight(1f))
                 ToolButton(Icons.Rounded.Delete, "Delete", { confirmDelete = true }, enabled = (if (focusRight) rightSel else leftSel) != null, tint = MaterialTheme.colorScheme.error)
             }
