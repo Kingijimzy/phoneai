@@ -51,6 +51,8 @@ internal object LinuxJobs {
     private fun state(j: Job): String =
         if (j.process.isAlive) "running" else "finished (exit ${runCatching { j.process.exitValue() }.getOrDefault(-1)})"
 
+    fun runningCount(): Int = synchronized(lock) { jobs.values.count { it.process.isAlive } }
+
     fun list(): String = synchronized(lock) {
         if (jobs.isEmpty()) "No background jobs."
         else jobs.values.joinToString("\n") {

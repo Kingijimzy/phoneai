@@ -1,18 +1,26 @@
 package com.phoneai.app
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OrionCapabilityMapTest {
-    @Test fun emptyWhenNothingRegistered() = assertEquals("", OrionCapabilityMap.format(emptyMap()))
+    private fun inputs(peers: List<String> = emptyList()) = OrionCapabilityMap.Inputs(
+        listOf("browser_open", "browser_click", "mcp_call", "shell_run"), 2, 1, peers, 3, "", null)
 
-    @Test fun listsFamiliesWithCountsAndSamples() {
-        val s = OrionCapabilityMap.format(mapOf(
-            "BROWSER" to listOf("browser_click", "open_url"),
-            "TRADING_READONLY" to listOf("a", "b", "c", "d", "e", "f", "g")
-        ))
-        assertTrue(s.contains("- browser (2): browser_click, open_url"))
-        assertTrue(s.contains("- trading readonly (7): a, b, c, d, e, +2 more"))
-        assertTrue(s.contains("capability_load"))
+    @Test fun familiesAreGroupedBiggestFirst() {
+        assertEquals(listOf("browser" to 2, "mcp" to 1, "shell" to 1), OrionCapabilityMap.families(inputs().toolNames))
     }
+
+    @Test fun mapStatesWhatIsRunningAndLinked() {
+        val t = OrionCapabilityMap.render(inputs(listOf("laptop")))
+        assertTrue(t.contains("4 registered"))
+        assertTrue(t.contains("2 worker(s), 1 background job(s)"))
+        assertTrue(t.contains("laptop"))
+        assertTrue(t.contains("Learned skills: 3"))
+    }
+
+    @Test fun noPeersSaysSo() = assertTrue(OrionCapabilityMap.render(inputs()).contains("none paired"))
+
+    @Test fun mapDeclaresItselfGroundTruth() = assertTrue(OrionCapabilityMap.render(inputs()).contains("trust this map"))
 }
