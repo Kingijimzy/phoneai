@@ -46,6 +46,43 @@ internal object OrionSkillLearner {
         return Verdict(sig, count, count >= 2)
     }
 
+    /**
+     * Skill evolution v2: the same sequence of tools with different arguments is still one skill. [slots] lists which
+     * arguments changed between runs ("step:key"); those are the parts to fill from the new request, the rest stay fixed.
+     */
+    data class Pattern(val shape: String, val n: Int, val last: List<JSONObject>, val slots: Set<String>) {
+        val learned: Boolean get() = n >= 2
+        fun describe(): String = shape.replace(">", " → ") + if (slots.isEmpty()) "" else " (vary: " + slots.sorted().joinToString(", ") + ")"
+    }
+
+    fun shape(steps: List<Step>) = steps.joinToString(">") { it.tool }
+
+    /** Pure: fold this run into the previous pattern for the same kind of request. A different tool sequence starts over. */
+    fun evolve(prev: Pattern?, steps: List<Step>): Pattern? {
+        if (steps.size !in 2..10) return null
+        val sh = shape(steps)
+        val args = steps.map { it.args }
+        if (prev == null || prev.shape != sh) return Pattern(sh, 1, args, emptySet())
+        val slots = prev.slots.toMutableSet()
+        steps.forEachIndexed { i, st ->
+            val before = prev.last.getOrNull(i) ?: return@forEachIndexed
+            val keys = before.keys().asSequence().toSet() + st.args.keys().asSequence().toSet()
+            keys.filter { before.opt(it)?.toString() != st.args.opt(it)?.toString() }.forEach { slots.add("${i + 1}:$it") }
+        }
+        return Pattern(sh, prev.n + 1, args, slots)
+    }
+
+    private fun savePattern(c: Context, gist: String, p: Pattern) {
+        prefs(c).edit().putString("pattern:$gist", JSONObject().put("shape", p.shape).put("n", p.n)
+            .put("last", JSONArray(p.last)).put("slots", JSONArray(p.slots.toList())).toString()).apply()
+    }
+
+    private fun loadPattern(raw: String?): Pattern? = runCatching {
+        val o = JSONObject(raw ?: return null)
+        val last = o.getJSONArray("last"); val sl = o.getJSONArray("slots")
+        Pattern(o.getString("shape"), o.getInt("n"), (0 until last.length()).map { last.getJSONObject(it) }, (0 until sl.length()).map { sl.getString(it) }.toSet())
+    }.getOrNull()
+
     private fun prefs(c: Context) = c.getSharedPreferences("orion_skill_learner", Context.MODE_PRIVATE)
 
     /** Call after a run that had no failures. Returns the macro name when a skill was just learned. */
@@ -55,6 +92,7 @@ internal object OrionSkillLearner {
         val steps = clean(ran)
         if (steps.size != ran.size) return null // part of the run was not safe to replay: learn nothing from it
         val prev = runCatching { JSONObject(prefs(c).getString(gist, null) ?: "") }.getOrNull()
+        evolve(loadPattern(prefs(c).getString("pattern:$gist", null)), steps)?.let { savePattern(c, gist, it) }
         val v = judge(prev?.optString("sig"), prev?.optInt("n") ?: 0, steps) ?: return null
         prefs(c).edit().putString(gist, JSONObject().put("sig", v.signature).put("n", v.count).toString()).apply()
         if (!v.promote) return null
@@ -70,8 +108,19 @@ internal object OrionSkillLearner {
         if (gist.isBlank()) return ""
         val match = runCatching { MacroStore.names(c) }.getOrDefault(emptyList())
             .filter { it.startsWith(PREFIX) }
-            .firstOrNull { MemoryRanking.similarity(it.removePrefix(PREFIX).trim(), gist) >= 0.6 } ?: return ""
+            .firstOrNull { MemoryRanking.similarity(it.removePrefix(PREFIX).trim(), gist) >= 0.6 } ?: return patternHint(c, gist)
         return "KNOWN SKILL: I have done this kind of task the same way twice and it worked. Run macro_run \"$match\" first and verify the result; " +
             "if a step fails, do the task normally and say what changed."
+    }
+
+    /** A learned pattern (same tools, different arguments) for a request like this one, as a prompt line. */
+    private fun patternHint(c: Context, gist: String): String {
+        val best = prefs(c).all.entries.asSequence()
+            .filter { it.key.startsWith("pattern:") }
+            .mapNotNull { e -> loadPattern(e.value as? String)?.takeIf { it.learned }?.let { p -> Triple(MemoryRanking.similarity(e.key.removePrefix("pattern:"), gist), p, e.key) } }
+            .filter { it.first >= 0.6 }
+            .maxByOrNull { it.first } ?: return ""
+        return "KNOWN PATTERN: tasks like this worked ${best.second.n} times with this tool order: ${best.second.describe()}. " +
+            "Follow that order, fill the varying arguments from this request, and verify the result; change course if a step fails."
     }
 }

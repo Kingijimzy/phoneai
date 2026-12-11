@@ -46,3 +46,26 @@ class OrionSkillLearnerTest {
         assertFalse(m.getJSONObject(0).has("dependsOn"))
     }
 }
+
+class OrionSkillPatternTest {
+    private fun st(tool: String, k: String, v: String) = OrionSkillLearner.Step(tool, org.json.JSONObject().put(k, v))
+
+    @Test fun sameToolsDifferentArgsBecomeOnePatternWithSlots() {
+        val first = OrionSkillLearner.evolve(null, listOf(st("web_search", "query", "a"), st("fetch_url", "url", "x")))!!
+        assertEquals(1, first.n)
+        val second = OrionSkillLearner.evolve(first, listOf(st("web_search", "query", "b"), st("fetch_url", "url", "x")))!!
+        assertEquals(2, second.n)
+        assertEquals(setOf("1:query"), second.slots)
+        assertTrue(second.learned)
+    }
+
+    @Test fun differentToolOrderStartsOver() {
+        val first = OrionSkillLearner.evolve(null, listOf(st("a", "k", "1"), st("b", "k", "1")))!!
+        val other = OrionSkillLearner.evolve(first, listOf(st("b", "k", "1"), st("a", "k", "1")))!!
+        assertEquals(1, other.n)
+    }
+
+    @Test fun tooShortRunsAreIgnored() {
+        assertEquals(null, OrionSkillLearner.evolve(null, listOf(st("a", "k", "1"))))
+    }
+}
