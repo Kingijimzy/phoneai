@@ -127,6 +127,7 @@ internal object DeviceOperationRouter {
             val bytes = android.util.Base64.decode(result.removePrefix("jpg:"), android.util.Base64.DEFAULT)
             val dir = java.io.File(app.filesDir, "orion-python/workspace").apply { mkdirs() }
             java.io.File(dir, "side_screen.jpg").writeBytes(bytes)
+            OrionLiveFrames.publish(dir, bytes)
             "side screen frame saved as side_screen.jpg (${OrionSideScreenPolicy.WIDTH}x${OrionSideScreenPolicy.HEIGHT}); call look {question, path: \"side_screen.jpg\"} to see it"
         }.getOrElse { "error: could not save the side-screen frame (" + it.javaClass.simpleName + ")" }
     }

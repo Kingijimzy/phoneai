@@ -24,7 +24,10 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -125,6 +128,24 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
         ),
         label = "dock-pulse-alpha"
     )
+    val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    var frame by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var frameLabel by remember { mutableStateOf("") }
+    LaunchedEffect(busy, alive) {
+        val ws = ShellRunner.workspace(appCtx)
+        OrionLiveFrames.ensureHelper(ws)
+        var lastStamp = 0L
+        while (true) {
+            val f = withContext(Dispatchers.IO) { OrionLiveFrames.newest(ws) }
+            if (f == null) { frame = null; frameLabel = "" }
+            else if (f.lastModified() != lastStamp) {
+                lastStamp = f.lastModified()
+                val bmp = withContext(Dispatchers.IO) { runCatching { android.graphics.BitmapFactory.decodeFile(f.path)?.asImageBitmap() }.getOrNull() }
+                if (bmp != null) { frame = bmp; frameLabel = f.name }
+            }
+            delay(OrionLiveFrames.POLL_MS)
+        }
+    }
     val shape = RoundedCornerShape(18.dp)
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -170,7 +191,15 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
             Text("✕", color = OrionUiPalette.muted, fontSize = 14.sp, modifier = Modifier.clickable { closedRun = runKey }.padding(horizontal = 6.dp))
         }
         val liveSite = if (page == null) (site ?: shownSite.takeIf { it.isNotBlank() && sitePinnedRun == runKey }) else null
-        if (page != null) {
+        val liveFrame = frame
+        if (liveFrame != null) {
+            Box(Modifier.fillMaxWidth().height(previewHeight).clip(RoundedCornerShape(10.dp)).background(androidx.compose.ui.graphics.Color.Black)) {
+                androidx.compose.foundation.Image(liveFrame, contentDescription = "live view", contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                Text("● LIVE", color = androidx.compose.ui.graphics.Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(androidx.compose.ui.Alignment.TopStart).padding(6.dp)
+                        .background(androidx.compose.ui.graphics.Color(0x99000000), RoundedCornerShape(6.dp)).padding(horizontal = 5.dp, vertical = 2.dp))
+            }
+        } else if (page != null) {
             Box(Modifier.fillMaxWidth().height(previewHeight).clip(RoundedCornerShape(10.dp))) { OrionLivePage(page, Modifier.fillMaxSize()) }
         } else if (liveSite != null) {
             Box(Modifier.fillMaxWidth().height(previewHeight).clip(RoundedCornerShape(10.dp))) { OrionLivePage("", Modifier.fillMaxSize(), url = liveSite) }
