@@ -29,7 +29,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** What kind of work a step is, so the live card can show it instead of raw text. Pure, so it is testable. */
-object OrionLiveScene {
+internal object OrionLiveScene {
     enum class Kind { SEARCH, READ, FILES, SHELL, THINK }
     data class Scene(val kind: Kind, val verb: String, val chips: List<String>)
 
