@@ -162,6 +162,9 @@ internal fun OrionWorkstage(onClose: () -> Unit) {
                             Text("$ " + s.detail.ifBlank { s.title }.take(300), color = OrionStageStyle.cyan, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                             s.output.lines().forEach { l ->
                                 Text(l, color = if (OrionTerminalText.isError(l)) OrionStageStyle.error else OrionStageStyle.text.copy(alpha = .85f), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                                OrionLogExplain.explain(l)?.let { why ->
+                                    Text("   ↳ " + why, color = OrionStageStyle.cyan.copy(alpha = .8f), fontSize = 10.sp)
+                                }
                             }
                         }
                     }

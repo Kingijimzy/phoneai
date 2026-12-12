@@ -23,3 +23,19 @@ class OrionWorkstageTest {
         assertFalse(OrionTerminalText.isError("12 files copied"))
     }
 }
+
+class OrionLogExplainTest {
+    @Test fun portInUseIsExplained() =
+        assertTrue(OrionLogExplain.explain("OSError: [Errno 98] Address already in use")!!.contains("port"))
+
+    @Test fun missingCommandIsExplained() =
+        assertTrue(OrionLogExplain.explain("bash: node: command not found")!!.contains("not installed"))
+
+    @Test fun ordinaryOutputHasNoExplanation() = org.junit.Assert.assertNull(OrionLogExplain.explain("12 files copied"))
+
+    @Test fun selfCheckScriptIsShipped() {
+        val ws = java.nio.file.Files.createTempDirectory("ws").toFile()
+        OrionLiveFrames.ensureHelper(ws)
+        assertTrue(java.io.File(ws, "orion_selfcheck.sh").readText().contains("PASS"))
+    }
+}
