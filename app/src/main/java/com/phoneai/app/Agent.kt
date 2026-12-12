@@ -1175,6 +1175,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
     }
 
     private fun runConversationBody(input: String) {
+        OrionSelfWatch.reset()
         if (!OrionMasterControl.isEnabled(svc)) {
             ui.say("Orion is shut down. Start the brain from the Soul Engine command center before sending another request.")
             return
@@ -1376,6 +1377,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     .let { r -> r + OrionKilledScript.hint(name, r) }
                     .let { r -> if (OrionReflexion.looksFailed(r) && !OrionKilledScript.wasKilled(name, r)) r + OrionBlockers.hint(name, r) else r }
                     .let { r -> if (name in setOf("shell", "bg_job", "python_exec")) runCatching { OrionPortCheck.annotate(r) }.getOrDefault(r) else r }
+                    .let { r -> runCatching { OrionSelfWatch.note(name, args.toString(), r) }.getOrDefault("").let { n -> if (n.isEmpty()) r else r + "\n" + n } }
                     .let { r -> forecast?.let { OrionForesight.note(it) }?.takeIf { it.isNotBlank() }?.let { r + "\n" + it } ?: r }
             } catch (e: Throwable) {
                 OrionRunLog.finish(stepId, "error: ${e.message ?: e.javaClass.simpleName}", true)
