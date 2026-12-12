@@ -68,7 +68,7 @@ class OrionExplorationLedgerTest {
 
     @Test
     fun usingAToolMovesItOffTheUntouchedList() {
-        assertTrue(getClass().name, OrionExplorationLedger.count(context, "definitely_never_run") == 0)
+        assertEquals(0, OrionExplorationLedger.count(context, "definitely_never_run"))
         val before = OrionExplorationLedger.count(context, "shell")
         OrionExplorationLedger.note(context, "shell")
         assertEquals(before + 1, OrionExplorationLedger.count(context, "shell"))
