@@ -25,7 +25,7 @@ class OrionFixMemoryTest {
     @Test fun lateRecoveryIsNotAttributed() {
         val t = tracker()
         t.step("shell", "a", true, "network is unreachable now")
-        repeat(5) { t.step("read", "x", false, "") }
+        repeat(5) { t.step("shell", "ok", false, "") }
         t.step("web_fetch", "y", false, "")
         assertEquals("", t.step("shell", "a", true, "network is unreachable now"))
     }

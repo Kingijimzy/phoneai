@@ -14,7 +14,7 @@ class OrionDelegationTest {
         assertTrue(n.contains("round 4"))
         assertTrue(n.contains("3 of 3"))
         assertTrue(n.contains("spawn_worker"))
-        assertTrue(n.contains("your call"))
+        assertTrue(n.contains("Only if it actually helps"))
     }
 
     @Test fun silentOnceHeHasDelegated() =
