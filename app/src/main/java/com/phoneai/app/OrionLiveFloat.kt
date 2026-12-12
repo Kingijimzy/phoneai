@@ -242,6 +242,17 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
             val rows = if (lines.isEmpty()) listOf("$ " + step.tool) else lines
             rows.forEach { Text(it, color = OrionUiPalette.text.copy(alpha = .8f), fontSize = 10.sp, lineHeight = 14.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Clip) }
         }
+        // The boss's view: who is working on which part right now, and what is waiting for a free slot.
+        var crewTick by remember { mutableStateOf(0) }
+        LaunchedEffect(Unit) { while (true) { OrionVisibility.awaitForeground(); delay(2000); crewTick++ } }
+        val crew = remember(crewTick) { OrionWorkers.running().take(3) }
+        val waiting = remember(crewTick) { OrionForeman.queued() }
+        if (crew.isNotEmpty() || waiting > 0) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            crew.forEach { j ->
+                Text("● " + j.label.take(32) + " · " + j.steps + " steps", color = OrionUiPalette.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (waiting > 0) Text("+ $waiting waiting for a free slot", color = OrionUiPalette.muted, fontSize = 10.sp, maxLines = 1)
+        }
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             val workerCount = OrionWorkers.runningCount()
             Text("${minOf(done + if (running) 1 else 0, total)}/$total" + if (workerCount > 0) " · $workerCount worker" + (if (workerCount > 1) "s" else "") else "", color = OrionUiPalette.muted, fontSize = 11.sp, modifier = Modifier.weight(1f))

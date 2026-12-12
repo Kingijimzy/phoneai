@@ -1301,7 +1301,9 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
         val messages = JSONArray().put(msg("system", finalSystem))
         val from = 0
         for (i in from until chatHist.length()) messages.put(chatHist.getJSONObject(i))
-        messages.put(msg("user", command))
+        // Boss mode: a clearly multi-part request is split into workers by the app; the brain is told to watch and verify.
+        val foremanNote = if (background) "" else runCatching { OrionForeman.begin(svc, command) }.getOrDefault("")
+        messages.put(msg("user", if (foremanNote.isBlank()) command else command + "\n\n" + foremanNote))
         runCatching { OrionRules.learn(svc, command) }
         val runawayStream = java.util.concurrent.atomic.AtomicBoolean(false)
         val streamWatch = HermesRepetitionGuard.RunawayStreamWatch()
@@ -1828,6 +1830,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 lesson = "Check what was left half-done before continuing; do not assume it finished.", verified = false)
         }
         OrionStopSignal.request()
+        if (!background) OrionForeman.clear()
         researchCancelled.set(true)
         commandNim.cancel()
         talkNim.cancel()
