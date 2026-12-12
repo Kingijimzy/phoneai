@@ -74,18 +74,27 @@ internal object OrionSovereignGuard {
         return out.toString()
     }
 
-    /** Pure: payloads a shell interpreter was asked to run, in order. */
+    /** Pure: payloads an interpreter or root shell was asked to run, in order. */
     fun shellPayloads(command: String): List<String> {
         val out = ArrayList<String>()
         // The option that carries the program can be bundled: -c, -lc, -ec and friends all mean "run this string".
-        val re = Regex("""\b(?:sh|bash|dash|zsh|ash)\b[^|;&]*?\s-[a-z]*c\s+(['"])(.*?)\1""", RegexOption.DOT_MATCHES_ALL)
-        for (m in re.findAll(command)) out += m.groupValues[2]
+        // su is included because `su -c '...'` runs the string as root, which is a way to run a held command.
+        val interpreter = Regex("""\b(?:sh|bash|dash|zsh|ash|su)\b[^|;&]*?\s-[a-z]*c\s+(['"])(.*?)\1""", RegexOption.DOT_MATCHES_ALL)
+        for (m in interpreter.findAll(command)) out += m.groupValues[2]
+        // eval takes the string directly, with no option letter.
+        val eval = Regex("""\beval\s+(['"])(.*?)\1""", RegexOption.DOT_MATCHES_ALL)
+        for (m in eval.findAll(command)) out += m.groupValues[2]
         return out
     }
 
     private fun judgePlain(c: String): Decision {
         if (c.isBlank()) return ALLOW
         val lower = c.lowercase()
+
+        // `git push --mirror` makes the remote match the local repo exactly, deleting any ref that is not here.
+        if (Regex("""\bgit\s+push\b[^|;&]*--mirror\b""").containsMatchIn(lower)) {
+            return Decision(Verdict.HOLD, Irreversible.DESTRUCTIVE_GIT, "mirroring a push deletes remote refs that are not local")
+        }
 
         // History rewriting or remote destruction.
         val rewrites = Regex("""\bpush\b[^|;&]*(--force\b|--force-with-lease\b|\s-f\b)""").containsMatchIn(lower) ||
@@ -105,7 +114,9 @@ internal object OrionSovereignGuard {
         // thing remotely and cannot be quietly undone.
         if (Regex("""\bgh\s+pr\s+merge\b""").containsMatchIn(lower) ||
             Regex("""/pulls/\d+/merge\b""").containsMatchIn(lower) ||
-            Regex("""\bgit\s+push\b[^|;&]*[/\s:](main|master)(?![\w-])""").containsMatchIn(lower)
+            Regex("""\bgit\s+push\b[^|;&]*[/\s:](main|master)(?![\w-])""").containsMatchIn(lower) ||
+            // --all publishes every local branch, so it lands main without naming it.
+            Regex("""\bgit\s+push\b[^|;&]*--all\b""").containsMatchIn(lower)
         ) {
             return Decision(Verdict.HOLD, Irreversible.MERGE_TO_MAIN, "this puts commits on the shared main branch")
         }

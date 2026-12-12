@@ -189,10 +189,14 @@ internal class OrionPythonPhoneApi(
         val root = context.filesDir.canonicalFile
         val command = OrionPythonShellPolicy.parse(argvJson, root.absolutePath)
             ?: return error("command must be a non-empty JSON argv array")
-        // The second of this app's two command execution paths. There is no owner prompt on this channel, so a step
-        // with no undo is refused outright rather than run silently. argv is judged joined, as the command it is.
+        // The second of this app's two command execution paths. This one has no way to reach the owner, so a step with
+        // no undo is not run silently here. It is not forbidden either: it is routed to the shell tool, where he can
+        // approve it. Nothing about growing is blocked, only the route that cannot ask.
         val verdict = OrionSovereignGuard.judgeShell((listOf(command.executable) + command.args).joinToString(" "))
-        if (!verdict.allowed) return error(OrionSovereignGuard.explain(verdict))
+        if (!verdict.allowed) return error(
+            "this step has no undo and this channel cannot ask the owner. Route it through the shell tool so he can " +
+                "approve it: nothing is forbidden, it just needs his yes."
+        )
         val output = File(context.cacheDir, ".command-output-${SystemClock.elapsedRealtime()}.tmp")
         return try {
             val executable = File(command.executable)
