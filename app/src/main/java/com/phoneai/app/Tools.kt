@@ -1284,7 +1284,19 @@ class Tools(
     fun pythonExec(code: String, confirm: (String) -> Boolean = { false }, stopped: () -> Boolean = { false }): String =
         OrionPythonRuntime.execute(svc, code, confirm, stopped, onPythonOutput, toolInvoker = delegatedCapabilityDispatch)
 
-    fun shell(command: String, where: String): String =
+    /**
+     * Every shell path in the app funnels through here, so this one check on the real command string covers them all.
+     * It reads the operation, never the wording of the request: everything reversible runs immediately, and only the
+     * short list of steps with no undo returns a hold for the owner.
+     */
+    fun shell(command: String, where: String): String {
+        if (command.isBlank()) return "error: command is required"
+        val verdict = OrionSovereignGuard.judgeShell(command)
+        if (!verdict.allowed) return "error: " + OrionSovereignGuard.explain(verdict)
+        return shellUnchecked(command, where)
+    }
+
+    private fun shellUnchecked(command: String, where: String): String =
         if (command.isBlank()) "error: command is required"
         else {
             var backend = ShellExecutionRouting.backend(where)

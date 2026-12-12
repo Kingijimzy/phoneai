@@ -431,6 +431,10 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
     private val progress = OrionProgressTracker()
     // nanoMuse-derived sliding-window detector; one instance per Agent conversation.
     private val toolLoopDetector = ToolLoopDetector()
+    // The same observation, said usefully: names the wall and the routes not yet tried instead of only stopping the call.
+    private var loopInsight = OrionLoopInsight.EMPTY
+    private var lastCallKey = ""
+    private var loopScope = ""
     private val pythonExecutor = OrionPythonCapabilityExecutor(svc, tools)
     private val taskProofs = AgentHooks.ProofRecorder()
     @Volatile private var currentTask = ""
@@ -972,6 +976,29 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
             tool, loopParams(args), verifiedResult,
             errorMessage = if (verifiedResult.trimStart().startsWith("error", ignoreCase = true)) verifiedResult else null
         )
+        // Record the capability as touched, and fold this outcome into the stuck-shape. Both are bookkeeping:
+        // neither can fail a tool call, and neither decides anything on its own.
+        runCatching { OrionExplorationLedger.note(svc, tool) }
+        runCatching {
+            // A new task starts a fresh stuck-shape; repeats from the previous request must not read as a loop.
+            if (currentTask != loopScope) {
+                loopScope = currentTask
+                loopInsight = OrionLoopInsight.EMPTY
+                lastCallKey = ""
+            }
+            val callKey = tool + "|" + loopParams(args).toString().take(300)
+            val errored = verifiedResult.trimStart().startsWith("error", ignoreCase = true)
+            val moved = if (errored) false else null
+            val next = OrionLoopInsight.observe(loopInsight, lastCallKey, callKey, errored, moved)
+            val line = OrionLoopInsight.render(
+                next,
+                wall = if (errored) verifiedResult.lines().firstOrNull { it.isNotBlank() }?.take(160).orEmpty() else "",
+                untouched = OrionExplorationLedger.untouched(svc)
+            )
+            loopInsight = next
+            lastCallKey = callKey
+            if (line.isNotBlank()) verifiedResult += "\n" + line
+        }
         if (loopRecord.level == Level.WARNING && !loopRecord.message.isNullOrBlank()) {
             verifiedResult += "\n" + loopRecord.message
         }
@@ -1067,7 +1094,9 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         val fullPrime = OrionPrimeDirective.contextBlock()
         val lean = OrionLean.enabled(svc)
         val identity = OrionPromptComposer.identity(
-            prime = if (lean) OrionLean.PRIME + "\n\n" + OrionApprovalMatrix.promptBlock() else fullPrime,
+            // Lean mode carries the checkable approval matrix up front and nothing else: the charter goes last
+            // instead, where it reads as the final word rather than as one more rule among many.
+            prime = if (lean) OrionApprovalMatrix.promptBlock() else fullPrime,
             core = if (lean) "" else OrionPersona.CORE,
             character = if (lean) OrionLean.character(svc, OrionMindStore.character(svc)) else OrionMindStore.character(svc),
             ownerRules = OrionMindStore.rulesBlock(svc),
@@ -1085,7 +1114,9 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
             OrionReasoningEffort.promptBlock(svc) +
             OrionPresence.promptBlock(svc) +
             OrionSelfMap.build(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
-            "\n\n" + ToolRegistry.leanPromptSection(q, ToolGate.statusFor(svc)) + OrionWorkspaceMatrix.promptBlock(OrionWorkspaceMatrix.current(svc)).let { if (it.isBlank()) "" else "\n\n" + it } + capabilityGap.let { if (it.isBlank()) "" else "\n\n" + it } + skillOffer.let { if (it.isBlank()) "" else "\n\n" + it } + OrionCoordinator.summary().let { if (it.isBlank()) "" else "\n\n" + it } + OrionExperience.requestBlock(svc, q).let { if (it.isBlank()) "" else "\n\n" + it } + OrionRules.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } + OrionMemoryCompactor.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } + "\n\n" + OrionMase.block(svc) + "\n\n" + OrionIdentity.LOCK + (if (Prefs.voice(svc)) "\n\nVOICE: your words are spoken aloud as you write them. Open with one short, natural spoken line (what you are about to do or your immediate reaction) before any tool call, speak like a person (warm, dry humour when it fits, your own view), keep spoken parts plain sentences without markdown, and put code, tables and long data in tool calls or fenced blocks, which are never read out." else "") + "\n"
+            OrionSovereignIntent.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
+            OrionExplorationLedger.text(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
+            "\n\n" + ToolRegistry.leanPromptSection(q, ToolGate.statusFor(svc)) + OrionWorkspaceMatrix.promptBlock(OrionWorkspaceMatrix.current(svc)).let { if (it.isBlank()) "" else "\n\n" + it } + capabilityGap.let { if (it.isBlank()) "" else "\n\n" + it } + skillOffer.let { if (it.isBlank()) "" else "\n\n" + it } + OrionCoordinator.summary().let { if (it.isBlank()) "" else "\n\n" + it } + OrionExperience.requestBlock(svc, q).let { if (it.isBlank()) "" else "\n\n" + it } + OrionRules.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } + OrionMemoryCompactor.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } + "\n\n" + OrionMase.block(svc) + "\n\n" + (if (lean) OrionCharter.block() else OrionIdentity.LOCK) + (if (Prefs.voice(svc)) "\n\nVOICE: your words are spoken aloud as you write them. Open with one short, natural spoken line (what you are about to do or your immediate reaction) before any tool call, speak like a person (warm, dry humour when it fits, your own view), keep spoken parts plain sentences without markdown, and put code, tables and long data in tool calls or fenced blocks, which are never read out." else "") + "\n"
     }
 
     /**

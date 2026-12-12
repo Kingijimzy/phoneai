@@ -40,14 +40,22 @@ internal object OrionFixMemory {
         private var failedSig: String? = null
         private var failedTool: String? = null
         private var since = 0
+        // A fix is only worth offering while it is still close to the failure it answered. Without this, a step
+        // that merely happened to succeed once gets credited forever, and an unrelated later success is handed
+        // back as "this fixed it" for an error it never touched.
+        private var clock = 0
+        private val storedAt = HashMap<String, Int>()
 
         /** Returns a hint to append to a failed result when a stored fix matches; stores a new fix when a step recovers. */
         fun step(tool: String, argsSummary: String, failed: Boolean, errorLine: String): String {
+            clock++
             if (failed) {
                 val sig = signature(tool, errorLine)
                 failedSig = sig; failedTool = tool; since = 0
                 val known = store.get(sig)?.substringAfter('|')
-                return if (known.isNullOrBlank()) "" else "\n[FIX MEMORY] this same error was fixed before by: $known. Try that first."
+                val fixedAt = storedAt[sig]
+                val stale = fixedAt != null && clock - fixedAt > WINDOW
+                return if (known.isNullOrBlank() || stale) "" else "\n[FIX MEMORY] this same error was fixed before by: $known. Try that first."
             }
             val sig = failedSig ?: return ""
             since++
@@ -55,6 +63,7 @@ internal object OrionFixMemory {
             if (tool == failedTool) return ""   // the same tool working again is not a different fix
             if (store.size() >= MAX_FIXES) store.dropOldest()
             store.put(sig, tool + " " + argsSummary.take(120))
+            storedAt[sig] = clock
             failedSig = null
             return ""
         }
