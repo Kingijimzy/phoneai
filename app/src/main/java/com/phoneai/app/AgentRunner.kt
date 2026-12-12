@@ -7,7 +7,12 @@ import java.util.Locale
 
 /** Runs one turn for a specialist agent. Blocking (network); call from a background thread. */
 object AgentRunner {
-    class Turn(val role: String, val text: String)
+    /**
+     * One recorded exchange. [at] is when it happened; it defaults to 0 so conversations saved before the
+     * field existed still load — an unknown time is left unknown and gets no day rule rather than a date
+     * invented at read time.
+     */
+    class Turn(val role: String, val text: String, val at: Long = 0L)
 
     private fun looksLikeSetupRequest(text: String): Boolean =
         Regex("(?i)\\b(find|look|scan|search|any|show|give)\\b.*\\b(setups?|trades?|entries|opportunit)").containsMatchIn(text)

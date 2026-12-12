@@ -36,7 +36,7 @@ object OrionSpokenLine {
         "say one sentence about the outcome and point to the screen, for example that the details are on screen. " +
         "No greeting or sign-off unless this is clearly the start or end of the conversation. No emoji, no stage directions, no markdown. " +
         "Sound alive: react to what Kingi actually said before the answer (a laugh, a tease, a beat of sympathy, a quick \"hm, good one\"), keep a dry, warm sense of humour when the mood is calm and drop it when he is stressed, vary how you open so you never repeat yourself, and let a short thought show when the question is hard. Speak the way a friend talks: fragments are fine. " +
-        "Use commas and short sentences for rhythm. Ask a question only if it helps. Do not announce what you are about to say. " +
+        "Use commas and short sentences for rhythm; a small opener such as \"Hmm,\" or \"Oh,\" or \"Heh.\" before the point, and an ellipsis when you are thinking, give the voice its weight. Ask a question only if it helps. Do not announce what you are about to say. " +
         "Never claim anything the written reply does not confirm. If nothing is worth saying aloud, return {\"say\":\"\",\"mood\":\"neutral\"}."
 
     fun userMessage(written: String, heard: String, recentContext: String = ""): String =
@@ -95,19 +95,35 @@ object OrionSpokenLine {
     internal fun splitSentences(text: String): List<String> =
         text.split(Regex("(?<=[.!?…])\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
 
-    /** Turns a line into per-sentence pace and breathing room. [baseRate] is the owner's chosen speech rate. */
+    private val opener = Regex("^((?:hm+|h+m+|heh|ha(?:ha)+|oh|ah|aw+|well|okay|ok|so|right|yeah|wow)[,.…!]+|\\.{3})\\s+", RegexOption.IGNORE_CASE)
+
+    /**
+     * Turns a line into beats: pace, breathing room and weight per phrase. A small opener ("Hmm,", "Oh,", "Heh.")
+     * becomes its own slower beat with a held pause, a trailing "…" lingers, "!" lifts the pace and "?" slows it,
+     * so a flat engine still gets the rise, hold and fall of speech. [baseRate] is the owner's chosen speech rate.
+     */
     fun plan(line: Line, baseRate: Float = 1f): List<Chunk> {
-        val sentences = splitSentences(line.text)
+        val sentences = splitSentences(OrionStickers.strip(line.text))
         if (sentences.isEmpty()) return emptyList()
-        return sentences.mapIndexed { i, s ->
+        val out = ArrayList<Chunk>()
+        sentences.forEachIndexed { i, original ->
+            val last = i == sentences.lastIndex
+            var s = original
+            val m = opener.find(s)
+            if (m != null && s.length > m.value.length) {
+                out.add(Chunk(m.groupValues[1].trimEnd('.', '…', ',').let { if (it.isBlank()) "Hmm" else it } + ",", (baseRate * line.mood.speed * 0.82f).coerceIn(0.75f, 1.25f), 340))
+                s = s.substring(m.value.length).trim()
+            }
             val words = s.split(Regex("\\s+")).size
             var speed = baseRate * line.mood.speed
             var pause = line.mood.pauseMs
-            val last = i == sentences.lastIndex
             if (s.endsWith("?")) { speed *= 0.97f; pause += 80 }
+            if (s.endsWith("!")) { speed *= 1.05f; pause = (pause * 0.85f).toInt() }
+            if (s.endsWith("…") || s.endsWith("...")) { speed *= 0.9f; pause += 260 }
             if (words <= 3) pause = (pause * 0.6f).toInt()
             if (last) speed *= 0.97f
-            Chunk(s, speed.coerceIn(0.75f, 1.25f), if (last) 0 else pause)
+            out.add(Chunk(s, speed.coerceIn(0.75f, 1.25f), if (last) 0 else pause))
         }
+        return out
     }
 }

@@ -31,9 +31,10 @@ internal object OrionLiveView {
         val missions: List<String>,
         val workers: List<String>,
         val steps: List<String>,
-        val busy: Boolean
+        val busy: Boolean,
+        val agenda: List<String> = emptyList()
     ) {
-        val empty: Boolean get() = !busy && missions.isEmpty() && workers.isEmpty()
+        val empty: Boolean get() = !busy && missions.isEmpty() && workers.isEmpty() && agenda.isEmpty()
     }
 
     /** Pure so it can be tested: no Android, no clock. */
@@ -65,11 +66,24 @@ internal object OrionLiveView {
 /** A card that updates in place while Orion works, so everything it does can be watched without opening another page. */
 @Composable
 internal fun OrionLiveRunCard(modifier: Modifier = Modifier) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     var snap by remember { mutableStateOf(OrionLiveView.snapshot()) }
+    var agenda by remember { mutableStateOf(emptyList<String>()) }
+    // The agenda is stored JSON: read it off the main thread and only every few seconds.
     LaunchedEffect(Unit) {
         while (true) {
-            snap = OrionLiveView.snapshot()
-            kotlinx.coroutines.delay(if (snap.empty) 1500L else 600L)
+            OrionVisibility.awaitForeground()
+            agenda = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { OrionIntentStore.all(ctx).filter { it.active }.take(4).map { it.title.take(48) + " · " + it.used + "/" + it.budget } }.getOrDefault(emptyList())
+            }
+            kotlinx.coroutines.delay(4000L)
+        }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            OrionVisibility.awaitForeground()
+            snap = OrionLiveView.snapshot().copy(agenda = agenda)
+            kotlinx.coroutines.delay(if (snap.empty) 1500L else 700L)
         }
     }
     if (snap.empty) return
@@ -87,6 +101,7 @@ internal fun OrionLiveRunCard(modifier: Modifier = Modifier) {
         }
         snap.steps.forEach { Text(it, color = OrionUiPalette.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         snap.missions.forEach { Text("mission · $it", color = OrionUiPalette.secondaryText, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        snap.agenda.forEach { Text("agenda · $it", color = OrionUiPalette.secondaryText, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         snap.workers.forEach { Text("worker · $it", color = OrionUiPalette.secondaryText, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }

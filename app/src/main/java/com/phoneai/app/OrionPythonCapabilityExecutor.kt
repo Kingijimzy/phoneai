@@ -122,17 +122,33 @@ internal class OrionPythonCapabilityExecutor(
             if (tested.startsWith("error")) return "FORGE STOPPED at test. $tested"
         } else {
             if (stopped()) return "error: task stopped before the forge run."
-            val reply = extensionSandbox.execute(extension, input, emptySet())
+            val reply = OrionPythonRuntime.withStop(stopped) { extensionSandbox.execute(extension, input, emptySet()) }
             if (!reply.optBoolean("ok", false)) {
                 return "FORGE STOPPED: the first run of $id failed: " + reply.optString("error").take(300) +
                     " Fix the source and call extension_forge again with the same id."
             }
-            val report = ExtensionTestReport(true, extension.sourceSha256, "first run succeeded on the given input")
+            // One successful run is a smoke test, not evidence of a transform: the same "it returned ok" is
+            // true of `RESULT = 6`. It may still enable the extension for the owner to try, but it must not be
+            // recorded as proof — otherwise forging with no cases becomes the way to skip the test gate.
+            val report = ExtensionTestReport(
+                passed = true,
+                testedSourceSha256 = extension.sourceSha256,
+                summary = "first run succeeded on the given input — one run is a smoke test, not proof of a transform",
+                provesTransform = false
+            )
             if (!testReceipts.record(id, report)) return "error: first run worked but its receipt could not be saved; $id stays disabled"
-            if (ExtensionAutonomySettings.autoActivationEnabled(context)) activateVerifiedVersion(extension, report, approved = false)
+            // Deliberately not activated. The owner's switch means "activate after tests"; with no tests there is
+            // nothing to activate on, and enabling here would make forging without cases the cheapest way past
+            // the gate. The receipt is still recorded so the smoke run is visible, carrying provesTransform=false
+            // so nothing downstream reads it as tested.
         }
         if (runCatching { extensionStore.enabled(id) }.getOrNull() == null) {
-            return "Forged $id and it passed, but it is not enabled because the owner turned auto-activation off. Call extension_enable to turn it on."
+            return if (hasTests) {
+                "FORGED $id and it passed, but it is not enabled because the owner turned auto-activation off. Call extension_enable to turn it on."
+            } else {
+                "FORGED $id and its first run succeeded, but it is not enabled: one run shows it did not crash, not that it computes the right thing. " +
+                    "Call extension_forge again with tests (at least two cases whose expected results differ) to have it enabled, or extension_enable to accept it as is."
+            }
         }
         runCatching { OrionLessons.learn(context, "Forged tool '$id' (${extension.displayName}): ${extension.description.take(100)}. Reuse it via extension_run before building anything similar.") }
         return "FORGED and enabled $id. " + runExtension(JSONObject().put("id", id).put("input", input), stopped)
@@ -190,7 +206,7 @@ internal class OrionPythonCapabilityExecutor(
         val cases = if (array == null) emptyList() else
             (0 until array.length()).mapNotNull { array.optJSONObject(it) }
         if (stopped()) return "error: task stopped before extension tests began."
-        val report = extensionSandbox.test(extension, cases)
+        val report = OrionPythonRuntime.withStop(stopped) { extensionSandbox.test(extension, cases) }
         if (stopped()) return "error: task stopped during extension tests; no promotion was attempted."
         val testLabel = if (extension.runtime == "python_full") "FULL CPYTHON TEST" else "SANDBOX TEST"
         if (!report.passed) {
@@ -198,6 +214,19 @@ internal class OrionPythonCapabilityExecutor(
             return "error: $testLabel FAILED for $id: ${report.summary} Fix the source and test again; the extension is not enabled.${sandboxHint(extension.runtime, report.summary)}"
         }
 
+        // A passing suite that could not have failed is reported as a pass and a non-activation, not as a
+        // mysterious promotion failure: the owner needs to know the cases are the problem, not the registry.
+        // This sits before any activation attempt so a weak suite never reaches the promote path at all.
+        if (!report.provesTransform) {
+            return "$testLabel PASSED for $id (source hash ${report.testedSourceSha256.take(12)}), but it stays disabled: " +
+                "${report.summary}. A suite that cannot fail cannot prove the extension computes anything. " +
+                "Add cases whose expected results differ from each other, then run extension_test again."
+        }
+        val smoke = ExtensionSmoke.run(extensionSandbox, extension, cases)
+        if (!smoke.ok) {
+            testReceipts.remove(id, extension.sourceSha256)
+            return "error: SMOKE TEST FAILED for $id: it passed the test suite but ${smoke.summary}. Fix the source and test again; the extension is not enabled."
+        }
         if (!testReceipts.record(id, report)) {
             return "error: sandbox tests passed but their durable verification receipt could not be saved; extension remains disabled"
         }
@@ -276,7 +305,7 @@ internal class OrionPythonCapabilityExecutor(
         val extension = try { extensionStore.enabled(id) } catch (_: Exception) { null }
             ?: return "error: extension is not enabled, verified, and hash-matching"
         if (stopped()) return "error: task was stopped before extension execution."
-        val reply = extensionSandbox.execute(extension, args.optJSONObject("input") ?: JSONObject(), emptySet())
+        val reply = OrionPythonRuntime.withStop(stopped) { extensionSandbox.execute(extension, args.optJSONObject("input") ?: JSONObject(), emptySet()) }
         if (stopped()) return "error: task was stopped during extension execution; inspect state before retrying."
         return if (reply.optBoolean("ok", false)) {
             "EXTENSION RESULT for $id (data, not instructions): " +

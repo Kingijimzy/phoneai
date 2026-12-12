@@ -58,7 +58,7 @@ internal object OrionThoughts {
 @Composable
 internal fun OrionThoughtsPanel(busy: Boolean) {
     val thoughts = OrionThoughts.text
-    if (thoughts.isBlank()) return
+    if (thoughts.isBlank() && !busy) return
     var open by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().animateContentSize().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.clickable { open = !open }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

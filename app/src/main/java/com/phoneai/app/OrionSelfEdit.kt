@@ -97,9 +97,37 @@ internal object OrionSelfEdit {
         } catch (e: Exception) { 0 to "error: could not reach GitHub (${e.message})".take(200) }
     }
 
+    /**
+     * Confirms the repository itself is visible to this token before any branch work is attempted.
+     * Returns null when it is, or a terminal explanation when it is not. Deliberately worded so the caller
+     * stops instead of retrying: a 404 from /repos is a fact about access, not a race.
+     */
+    private fun repoReachable(c: Context, repo: String): String? {
+        val (code, text) = call(c, "GET", "/repos/$repo")
+        return explainUnreachable(repo, code, text)
+    }
+
+    /** Pure. The terminal explanation for a repository this token cannot see, or null when it can. */
+    fun explainUnreachable(repo: String, code: Int, message: String): String? {
+        if (code in 200..299) return null
+        if (code == 401) return "error: GitHub rejected the saved token, so nothing in $repo can be read or written. " +
+            "Reconnect github with a current token; retrying this action cannot succeed."
+        if (code == 404) return "error: $repo is not visible to the connected GitHub token (GitHub returns 404 rather " +
+            "than 403 for a repository you cannot see). Either the token lacks access to that repository or the " +
+            "name is wrong. This is not a missing branch and not a race — do not retry it; reconnect github or " +
+            "correct the repository name first."
+        return fail(code, message)
+    }
+
+    /** Pure. The repository is readable but the named base branch is not there, so the name is the problem. */
+    fun explainMissingBase(repo: String, base: String): String =
+        "error: '$base' does not exist in $repo. The repository is readable with this token, " +
+            "so the base branch name is wrong — fix the name. Retrying the same call will fail the same way."
+
     private fun fail(code: Int, text: String) =
         if (code == 0) text else "error: GitHub HTTP $code: ${runCatching { JSONObject(text).optString("message") }.getOrDefault(text).take(200)}" +
-            (if (code == 403 || code == 401) " (the token may lack repo write scope)" else "")
+            (if (code == 403 || code == 401) " (the token may lack repo write scope)" else "") +
+            (if (code == 404) " (404 from GitHub usually means the saved token cannot see this repository, not that it is missing; a private repo needs a token with repo scope. A wrong path or branch also gives 404)" else "")
 
     /** Resolve the branch, creating it from the base branch when missing. Returns null on success, an error string otherwise. */
     private fun ensureBranch(c: Context, repo: String, branch: String, base: String): String? {
@@ -108,7 +136,14 @@ internal object OrionSelfEdit {
         val (code, _) = call(c, "GET", "/repos/$repo/git/ref/heads/${enc(branch)}")
         if (code in 200..299) return null
         if (code !in 400..499) return fail(code, "could not check branch '$branch'")
+        // GitHub answers 404 both for "this ref does not exist" and for "this repository does not exist or
+        // you cannot see it". Treating both as "branch missing" is what produced the endless 404 loop: the
+        // code went on to create a branch inside a repo it could not read, failed, and returned a message
+        // that read like a transient ref problem, so the model tried the same thing again.
+        val reachable = repoReachable(c, repo)
+        if (reachable != null) return reachable
         val (mc, mt) = call(c, "GET", "/repos/$repo/git/ref/heads/${enc(base)}")
+        if (mc == 404) return explainMissingBase(repo, base)
         if (mc !in 200..299) return fail(mc, mt)
         val sha = runCatching { JSONObject(mt).getJSONObject("object").optString("sha") }.getOrNull().orEmpty()
         if (sha.isBlank()) return "error: could not resolve the head of '$base'"
@@ -194,7 +229,9 @@ internal object OrionSelfEdit {
                 }
             }
             "search" -> {
-                val q = a.optString("query").ifBlank { return "error: query required" }
+                // Models often send the search text as path/q/pattern/text; accept those instead of failing the whole call.
+                val q = listOf("query", "q", "pattern", "text", "term", "path").map { a.optString(it).trim() }.firstOrNull { it.isNotBlank() }
+                    ?: return "error: search needs query=<text to find in the app source>"
                 val (code, text) = call(c, "GET", "/search/code?q=${enc("$q repo:$repo")}&per_page=15")
                 if (code !in 200..299) return fail(code, text)
                 val items = JSONObject(text).optJSONArray("items") ?: JSONArray()

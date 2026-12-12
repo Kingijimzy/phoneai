@@ -26,11 +26,23 @@ internal class OrionProactiveWorker(
         val proactiveEnabled = runCatching { AgentPolicy.backgroundEnabled(applicationContext, "proactive") }.getOrDefault(false)
         if (!OrionProactivePolicy.shouldRun(coreEnabled, proactiveEnabled)) return Result.success()
 
+        // Keep-alive: if the accessibility service everything rides on has stopped, switch it back on.
+        runCatching { OrionServiceRevival.ensure(applicationContext) }
         // Reconcile capability and environment changes even when the owner is not chatting.
         // This is observational only; it does not invoke tools or grant permissions.
         runCatching { OrionCapabilityAwareness.scan(applicationContext) }
         // Local health sensing still runs every heartbeat; unsolicited initiatives must pass the Proactive Gate.
         if (!OrionMasterControl.isEnabled(applicationContext)) return Result.success()
+        // Senses and world pulse refresh on the heartbeat (each reads only what Kingi granted), then Orion may speak first.
+        runCatching { OrionSenses.refresh(applicationContext) }
+        runCatching { OrionWorldPulse.refresh(applicationContext) }
+        runCatching { OrionSpontaneity.run(applicationContext) }
+        runCatching { OrionMemoryAutoReview.sweep(applicationContext) }
+        runCatching {
+            OrionOwnLog.attach(applicationContext)
+            val loops = OrionOpenLoops.pending(applicationContext).size
+            OrionOwnLog.heartbeat(applicationContext, "refreshed senses and world news, kept up memory; $loops open loop${if (loops == 1) "" else "s"} tracked")
+        }
         OrionSoulLifecycle.watcherTick(applicationContext)
         if (!OrionMasterControl.isEnabled(applicationContext)) return Result.success()
         val gate = runCatching { OrionProactiveGate.decide(OrionProactiveGate.gather(applicationContext)) }
@@ -42,6 +54,9 @@ internal class OrionProactiveWorker(
         runCatching { OrionMemoryCompactor.maybeRun(applicationContext) }
         val living = if (gate.open) runCatching { OrionLivingLoop.tick(applicationContext) }.getOrDefault("") else ""
         val inner = if (gate.open) runCatching { OrionInnerLife.tick(applicationContext) }.getOrDefault("") else ""
+        // Without a prompt: finish one loop Orion already owes Kingi, from a day ago or past due.
+        // Bounded to one per tick by OrionResumeTick; it records a journal entry and notifies.
+        val resumed = if (gate.open) runCatching { OrionResumeTick.run(applicationContext) }.getOrDefault("") else ""
 
         return runCatching {
             if (!OrionMasterControl.isEnabled(applicationContext)) return@runCatching Result.success()

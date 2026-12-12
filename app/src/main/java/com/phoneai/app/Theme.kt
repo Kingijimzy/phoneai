@@ -28,3 +28,46 @@ object Theme {
     const val CORNER_MEDIUM_DP = 14
     const val CORNER_LARGE_DP = 20
 }
+
+/**
+ * The console transcript's own scale.
+ *
+ * The chat is drawn as a terminal: monospace lines, a fixed gutter, hairline rules and almost no
+ * curvature. That needs a scale of its own rather than the rounded-card numbers the rest of the app
+ * uses, because a transcript's alignment carries meaning — characters must line up column to column,
+ * or the whole thing reads as a styled list instead of output.
+ */
+object Console {
+    /** One monospace face for everything in the transcript, so line height is predictable. */
+    fun mono(): android.graphics.Typeface = android.graphics.Typeface.MONOSPACE
+
+    /** Text sizes. Six steps, not twelve: header, body, and three annotation levels. */
+    const val SIZE_HEADER = 16f
+    const val SIZE_BODY = 14f
+    const val SIZE_META = 11.5f
+    const val SIZE_LABEL = 10f
+
+    /** Extra leading for wrapped prose: monospace needs more than a proportional face at the same size. */
+    const val LINE_SPACING_MULT = 1.18f
+    const val LINE_SPACING_EXTRA = 3f
+
+    /** The left column that carries the speaker mark. Fixed, so every line's text starts at one x. */
+    const val GUTTER_DP = 26
+
+    /** Terminal blocks are square. Two pixels is enough to stop a corner looking like a rendering bug. */
+    const val CORNER_DP = 2
+
+    /** A hairline rule. One pixel at any density: a "1dp" line is 3px on a 3x screen and reads as a border. */
+    const val HAIRLINE_PX = 1
+
+    /**
+     * Minimum touch height. 48dp is the documented floor; the old 38dp rows were below it, which is why
+     * a tap could land on the gap between two buttons.
+     */
+    const val TOUCH_MIN_DP = 48
+
+    /** Speaker marks. ASCII-ish on purpose: a terminal prints characters, it does not draw badges. */
+    const val MARK_USER = ">"
+    const val MARK_TOOL = "\$"
+    const val MARK_ERROR = "!"
+}

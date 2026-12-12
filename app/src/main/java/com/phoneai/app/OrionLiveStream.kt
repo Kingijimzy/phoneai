@@ -59,17 +59,19 @@ internal object OrionStreamText {
     }
     /** What Orion is doing in plain words, driven by the stage it has really reached; a specific runtime status wins over the generic ones. */
     fun thinkingPhrase(reached: Set<OrionEntityLoop.Stage>, status: String): String {
-        val generic = status.isBlank() || status.equals("Thinking", true) || status.startsWith("Thinking") || status.equals("Working...", true) || status.equals("Ready", true)
+        val bookkeeping = setOf("request received", "request accepted", "request finished", "request completed", "completed", "complete", "done", "finished", "started", "queued", "accepted", "success", "succeeded")
+        val generic = status.isBlank() || status.equals("Thinking", true) || status.startsWith("Thinking") || status.equals("Working...", true) || status.equals("Ready", true) ||
+            status.trim().lowercase().trimEnd('.', '!', '…') in bookkeeping
         if (!generic) return status.removeSuffix("…").removeSuffix("...").take(80)
         return when (OrionEntityLoop.Stage.values().lastOrNull { it in reached }) {
-            null, OrionEntityLoop.Stage.OBSERVE -> "Reading the situation"
-            OrionEntityLoop.Stage.RECALL -> "Recalling what matters"
-            OrionEntityLoop.Stage.REASON -> "Working it out"
-            OrionEntityLoop.Stage.PLAN -> "Choosing the best route"
-            OrionEntityLoop.Stage.ACT -> "Doing it"
-            OrionEntityLoop.Stage.VERIFY -> "Checking the result"
-            OrionEntityLoop.Stage.LEARN -> "Keeping what I learned"
-            OrionEntityLoop.Stage.REPORT -> "Putting it into words"
+            null, OrionEntityLoop.Stage.OBSERVE -> "Listening"
+            OrionEntityLoop.Stage.RECALL -> "Remembering"
+            OrionEntityLoop.Stage.REASON -> "Thinking it through"
+            OrionEntityLoop.Stage.PLAN -> "Deciding what to do"
+            OrionEntityLoop.Stage.ACT -> "On it"
+            OrionEntityLoop.Stage.VERIFY -> "Making sure it worked"
+            OrionEntityLoop.Stage.LEARN -> "Taking note"
+            OrionEntityLoop.Stage.REPORT -> "Finding the words"
         }
     }
     fun trail(steps: List<OrionRunLog.Step>): List<String> =
@@ -100,16 +102,36 @@ internal fun orionStageColor(stage: OrionEntityLoop.Stage): Color = when (stage)
     OrionEntityLoop.Stage.REPORT -> Color(0xFFB8CDBD)
 }
 
-/** Grok/Claude-style thinking line: the words shimmer with a light sweeping through them, and they change as the stage changes. */
+/** Equalizer-style bars that really move (height, not glow) while Orion is working. */
+@Composable
+internal fun OrionWaveBars(tint: Color, modifier: Modifier = Modifier) {
+    val t by rememberInfiniteTransition(label = "wave").animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "w")
+    Canvas(modifier.size(width = 22.dp, height = 16.dp)) {
+        val bars = 4
+        val gap = size.width / bars
+        for (i in 0 until bars) {
+            val level = 0.35f + 0.65f * ((kotlin.math.sin((t + i * 0.23f) * 2f * Math.PI.toFloat()) + 1f) / 2f)
+            val h = size.height * level
+            val x = gap * i + gap / 2f
+            drawLine(tint, Offset(x, (size.height - h) / 2f), Offset(x, (size.height + h) / 2f), strokeWidth = 3.5f, cap = StrokeCap.Round)
+        }
+    }
+}
+
+/** Thinking line: moving bars, a gently bobbing shimmering phrase that slides when the stage changes. */
 @Composable
 internal fun OrionThinkingText(text: String, tint: Color, modifier: Modifier = Modifier) {
-    val sweep by rememberInfiniteTransition(label = "shimmer").animateFloat(-200f, 600f, infiniteRepeatable(tween(1700, easing = LinearEasing)), label = "x")
+    val infinite = rememberInfiniteTransition(label = "shimmer")
+    val sweep by infinite.animateFloat(-200f, 600f, infiniteRepeatable(tween(1700, easing = LinearEasing)), label = "x")
+    val bob by infinite.animateFloat(0f, 1f, infiniteRepeatable(tween(1500, easing = LinearEasing)), label = "bob")
     val brush = androidx.compose.ui.graphics.Brush.linearGradient(
         listOf(OrionUiPalette.muted, tint, OrionUiPalette.text, tint, OrionUiPalette.muted),
         start = Offset(sweep - 160f, 0f), end = Offset(sweep + 160f, 0f))
+    val lift = kotlin.math.sin(bob * 2f * Math.PI.toFloat()) * 2.5f
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OrionWaveBars(tint)
         Crossfade(text, animationSpec = tween(350), label = "think") { shown ->
-            Text(shown, style = androidx.compose.ui.text.TextStyle(brush = brush, fontSize = 14.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(shown, modifier = Modifier.graphicsLayer { translationY = lift }, style = androidx.compose.ui.text.TextStyle(brush = brush, fontSize = 14.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -142,7 +164,7 @@ internal fun OrionLiveStream(status: String, mode: OrbView.Mode, modifier: Modif
     var hud by remember { mutableStateOf(false) }
     var grade by remember { mutableStateOf(OrionConfidence.latest) }
     var reached by remember { mutableStateOf(emptySet<OrionEntityLoop.Stage>()) }
-    LaunchedEffect(Unit) { while (true) { busy = OrionEntityLoop.live?.let { it.endedAt == 0L } == true; reached = OrionEntityLoop.live?.reached.orEmpty(); now = System.currentTimeMillis(); grade = OrionConfidence.latest; kotlinx.coroutines.delay(350L) } }
+    LaunchedEffect(Unit) { while (true) { OrionVisibility.awaitForeground(); busy = OrionEntityLoop.live?.let { it.endedAt == 0L } == true; reached = OrionEntityLoop.live?.reached.orEmpty(); now = System.currentTimeMillis(); grade = OrionConfidence.latest; kotlinx.coroutines.delay(350L) } }
     val steps = OrionRunLog.currentRun()
     val running = steps.lastOrNull { it.status == OrionRunLog.Status.RUNNING }
     val confidence = OrionConfidenceView.label(grade, now)
