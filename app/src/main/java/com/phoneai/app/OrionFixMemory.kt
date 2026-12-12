@@ -64,6 +64,9 @@ internal object OrionFixMemory {
             if (store.size() >= MAX_FIXES) store.dropOldest()
             store.put(sig, tool + " " + argsSummary.take(120))
             storedAt[sig] = clock
+            // Keep the freshness index from growing without bound over a long conversation: an entry that is far
+            // outside the window can never matter again.
+            if (storedAt.size > 256) storedAt.entries.removeAll { it.value < clock - WINDOW * 8 }
             failedSig = null
             return ""
         }
