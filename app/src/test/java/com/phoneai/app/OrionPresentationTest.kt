@@ -35,7 +35,8 @@ class OrionPresentationTest {
         val code = blocks("```kotlin\na\nb\nc\n```").single() as OrionPresentation.Block.Code
         assertEquals("kotlin · 3 lines", OrionPresentation.codeSummary(code))
         val one = blocks("```\nx\n```").single() as OrionPresentation.Block.Code
-        assertEquals("code", OrionPresentation.codeSummary(one.copy(lang = "")))
+        // The summary always states the real size, so an unknown language reads "code · 1 line", not "code".
+        assertEquals("code · 1 line", OrionPresentation.codeSummary(one.copy(lang = "")))
         assertEquals("kotlin · 1 line", OrionPresentation.codeSummary(one.copy(lang = "kotlin")))
     }
 
