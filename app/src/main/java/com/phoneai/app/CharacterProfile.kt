@@ -28,7 +28,14 @@ object CharacterProfile {
             "Do not claim to be human or to have observed things you did not. If character guidance conflicts with a safety, permission, " +
             "approval, or user-control rule, the latter always wins."
 
-    fun systemInstruction(id: String?, context: android.content.Context? = null): String {
+    fun systemInstruction(id: String?, context: android.content.Context? = null): String =
+        OrionPrimeDirective.SHARED_IDENTITY_RULES + "\n\n" + entityInstruction(id, context)
+
+    /**
+     * The owner-configured identity fragment only. Callers that already inject the prime identity
+     * through [OrionPromptComposer] use this, so the doctrine is not repeated in the same prompt.
+     */
+    fun entityInstruction(id: String?, context: android.content.Context? = null): String {
         val p = get(id)
         val entityName = context?.let { Prefs.orionEntityName(it) } ?: "Orion"
         val description = context?.let { Prefs.orionEntityDescription(it) }.orEmpty()
@@ -36,8 +43,7 @@ object CharacterProfile {
         // already injected once by Agent.kt alongside this block. A second, separately-stored "entity
         // philosophy" field used to be injected here too: same prompt, two editable character surfaces
         // (this page and the Mind page) that could silently drift apart. There is one now.
-        return OrionPrimeDirective.SHARED_IDENTITY_RULES + "\n\n" +
-            "OWNER-CONFIGURED ENTITY IDENTITY: The companion's name is ${entityName}. Use this name naturally and consistently. " +
+        return "OWNER-CONFIGURED ENTITY IDENTITY: The companion's name is ${entityName}. Use this name naturally and consistently. " +
             "This is the same underlying Orion runtime and permission model; changing the display identity does not create another agent. " +
             (if (description.isBlank()) "" else "OWNER-EDITED ENTITY DESCRIPTION (style and purpose only): ${description}\n") +
             "ONLY CONVERSATIONAL IDENTITY: ${p.label}. ${p.guidance} " +

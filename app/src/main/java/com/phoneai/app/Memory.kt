@@ -406,10 +406,28 @@ object MemoryStore {
         val items = (pinned + graphOnly.take(graphQuota) + lexical + graphMatches + recent)
             .distinctBy { it.id }
             .take(boundedLimit)
-        if (items.isEmpty()) return "(no owner-approved, non-sensitive memories yet; proposals require review)"
+        if (items.isEmpty()) return emptyReason(c)
         return items.joinToString("\n") {
             "[${it.id}] (${it.category}, source=${it.sourceRole}, confidence=${(it.confidence * 100).toInt()}%" +
                 (if (it.pinned) ", pinned" else "") + ") " + it.text
-        }.ifBlank { "(no owner-approved, non-sensitive memories yet; proposals require review)" }
+        }.ifBlank { emptyReason(c) }
+    }
+
+    /**
+     * "Nothing to recall" and "three proposals are waiting for your review" are different facts, and the
+     * model was being handed the first one for the second situation. It then told the owner it had no
+     * memory of things it had in fact written down, which reads as amnesia rather than governance.
+     * The pending text is never quoted here — only counted, and only so the model can ask the owner.
+     */
+    private fun emptyReason(c: Context): String {
+        val waiting = all(c).count {
+            it.reviewStatus == "pending" && it.sensitivity == "general" &&
+                OrionMemoryLifecycle.isActive(c, it.id)
+        }
+        if (waiting > 0) return "(nothing owner-approved to recall yet, but $waiting " +
+            "learning proposal${if (waiting == 1) "" else "s"} from earlier sessions " +
+            "${if (waiting == 1) "is" else "are"} waiting for your review in the Memory screen. " +
+            "They become recallable once approved; do not state them as facts before that.)"
+        return "(no stored memories yet)"
     }
 }

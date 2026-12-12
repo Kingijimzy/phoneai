@@ -1,5 +1,6 @@
 package com.phoneai.app
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -84,7 +85,7 @@ internal fun OrionNetworkStage(
 ) {
     val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(busy) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(if (busy) 300L else 1200L) } }
+    LaunchedEffect(busy) { while (true) { OrionVisibility.awaitForeground(); now = System.currentTimeMillis(); kotlinx.coroutines.delay(if (busy) 300L else 1200L) } }
     val transition = rememberInfiniteTransition(label = "network")
     val driftState = transition.animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart), label = "drift")
     val flowState = transition.animateFloat(0f, 1f, infiniteRepeatable(tween(2000, easing = LinearEasing), RepeatMode.Restart), label = "flow")
@@ -282,25 +283,64 @@ internal fun OrionStatusPill(text: String, live: Boolean, onMic: () -> Unit, onE
 }
 
 
-/** Tappable cards for code, files and local previews found in a reply, so chat itself stays clean. */
+/** File, code, site and preview cards under a reply: icon tile, title, type line; tap to expand, Open to go. */
 @Composable
 internal fun OrionArtifactCardRow(text: String, modifier: Modifier = Modifier) {
-    val cards = androidx.compose.runtime.remember(text) { OrionArtifactCards.extract(text) }
+    val cards = remember(text) { OrionArtifactCards.extract(text) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     if (cards.isEmpty()) return
-    Row(modifier.fillMaxWidth().padding(top = 9.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxWidth().padding(top = 9.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         cards.forEach { card ->
-            Box(
-                Modifier.clip(RoundedCornerShape(12.dp)).background(OrionUiPalette.raised)
-                    .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(12.dp))
-                    .clickable { OrionArtifactCards.open(ctx, card) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            var expanded by remember(card.target) { androidx.compose.runtime.mutableStateOf(false) }
+            val shape = RoundedCornerShape(14.dp)
+            val ext = card.title.substringAfterLast('.', "").uppercase()
+            val glyph = when (card.kind) { OrionArtifactCards.Kind.CODE -> "</>"; OrionArtifactCards.Kind.FILE -> "▤"; else -> "◉" }
+            val kindLine = when (card.kind) {
+                OrionArtifactCards.Kind.CODE -> "Code · " + card.extra.uppercase()
+                OrionArtifactCards.Kind.FILE -> (if (ext.isBlank()) "File" else "Document · $ext")
+                OrionArtifactCards.Kind.SITE -> "Website · tap to open"
+                OrionArtifactCards.Kind.PREVIEW -> "Live preview"
+            }
+            val label = when (card.kind) {
+                OrionArtifactCards.Kind.CODE -> "Code snippet"
+                OrionArtifactCards.Kind.SITE -> card.title.removePrefix("Open site · ")
+                OrionArtifactCards.Kind.PREVIEW -> card.title.removePrefix("Preview · ")
+                else -> card.title
+            }
+            Column(
+                Modifier.fillMaxWidth().clip(shape).background(OrionUiPalette.raised).border(1.dp, OrionUiPalette.borderStrong, shape)
+                    .androidxAnimateSize().clickable { expanded = !expanded }.padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    (when (card.kind) { OrionArtifactCards.Kind.CODE -> "▣ "; OrionArtifactCards.Kind.FILE -> "▤ "; OrionArtifactCards.Kind.PREVIEW, OrionArtifactCards.Kind.SITE -> "◉ " }) + card.title + "  ↗",
-                    color = OrionUiPalette.text, fontSize = 12.sp, maxLines = 1
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.accent.copy(alpha = .16f)), contentAlignment = Alignment.Center) {
+                        Text(glyph, color = OrionUiPalette.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(label, color = OrionUiPalette.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(kindLine, color = OrionUiPalette.muted, fontSize = 11.sp, maxLines = 1)
+                    }
+                    Text(if (expanded) "⌃" else "⌄", color = OrionUiPalette.muted, fontSize = 15.sp)
+                }
+                if (expanded) {
+                    if (card.kind == OrionArtifactCards.Kind.CODE) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.background).padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            card.target.lines().take(10).forEach {
+                                Text(it.take(60), color = OrionUiPalette.text.copy(alpha = .85f), fontSize = 11.sp, lineHeight = 15.sp,
+                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Clip)
+                            }
+                        }
+                    } else {
+                        Text(card.target, color = OrionUiPalette.muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    Box(
+                        Modifier.clip(RoundedCornerShape(20.dp)).background(OrionUiPalette.accent).clickable { OrionArtifactCards.open(ctx, card) }
+                            .padding(horizontal = 18.dp, vertical = 8.dp)
+                    ) { Text("Open", color = OrionUiPalette.background, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                }
             }
         }
     }
 }
+
+private fun Modifier.androidxAnimateSize(): Modifier = this.then(Modifier.animateContentSize())

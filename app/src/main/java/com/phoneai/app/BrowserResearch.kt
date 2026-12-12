@@ -36,7 +36,7 @@ data class BrowserResearchResult(
 object BrowserResearch {
     private const val CONNECT_TIMEOUT_MS = 7_000
     private const val READ_TIMEOUT_MS = 9_000
-    private const val MAX_BYTES = 180_000
+    private const val MAX_BYTES = 600_000
     private const val MAX_TEXT_CHARS = 8_000
     private const val MAX_REDIRECTS = 3
 
@@ -91,6 +91,7 @@ object BrowserResearch {
                         return fail("This page is not HTML or plain text.")
                     }
                     val input = response.body?.byteStream() ?: return fail("Website returned an empty response.")
+                    var truncatedAtLimit = false
                     val bytes = input.use { stream ->
                         val out = ByteArrayOutputStream()
                         val buffer = ByteArray(4096)
@@ -103,14 +104,21 @@ object BrowserResearch {
                             val n = stream.read(buffer)
                             if (n < 0) break
                             total += n
-                            if (total > MAX_BYTES) return fail("Page is larger than the research limit.")
+                            if (total > MAX_BYTES) {
+                                // Big pages (GitHub, docs) are still useful: keep the part that fits instead of failing outright.
+                                out.write(buffer, 0, n - (total - MAX_BYTES))
+                                truncatedAtLimit = true
+                                call.cancel()
+                                break
+                            }
                             out.write(buffer, 0, n)
                         }
                         out.toByteArray()
                     }
                     val raw = String(bytes, Charsets.UTF_8)
                     val title = extractTitle(raw)
-                    val text = toReadableText(raw).take(MAX_TEXT_CHARS)
+                    val text = toReadableText(raw).take(MAX_TEXT_CHARS) +
+                        (if (truncatedAtLimit) "\n\n[Page was longer than ${MAX_BYTES / 1000} KB; only the first part is shown. For a GitHub repo, fetch raw.githubusercontent.com/<owner>/<repo>/<branch>/README.md for the full text.]" else "")
                     if (text.isBlank()) return fail("No readable text was found on this page.")
                     return BrowserResearchResult(page = BrowserResearchPage(safeUrl, title, text, type))
                 }

@@ -184,6 +184,16 @@ private fun classifyOrionReply(item: OrionChatLine): OrionReplyType {
     return OrionReplyType.NORMAL
 }
 
+/** Saved code and files get a tappable chip under the reply; the plain-text marker line for the same file is noise. */
+internal fun withoutSavedFileLines(text: String): String {
+    if (!text.contains("saved to", true)) return text
+    val kept = text.lines().filterNot { line ->
+        val t = line.trim()
+        (t.startsWith("▣ ") && t.contains("saved to workspace", true)) || (t.startsWith("▤ code") && t.contains("saved to your workspace", true))
+    }
+    return kept.joinToString("\n").trim().ifBlank { text }
+}
+
 @Composable
 private fun OrionStructuredBlockCard(
     block: OrionMessageBlock,
@@ -293,6 +303,7 @@ private fun OrionStructuredBlockCard(
         is OrionMessageBlock.Image -> ImageResultCard(block.legacyPayload)
         is OrionMessageBlock.Preview -> PagePreviewCard(block.legacyPayload)
         is OrionMessageBlock.Chart -> OrionChartCard(block)
+        is OrionMessageBlock.Ui -> OrionGenUiView(block.spec)
     }
 }
 
@@ -388,7 +399,8 @@ internal fun ChatBubble(
     val framed = !mine && replyType != OrionReplyType.NORMAL && (replyType == OrionReplyType.DIAGRAM ||
         primaryBlock is OrionMessageBlock.Approval || primaryBlock is OrionMessageBlock.GeneratedFile || primaryBlock is OrionMessageBlock.Image || primaryBlock is OrionMessageBlock.Preview || primaryBlock is OrionMessageBlock.Chart)
     // Terminal runs are already a one-line chip; they get no second frame, header or ORION tag.
-    val bare = note && item.content.blocks.isNotEmpty() && item.content.blocks.all { it is OrionMessageBlock.Terminal }
+    val needsAttention = item.content.blocks.any { it is OrionMessageBlock.Approval } || item.text.contains("APPROVAL REQUIRED")
+    val bare = note && ((item.content.blocks.isNotEmpty() && item.content.blocks.all { it is OrionMessageBlock.Terminal }) || !needsAttention)
     val collapsible = !mine && (framed || (note && !bare && !item.text.startsWith("[")))
     AnimatedVisibility(
         visible = true,
@@ -461,6 +473,7 @@ internal fun ChatBubble(
                                 is OrionMessageBlock.Image -> "Image"
                                 is OrionMessageBlock.Preview -> "Preview"
                                 is OrionMessageBlock.Chart -> "Chart"
+                                is OrionMessageBlock.Ui -> "Interface"
                                 is OrionMessageBlock.Code -> "Writing code"
                                 else -> when (replyType) {
                                     OrionReplyType.RESEARCH -> "Research"
@@ -520,8 +533,14 @@ internal fun ChatBubble(
                     !mine && !note && replyType == OrionReplyType.DIAGRAM -> DiagramCard(item.text)
                     else -> {
                         if (!mine && !note) {
-                            val formatted = formatOrionMarkdown(item.text)
-                            ClickableText(
+                            val (shownBody, stickers) = remember(item.text) { OrionStickers.split(withoutSavedFileLines(item.text)) }
+                            val formatted = formatOrionMarkdown(shownBody)
+                            if (stickers.isNotEmpty()) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    stickers.forEach { Text(it, fontSize = 46.sp) }
+                                }
+                            }
+                            if (shownBody.isNotBlank()) ClickableText(
                                 maxLines = if (collapsible && !openBlock) 3 else Int.MAX_VALUE,
                                 text = formatted,
                                 style = TextStyle(color = ChatCopy, fontSize = 15.sp, lineHeight = 25.sp),
@@ -538,10 +557,10 @@ internal fun ChatBubble(
                             Text(
                                 text = AnnotatedString(item.text),
                                 color = if (note) ChatMuted else ChatCopy,
-                                fontSize = 14.sp,
-                                lineHeight = 22.sp,
-                                maxLines = if (collapsible && !openBlock) 3 else Int.MAX_VALUE,
-                                modifier = Modifier.clickable { if (collapsible) openBlock = !openBlock else actionsVisible = !actionsVisible }
+                                fontSize = if (note) 12.sp else 14.sp,
+                                lineHeight = if (note) 18.sp else 22.sp,
+                                maxLines = if ((collapsible || note) && !openBlock) (if (note) 2 else 3) else Int.MAX_VALUE,
+                                modifier = Modifier.clickable { if (collapsible || note) openBlock = !openBlock else actionsVisible = !actionsVisible }
                             )
                         }
                     }
@@ -978,7 +997,7 @@ fun ThinkingIndicator(status: String = "Thinking", mode: OrbView.Mode = OrbView.
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         OrionOrb(Modifier.size(44.dp), busy = true, mode = mode)
-        Text(phrase, color = ChatMuted, fontSize = 12.sp)
+        OrionThinkingText(phrase, ChatMint)
         Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
             repeat(3) { index ->
                 val distance = kotlin.math.abs(((phase * 3f + index) % 3f) - 1.5f) / 1.5f
@@ -1220,6 +1239,8 @@ internal fun PagePreviewCard(raw: String) {
                 factory = { ctx ->
                     WebView(ctx).apply {
                         settings.javaScriptEnabled = true
+                        settings.useWideViewPort = true
+                        settings.loadWithOverviewMode = true
                         settings.allowFileAccess = false
                         settings.allowContentAccess = false
                         settings.blockNetworkLoads = true

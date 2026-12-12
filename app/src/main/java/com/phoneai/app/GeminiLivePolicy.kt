@@ -14,6 +14,8 @@ internal object GeminiLivePolicy {
     /** Reconnects with the saved resumption handle make long calls possible; this is only a safety ceiling. */
     const val SESSION_LIMIT_MS = 40 * 60 * 1000L
     const val MAX_RECONNECTS = 12
+    /** How long the socket may stay open without "setupComplete" before Orion reports it instead of spinning. */
+    const val SETUP_TIMEOUT_MS = 12_000L
     const val ASK_ORION = "ask_orion"
     const val MAX_TOOL_RESULT_CHARS = 1800
 
