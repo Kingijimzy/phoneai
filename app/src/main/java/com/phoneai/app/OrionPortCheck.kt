@@ -24,7 +24,7 @@ internal object OrionPortCheck {
         else "[CHECKED by the app: port $p does NOT answer. The process is not running (a banner is not proof; PRoot ends background children when the launching shell exits). Start it with bg_job and check again.]"
     }
 
-    private fun answers(port: Int): Boolean = runCatching {
+    internal fun answers(port: Int): Boolean = runCatching {
         Socket().use { it.connect(InetSocketAddress("127.0.0.1", port), 400); true }
     }.getOrDefault(false)
 

@@ -1364,6 +1364,11 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             }
             // Predict before acting: a certain failure is skipped, a risk is attached to the result.
             val forecast = runCatching { OrionForesight.assess(name, OrionWorldState.build(svc), command) }.getOrNull()
+            // Dry run: what this shell command is about to get wrong (missing script, blocking server, a prompt that hangs).
+            val dryNote = if (name != "shell") "" else runCatching {
+                OrionDryRun.note(OrionDryRun.predict(args.optString("command"),
+                    { rel -> OrionDryRun.workspaceHas(ShellRunner.workspace(svc), rel) }, { port -> OrionPortCheck.answers(port) }))
+            }.getOrDefault("")
             // Foresight advises; it never vetoes. A wrong prediction used to stop a tool the owner needed.
             val stepId = OrionRunLog.begin(name, args)
             OrionProgress.bind(stepId)
@@ -1382,6 +1387,8 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     .let { r -> runCatching { OrionFixMemory.observe(svc, name, args.toString(), OrionReflexion.looksFailed(r), OrionFailureNotes.meaningful(r)) }.getOrDefault("").let { n -> if (n.isEmpty()) r else r + n } }
                     .let { r -> runCatching { OrionSelfWatch.note(name, args.toString(), r) }.getOrDefault("").let { n -> if (n.isEmpty()) r else r + "\n" + n } }
                     .let { r -> forecast?.let { OrionForesight.note(it) }?.takeIf { it.isNotBlank() }?.let { r + "\n" + it } ?: r }
+                    .let { r -> if (dryNote.isEmpty()) r else r + dryNote }
+                    .let { r -> r + runCatching { OrionCodeGate.note(name, args, OrionReflexion.looksFailed(r)) }.getOrDefault("") }
             } catch (e: Throwable) {
                 OrionRunLog.finish(stepId, "error: ${e.message ?: e.javaClass.simpleName}", true)
                 throw e
