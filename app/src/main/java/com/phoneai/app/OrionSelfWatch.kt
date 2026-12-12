@@ -16,7 +16,11 @@ internal object OrionSelfWatch {
     @Synchronized fun reset() = recent.clear()
 
     /** Pure: outcome of a result with the numbers and spacing removed, so timestamps and counters do not hide a repeat. */
-    fun resultKey(result: String): Int = result.lowercase().filter { it.isLetter() }.take(160).hashCode()
+    fun resultKey(result: String): Int {
+        val letters = result.lowercase().filter { it.isLetter() }
+        // Mostly numbers or tiny output carries no pattern to compare, so never call two of those "the same".
+        return if (letters.length < 12) result.hashCode() else letters.take(160).hashCode()
+    }
 
     /** Pure: a note when the last results are the same despite different attempts; empty otherwise. */
     fun judge(history: List<Entry>): String {
