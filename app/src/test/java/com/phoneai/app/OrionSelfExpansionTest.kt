@@ -127,6 +127,39 @@ class OrionSelfExpansionTest {
     }
 
     @Test
+    fun howTheCommandIsWrittenDoesNotChangeTheVerdict() {
+        // Judging lowercases the command, so every pattern must be lowercase too. That mistake has now been made twice
+        // (SEND, then branch -D), each time leaving a held step silently free, so it is pinned as an invariant.
+        assertEquals(
+            OrionSovereignGuard.Irreversible.MERGE_TO_MAIN,
+            OrionSovereignGuard.judgeShell("GIT PUSH ORIGIN MAIN").reason
+        )
+        assertEquals(
+            OrionSovereignGuard.Irreversible.MERGE_TO_MAIN,
+            OrionSovereignGuard.judgeShell("Gh Pr Merge 487").reason
+        )
+        assertEquals(
+            OrionSovereignGuard.Irreversible.DESTRUCTIVE_GIT,
+            OrionSovereignGuard.judgeShell("git BRANCH -D main").reason
+        )
+        assertEquals(
+            OrionSovereignGuard.Irreversible.DESTRUCTIVE_GIT,
+            OrionSovereignGuard.judgeShell("git branch --DELETE main").reason
+        )
+        assertEquals(
+            OrionSovereignGuard.Irreversible.WIPE_DEVICE,
+            OrionSovereignGuard.judgeShell("PM CLEAR com.phoneai.app").reason
+        )
+        assertEquals(
+            OrionSovereignGuard.Irreversible.MESSAGE_A_HUMAN,
+            OrionSovereignGuard.judgeShell("AM START -a android.intent.action.SEND").reason
+        )
+        // And the inverse: shouting a harmless command must not trip anything.
+        assertTrue(OrionSovereignGuard.judgeShell("GIT PUSH ORIGIN P3/GROWTH").allowed)
+        assertTrue(OrionSovereignGuard.judgeShell("GIT MERGE MAIN").allowed)
+    }
+
+    @Test
     fun aHoldCanAlwaysBeApprovedByTheOwner() {
         // The guard only ever classifies; the caller decides. Nothing here is a dead end.
         val d = OrionSovereignGuard.judgeShell("gh pr merge 487")

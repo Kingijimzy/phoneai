@@ -99,7 +99,8 @@ internal object OrionSovereignGuard {
         // History rewriting or remote destruction.
         val rewrites = Regex("""\bpush\b[^|;&]*(--force\b|--force-with-lease\b|\s-f\b)""").containsMatchIn(lower) ||
             Regex("""\bpush\b[^|;&]*:\s*(main|master)\b""").containsMatchIn(lower) ||
-            Regex("""\bbranch\s+-D\b""").containsMatchIn(lower) ||
+            // lowercased haystack: this must be -d, and --delete is the same act spelled out.
+            Regex("""\bbranch\s+(?:-d|--delete)\b""").containsMatchIn(lower) ||
             Regex("""\brepo\s+delete\b""").containsMatchIn(lower) ||
             Regex("""\brepo\s+edit\b[^|;&]*--visibility\s+(private|public)\b""").containsMatchIn(lower)
         if (rewrites && (PROTECTED_REF.containsMatchIn(lower) || Regex("""\brepo\s+(delete|edit)\b""").containsMatchIn(lower))) {
