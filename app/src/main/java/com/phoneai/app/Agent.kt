@@ -445,7 +445,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
     /** Every entry point (chat, command, resume) must set the scope, or a stale one blocks real tools. */
     private fun setRequestScope(command: String) {
         val scope = TaskScopePolicy.scopeFor(command, lastActionScope, System.currentTimeMillis() - lastActionScopeAt)
-        skillSteps.clear(); autoCaptured.clear(); runHadFailure = false; activeRequestScope = scope; OrionSituation.noteOwnerMessage(); runCatching { OrionCorrections.learn(svc, command) }; runCatching { OrionRhythm.record(svc, command) }; runCatching { OrionRouteMemory.begin(svc, command) }; calledThisCommand.clear()
+        skillSteps.clear(); autoCaptured.clear(); runHadFailure = false; activeRequestScope = scope; OrionSituation.noteOwnerMessage(); runCatching { OrionCorrections.learn(svc, command) }; runCatching { OrionRhythm.record(svc, command) }; runCatching { OrionRouteMemory.begin(svc, command) }; calledThisCommand.clear(); writtenThisCommand.clear()
         if (TaskScopePolicy.modeFor(scope) != TaskMode.CHAT) { lastActionScope = scope; lastActionScopeAt = System.currentTimeMillis() }
     }
     // Last locally perceived screen, used for post-action comparison without another model call.
@@ -1388,6 +1388,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     .let { r -> runCatching { OrionSelfWatch.note(name, args.toString(), r) }.getOrDefault("").let { n -> if (n.isEmpty()) r else r + "\n" + n } }
                     .let { r -> forecast?.let { OrionForesight.note(it) }?.takeIf { it.isNotBlank() }?.let { r + "\n" + it } ?: r }
                     .let { r -> if (dryNote.isEmpty()) r else r + dryNote }
+                    .also { r -> if ((name == "workspace_write" || name == "dev_write" || name == "save_file") && !OrionReflexion.looksFailed(r)) args.optString("path").takeIf { it.isNotBlank() }?.let { writtenThisCommand.add(it) } }
                     .let { r -> r + runCatching { OrionCodeGate.note(name, args, OrionReflexion.looksFailed(r)) }.getOrDefault("") }
             } catch (e: Throwable) {
                 OrionRunLog.finish(stepId, "error: ${e.message ?: e.javaClass.simpleName}", true)
@@ -1774,6 +1775,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             if (cut) { checkedAnswer = trimmed; askedBack = true }
         }
         val safeAnswer = inOrionVoice(checkedAnswer.takeIf { it.isNotBlank() }
+            ?: OrionCompletionFlush.summary(called, writtenThisCommand.toList())
             ?: "I'm here. What would you like to talk about?")
         // A turn that used tools leaves a truthful trace: what was asked, what the reply says was done,
         // and whether the runtime considers it verified. Appraisal follows the same evidence.
@@ -1825,6 +1827,9 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
 
     /** Tools that actually ran for the current command; claims are checked against it. */
     private val calledThisCommand: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
+
+    /** Files written by tools during the current command, so a missing closing message can still say what was made. */
+    private val writtenThisCommand: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
 
     @Volatile
     var stopped = false

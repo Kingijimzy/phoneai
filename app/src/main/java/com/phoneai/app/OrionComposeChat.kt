@@ -841,21 +841,24 @@ internal fun OrionComposeChatScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 selectedImages.take(4).forEachIndexed { index, uri ->
-                    Box(Modifier.size(46.dp)) {
+                    Box(Modifier.size(60.dp).padding(end = 6.dp)) {
                         ImageThumbnail(uri, Modifier.fillMaxSize())
                         Box(
-                            Modifier.align(Alignment.TopEnd).size(32.dp).clip(CircleShape)
-                                .background(OrionUiPalette.background)
+                            Modifier.align(Alignment.TopEnd).size(44.dp)
                                 .semantics { contentDescription = "Remove attached image ${index + 1}"; role = Role.Button }
                                 .clickable { onRemoveImage(index) },
-                            contentAlignment = Alignment.Center
-                        ) { Text("×", color = ChatCopy, fontSize = 15.sp, lineHeight = 16.sp) }
+                            contentAlignment = Alignment.TopEnd
+                        ) {
+                            Box(Modifier.padding(top = 4.dp, end = 4.dp).size(20.dp).clip(CircleShape).background(Color(0xCC000000)), contentAlignment = Alignment.Center) {
+                                Text("×", color = Color.White, fontSize = 13.sp, lineHeight = 14.sp)
+                            }
+                        }
                     }
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("${selectedImages.size} image${if (selectedImages.size == 1) "" else "s"} attached", color = ChatCopy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    Text("Ready to analyse together", color = ChatMuted, fontSize = 11.sp)
+                    Text("Added to your next message", color = ChatMuted, fontSize = 11.sp)
                 }
                 Text("Clear", color = ChatMuted, fontSize = 10.sp, modifier = Modifier.heightIn(min = 44.dp)
                     .clickable(role = Role.Button) { selectedImages.indices.reversed().forEach(onRemoveImage) }
@@ -1272,12 +1275,16 @@ internal fun OrionChatHistoryScreen(
 @Composable
 private fun OrionPictureStrip(pictures: List<OrionChatAttachmentStore.Attachment>, onOpenAttachment: (OrionChatAttachmentStore.Attachment) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    var viewing by remember { mutableStateOf<OrionChatAttachmentStore.Attachment?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("PICTURES · ${pictures.size}", color = OrionUiPalette.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .9.sp)
-        Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (pictures.size > 1) Text("PICTURES · ${pictures.size}", color = OrionUiPalette.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .9.sp)
+        Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             pictures.forEach { a ->
-                ImageThumbnail(Uri.fromFile(OrionChatAttachmentStore.file(ctx, a)), Modifier.size(width = 168.dp, height = 168.dp).clip(RoundedCornerShape(14.dp)).clickable { onOpenAttachment(a) })
+                OrionImageCard(Uri.fromFile(OrionChatAttachmentStore.file(ctx, a)), maxWidth = 220.dp, maxHeight = 300.dp, onClick = { viewing = a })
             }
         }
+    }
+    viewing?.let { a ->
+        OrionImageViewer(Uri.fromFile(OrionChatAttachmentStore.file(ctx, a)), onDismiss = { viewing = null }, onOpenExternal = { viewing = null; onOpenAttachment(a) })
     }
 }

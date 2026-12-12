@@ -138,8 +138,7 @@ internal fun ImageThumbnail(uri: Uri, modifier: Modifier = Modifier) {
             Image(bitmap!!.asImageBitmap(), contentDescription = "Selected image preview",
                 modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {
-            Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = "Image preview unavailable",
-                tint = ChatMuted, modifier = Modifier.size(24.dp))
+            Box(Modifier.fillMaxSize().background(ChatHairline.copy(alpha = 0.5f)))
         }
     }
 }
@@ -567,7 +566,9 @@ internal fun ChatBubble(
                 }
                 if (item.imageUri != null) {
                     Spacer(Modifier.height(9.dp))
-                    ImageThumbnail(item.imageUri, Modifier.fillMaxWidth().height(190.dp))
+                    var viewImage by remember { mutableStateOf(false) }
+                    OrionImageCard(item.imageUri, maxWidth = 240.dp, maxHeight = 300.dp, onClick = { viewImage = true })
+                    if (viewImage) OrionImageViewer(item.imageUri, onDismiss = { viewImage = false })
                 }
                 if (!mine && !note) OrionSourcesRow(item.text, onOpenBrowser)
                 if (!mine && !note) OrionArtifactCardRow(item.text)

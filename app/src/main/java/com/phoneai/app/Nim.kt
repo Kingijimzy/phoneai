@@ -420,6 +420,9 @@ internal class Nim internal constructor(private val ctx: Context, private val co
         var terminalEventSeen = false
         var streamFinishReason = ""
         val toolAcc = OrionSseToolAccumulator()
+        val streamStartMs = System.currentTimeMillis()
+        var thoughtChars = 0
+        OrionThinkingBudget.mark(false)
         val firstByteSeen = java.util.concurrent.atomic.AtomicBoolean(false)
         val watchdogDone = java.util.concurrent.atomic.AtomicBoolean(false)
         val deadlineHit = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -503,7 +506,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                                 d?.let { dd ->
                                     // JSON null means no fragment; the text "null" is real content and must be kept.
                                     val thought = ((dd.opt("reasoning_content") as? String).orEmpty()).ifEmpty { (dd.opt("reasoning") as? String).orEmpty() }
-                                    if (thought.isNotEmpty()) OrionThoughts.append(thought)
+                                    if (thought.isNotEmpty()) { OrionThoughts.append(thought); thoughtChars += thought.length }
                                 }
                                 (d?.opt("content") as? String) ?: ""
                             }
@@ -513,8 +516,15 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                         answer.append(delta)
                         onDelta(delta)
                     }
+                    // Only reasoning so far, and far too much of it: cut it and let the caller ask for an answer.
+                    if (answer.isEmpty() && !toolAcc.hasCalls() && OrionThinkingBudget.overrun(thoughtChars, System.currentTimeMillis() - streamStartMs)) {
+                        OrionDecisions.say("thinking", "cutting a runaway reasoning stream; asking for an answer now")
+                        terminalEventSeen = true
+                        break
+                    }
                 }
             }
+            OrionThinkingBudget.mark(answer.isEmpty() && !toolAcc.hasCalls() && thoughtChars > 0)
             if (!StreamCompletionPolicy.isComplete(answer.isNotEmpty() || toolAcc.hasCalls(), terminalEventSeen, cancelled)) {
                 throw java.io.IOException(
                     if (cancelled) "Stream cancelled by user."
@@ -1490,6 +1500,14 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                 nativeToolCalls.set(parsedTurn.calls.map { OrionModelToolCall(it.id, it.name, it.arguments, it.available, it.validationError, it.thoughtSignature) })
             }
             val content = parsedTurn.text
+            val reasoningOnly = OrionThinkingBudget.consumeReasoningOnly()
+            if (reasoningOnly && content.isBlank() && parsedTurn.calls.isEmpty() && continuationDepth < 1) {
+                // It only thought. Asking again unchanged made it think again; tell it to act this time.
+                onStatus?.invoke("${p.label}: the model only thought and gave no answer; telling it to answer now...")
+                val nudged = JSONArray(messages.toString())
+                    .put(JSONObject().put("role", "user").put("content", OrionThinkingBudget.NUDGE))
+                return chatOne(p, nudged, vision, maxTokens, temperature, hasBackup, fastResponse, onDelta, continuationDepth + 1, payloadRecoveryDepth)
+            }
             if (truncated) {
                 if (content.isBlank()) {
                     throw AiException("${p.label}: model reached its output-token limit without producing readable text.")
