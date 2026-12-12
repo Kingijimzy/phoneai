@@ -83,17 +83,17 @@ def watch(page, interval=1.5):
     /** Plain PASS/FAIL report on the sandbox: run with `bash /workspace/orion_selfcheck.sh`. */
     const val SELF_CHECK = """#!/bin/bash
 # Orion sandbox self-check: one line per probe, PASS or FAIL, in plain words.
-ok() { echo "PASS  $1"; }
-bad() { echo "FAIL  $1  -> $2"; }
+ok() { echo "PASS  ${'$'}1"; }
+bad() { echo "FAIL  ${'$'}1  -> ${'$'}2"; }
 cd /workspace 2>/dev/null && ok "workspace folder is reachable" || bad "workspace folder" "the /workspace mapping is missing"
-t=/workspace/.selfcheck.$$; echo hi > "$t" 2>/dev/null && [ "$(cat "$t")" = hi ] && ok "workspace is writable" || bad "workspace write" "storage full or read-only"; rm -f "$t"
-for c in python3 node git curl pip3; do command -v $c >/dev/null && ok "$c installed" || bad "$c missing" "install it as a background job"; done
+t=/workspace/.selfcheck.${'$'}${'$'}; echo hi > "${'$'}t" 2>/dev/null && [ "${'$'}(cat "${'$'}t")" = hi ] && ok "workspace is writable" || bad "workspace write" "storage full or read-only"; rm -f "${'$'}t"
+for c in python3 node git curl pip3; do command -v ${'$'}c >/dev/null && ok "${'$'}c installed" || bad "${'$'}c missing" "install it as a background job"; done
 python3 - <<'PY' 2>/dev/null && ok "can open a local port" || bad "local port" "sockets are blocked in this sandbox"
 import socket
 s = socket.socket(); s.bind(("127.0.0.1", 0)); s.close()
 PY
 python3 -c "import socket; socket.getaddrinfo('pypi.org', 443)" 2>/dev/null && ok "DNS resolves (internet reachable)" || bad "DNS" "offline or host not on the allowed list"
-df -k /workspace 2>/dev/null | awk 'NR==2 { if ($4 > 200000) print "PASS  free space " int($4/1024) " MB"; else print "FAIL  free space only " int($4/1024) " MB  -> clear storage" }'
-grep -E "MemAvailable" /proc/meminfo 2>/dev/null | awk '{ if ($2 > 300000) print "PASS  free memory " int($2/1024) " MB"; else print "FAIL  free memory " int($2/1024) " MB  -> close apps or shrink the job" }'
+df -k /workspace 2>/dev/null | awk 'NR==2 { if (${'$'}4 > 200000) print "PASS  free space " int(${'$'}4/1024) " MB"; else print "FAIL  free space only " int(${'$'}4/1024) " MB  -> clear storage" }'
+grep -E "MemAvailable" /proc/meminfo 2>/dev/null | awk '{ if (${'$'}2 > 300000) print "PASS  free memory " int(${'$'}2/1024) " MB"; else print "FAIL  free memory " int(${'$'}2/1024) " MB  -> close apps or shrink the job" }'
 """
 }
