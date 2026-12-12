@@ -72,7 +72,7 @@ internal object OrionSystemOps {
             if (stopped()) return "Stopped."
             val out: String = when (route) {
                 Route.SHIZUKU -> OrionShizukuBridge.execute(c, "exec", stripAdb(command))
-                Route.LINUX -> tools.shell(stripAdb(command), "linux")
+                Route.LINUX -> tools.shell(stripAdb(command), "linux", confirm)
                 Route.PYTHON -> pythonExecutor?.execute("python_exec", JSONObject().put("code", command.removePrefix("python:").removePrefix("python3:").removePrefix("py:").trim()), confirm, stopped)
                     ?: "error: python executor unavailable"
                 Route.ACCESSIBILITY -> { log += "accessibility → handing over"; return "ROUTE: ${log.joinToString(" | ")}\n" + accessibilityGuidance(command) }

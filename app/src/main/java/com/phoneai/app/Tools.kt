@@ -1285,14 +1285,20 @@ class Tools(
         OrionPythonRuntime.execute(svc, code, confirm, stopped, onPythonOutput, toolInvoker = delegatedCapabilityDispatch)
 
     /**
-     * Every shell path in the app funnels through here, so this one check on the real command string covers them all.
+     * The Android shell funnels through here, so one check on the real command string covers every caller of it.
      * It reads the operation, never the wording of the request: everything reversible runs immediately, and only the
-     * short list of steps with no undo returns a hold for the owner.
+     * short list of steps with no undo asks the owner. When no confirmation channel is supplied the hold stands, which
+     * is the safe default for an internal caller that has no owner in the loop.
+     *
+     * The CPython phone facade executes argv through its own process and is guarded separately, in
+     * [OrionPythonPhoneApi.shell]; those are the only two places this app starts a command.
      */
-    fun shell(command: String, where: String): String {
+    fun shell(command: String, where: String, confirm: (String) -> Boolean = { false }): String {
         if (command.isBlank()) return "error: command is required"
         val verdict = OrionSovereignGuard.judgeShell(command)
-        if (!verdict.allowed) return "error: " + OrionSovereignGuard.explain(verdict)
+        if (!verdict.allowed && !confirm(OrionSovereignGuard.explain(verdict))) {
+            return "error: owner permission was not granted; this operation was not executed."
+        }
         return shellUnchecked(command, where)
     }
 

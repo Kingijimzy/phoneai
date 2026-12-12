@@ -189,6 +189,10 @@ internal class OrionPythonPhoneApi(
         val root = context.filesDir.canonicalFile
         val command = OrionPythonShellPolicy.parse(argvJson, root.absolutePath)
             ?: return error("command must be a non-empty JSON argv array")
+        // The second of this app's two command execution paths. There is no owner prompt on this channel, so a step
+        // with no undo is refused outright rather than run silently. argv is judged joined, as the command it is.
+        val verdict = OrionSovereignGuard.judgeShell((listOf(command.executable) + command.args).joinToString(" "))
+        if (!verdict.allowed) return error(OrionSovereignGuard.explain(verdict))
         val output = File(context.cacheDir, ".command-output-${SystemClock.elapsedRealtime()}.tmp")
         return try {
             val executable = File(command.executable)

@@ -79,7 +79,7 @@ internal object OrionRuntimeCapabilityExecutor {
         OrionCapabilityAdapters.Backend.DEV -> OrionDevCapabilityExecutor(service, pythonExecutor).execute(tool, args, confirm, stopped)
         OrionCapabilityAdapters.Backend.BROWSER -> executeBrowser(tool, args, service, openBrowser)
         OrionCapabilityAdapters.Backend.SHELL -> when (tool) {
-            "shell" -> tools.shell(args.optString("command"), args.optString("where"))
+            "shell" -> tools.shell(args.optString("command"), args.optString("where"), confirm)
             "termux_command" -> TermuxBridgeRunner.executeReadOnly(service, args.optString("command"), stopped)
             "execute_system_op" -> OrionSystemOps.run(service, tools, pythonExecutor, args, stopped, confirm)
             "open_page" -> OrionPages.open(service, args.optString("page").ifBlank { args.optString("name") })
