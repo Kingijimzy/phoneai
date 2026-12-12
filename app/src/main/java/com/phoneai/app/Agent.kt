@@ -1377,6 +1377,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     .let { r -> r + OrionKilledScript.hint(name, r) }
                     .let { r -> if (OrionReflexion.looksFailed(r) && !OrionKilledScript.wasKilled(name, r)) r + OrionBlockers.hint(name, r) else r }
                     .let { r -> if (name in setOf("shell", "bg_job", "python_exec")) runCatching { OrionPortCheck.annotate(r) }.getOrDefault(r) else r }
+                    .let { r -> runCatching { OrionFixMemory.observe(svc, name, args.toString(), OrionReflexion.looksFailed(r), OrionFailureNotes.meaningful(r)) }.getOrDefault("").let { n -> if (n.isEmpty()) r else r + n } }
                     .let { r -> runCatching { OrionSelfWatch.note(name, args.toString(), r) }.getOrDefault("").let { n -> if (n.isEmpty()) r else r + "\n" + n } }
                     .let { r -> forecast?.let { OrionForesight.note(it) }?.takeIf { it.isNotBlank() }?.let { r + "\n" + it } ?: r }
             } catch (e: Throwable) {
