@@ -41,13 +41,16 @@ class OrionLoopInsightTest {
     }
 
     @Test
-    fun differentArgumentsAreProgressEvenWhenTheyFail() {
+    fun distinctCallsAreNotLiteralRepeats() {
+        // Trying three different things is not the same call three times. It may still be no progress, which is
+        // counted separately, but the "same arguments" signal must stay at 1.
         val v = fold(
             Triple("click|a", true, false),
             Triple("click|b", true, false),
             Triple("click|c", true, false)
         )
-        assertEquals(OrionLoopInsight.Shape.CLEAR, v.shape)
+        assertEquals(1, v.repeats)
+        assertEquals(3, v.noProgress)
     }
 
     @Test
@@ -56,9 +59,30 @@ class OrionLoopInsightTest {
             Triple("click|a", false, false),
             Triple("click|b", false, false),
             Triple("click|c", false, false),
-            Triple("click|d", false, false)
+            Triple("click|d", false, false),
+            Triple("click|e", false, false)
         )
         assertEquals(OrionLoopInsight.Shape.STUCK, v.shape)
+    }
+
+    @Test
+    fun twoFailedAttemptsAreQuietButThreeAreWorthMentioning() {
+        // Noise matters: a single failed retry is normal work and must not produce an intervention.
+        val two = fold(Triple("t|a", true, false), Triple("t|b", true, false))
+        assertEquals(OrionLoopInsight.Shape.CLEAR, two.shape)
+        val three = fold(
+            Triple("t|a", true, false), Triple("t|b", true, false), Triple("t|c", true, false)
+        )
+        assertEquals(OrionLoopInsight.Shape.CIRCLING, three.shape)
+    }
+
+    @Test
+    fun theMessageOnlyClaimsWhatWasActuallyMeasured() {
+        // No-progress with distinct arguments must not be described as "the same arguments".
+        val v = fold(Triple("t|a", true, false), Triple("t|b", true, false), Triple("t|c", true, false))
+        val line = OrionLoopInsight.render(v, "boom", emptyList())
+        assertTrue(line, line.contains("3 calls in a row changed nothing"))
+        assertFalse("a wrong diagnosis is worse than silence", line.contains("same tool with the same arguments"))
     }
 
     @Test

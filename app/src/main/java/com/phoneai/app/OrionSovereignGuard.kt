@@ -87,16 +87,6 @@ internal object OrionSovereignGuard {
         if (c.isBlank()) return ALLOW
         val lower = c.lowercase()
 
-        // Publishing to the shared main branch. The local `git merge main` that syncs a feature branch is reversible
-        // and stays allowed; what is held is putting commits onto main itself, and merging a PR, which does the same
-        // thing remotely and cannot be quietly undone.
-        if (Regex("""\bgh\s+pr\s+merge\b""").containsMatchIn(lower) ||
-            Regex("""/pulls/\d+/merge\b""").containsMatchIn(lower) ||
-            Regex("""\bgit\s+push\b[^|;&]*[/\s:](main|master)(?![\w-])""").containsMatchIn(lower)
-        ) {
-            return Decision(Verdict.HOLD, Irreversible.MERGE_TO_MAIN, "this puts commits on the shared main branch")
-        }
-
         // History rewriting or remote destruction.
         val rewrites = Regex("""\bpush\b[^|;&]*(--force\b|--force-with-lease\b|\s-f\b)""").containsMatchIn(lower) ||
             Regex("""\bpush\b[^|;&]*:\s*(main|master)\b""").containsMatchIn(lower) ||
@@ -108,6 +98,16 @@ internal object OrionSovereignGuard {
         }
         if (Regex("""\bpush\b[^|;&]*--force\b""").containsMatchIn(lower) && PROTECTED_REF.containsMatchIn(lower)) {
             return Decision(Verdict.HOLD, Irreversible.DESTRUCTIVE_GIT, "force-push to a protected branch")
+        }
+
+        // Publishing to the shared main branch. The local `git merge main` that syncs a feature branch is reversible
+        // and stays allowed; what is held is putting commits onto main itself, and merging a PR, which does the same
+        // thing remotely and cannot be quietly undone.
+        if (Regex("""\bgh\s+pr\s+merge\b""").containsMatchIn(lower) ||
+            Regex("""/pulls/\d+/merge\b""").containsMatchIn(lower) ||
+            Regex("""\bgit\s+push\b[^|;&]*[/\s:](main|master)(?![\w-])""").containsMatchIn(lower)
+        ) {
+            return Decision(Verdict.HOLD, Irreversible.MERGE_TO_MAIN, "this puts commits on the shared main branch")
         }
 
         // Device wipe and factory reset.
@@ -124,7 +124,7 @@ internal object OrionSovereignGuard {
         }
 
         // Sending a message out of the phone to another person.
-        if (Regex("""\b(am\s+start|cmd)\b[^|;&]*\b(SEND|SENDTO)\b""").containsMatchIn(lower) ||
+        if (Regex("""\b(am\s+start|cmd)\b[^|;&]*\b(send|sendto)\b""").containsMatchIn(lower) ||
             Regex("""\bsms:|smsto:|mailto:|whatsapp://send""").containsMatchIn(lower)
         ) {
             return Decision(Verdict.HOLD, Irreversible.MESSAGE_A_HUMAN, "a message to another person cannot be unsent")

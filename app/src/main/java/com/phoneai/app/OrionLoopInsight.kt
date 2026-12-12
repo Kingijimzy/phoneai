@@ -25,10 +25,14 @@ internal object OrionLoopInsight {
         val message: String = ""
     )
 
-    /** How many identical calls in a row before it counts as circling rather than a retry. */
+    /** Identical call repeated this many times: past a retry, into a loop. */
+    const val CIRCLE_REPEAT = 2
+    /** Identical call repeated this many times: the route is dead. */
     const val REPEAT_LIMIT = 3
-    /** How many consecutive calls that changed nothing before the route is treated as dead. */
-    const val NO_PROGRESS_LIMIT = 4
+    /** Consecutive calls that changed nothing before it is worth mentioning. */
+    const val CIRCLE_NO_PROGRESS = 3
+    /** Consecutive calls that changed nothing before the route is treated as dead. */
+    const val NO_PROGRESS_LIMIT = 5
 
     val EMPTY = Verdict(Shape.CLEAR)
 
@@ -50,7 +54,7 @@ internal object OrionLoopInsight {
         }
         val shape = when {
             repeats >= REPEAT_LIMIT || noProgress >= NO_PROGRESS_LIMIT -> Shape.STUCK
-            repeats >= 2 || noProgress >= 2 -> Shape.CIRCLING
+            repeats >= CIRCLE_REPEAT || noProgress >= CIRCLE_NO_PROGRESS -> Shape.CIRCLING
             else -> Shape.CLEAR
         }
         return Verdict(shape = shape, repeats = repeats, noProgress = noProgress, wall = previous.wall)
@@ -64,15 +68,20 @@ internal object OrionLoopInsight {
         if (v.shape == Shape.CLEAR) return ""
         val doorText = if (untouched.isEmpty()) "" else
             " Doors not yet tried: ${untouched.take(8).joinToString(", ")}" + (if (untouched.size > 8) ", +${untouched.size - 8} more" else "") + "."
+        // Say exactly what was measured, and only that: claiming "identical arguments" when the run merely changed
+        // nothing would be a false accusation, and a wrong diagnosis is worse than silence.
+        val why = ArrayList<String>()
+        if (v.repeats >= CIRCLE_REPEAT) why += "this is call ${v.repeats} of the same tool with the same arguments"
+        if (v.noProgress >= CIRCLE_NO_PROGRESS) why += "${v.noProgress} calls in a row changed nothing"
+        val measured = if (why.isEmpty()) "the run is not making progress" else why.joinToString(", and ")
+        val wallText = if (wall.isNotBlank()) " The wall: $wall." else ""
         return when (v.shape) {
-            Shape.STUCK -> "STUCK (measured, not guessed): this is call ${v.repeats} of the same tool with the same " +
-                "arguments, and ${v.noProgress} in a row changed nothing" +
-                (if (wall.isNotBlank()) ". The wall: $wall" else ".") +
-                " Repeating it will not move it.$doorText Re-read the error, say in one line what you now know that you " +
-                "did not before, then take a different route — a different tool, a smaller step that is guaranteed to " +
-                "tell you something, or ask the owner the one question that actually blocks you."
-            Shape.CIRCLING -> "CIRCLING (measured): this is call ${v.repeats} with identical arguments" +
-                (if (wall.isNotBlank()) ", against: $wall" else "") + ".$doorText Vary the approach now, while it is still cheap."
+            Shape.STUCK -> "STUCK (measured, not guessed): $measured.$wallText Repeating it will not move it.$doorText " +
+                "Re-read the error, say in one line what you now know that you did not before, then take a different " +
+                "route — a different tool, a smaller step that is guaranteed to tell you something, or ask the owner " +
+                "the one question that actually blocks you."
+            Shape.CIRCLING -> "CIRCLING (measured): $measured.$wallText$doorText " +
+                "Vary the approach now, while it is still cheap."
             Shape.CLEAR -> ""
         }
     }
