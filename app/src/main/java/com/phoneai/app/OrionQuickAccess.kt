@@ -50,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -121,17 +122,22 @@ internal object OrionQuickAccess {
     fun all(): List<Tile> = groups.flatMap { it.tiles }
 }
 
+/** Borderless action row under the composer: quiet glyphs, no outlined buttons competing with the transcript. */
 @Composable
 internal fun OrionQuickBar(onEverything: () -> Unit, modifier: Modifier = Modifier) {
     val c = LocalContext.current
-    Row(modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         (OrionQuickAccess.bar + OrionQuickAccess.Tile("all", "Everything", Icons.Rounded.Apps)).forEach { t ->
             Box(
-                Modifier.size(42.dp).clip(CircleShape).background(OrionUiPalette.panel).border(1.dp, OrionUiPalette.border, CircleShape)
+                Modifier.size(40.dp).clip(CircleShape).background(Color(0x0DFFFFFF))
                     .semantics { contentDescription = t.title; role = Role.Button }
                     .clickable(role = Role.Button) { if (t.page != null) OrionPages.open(c, t.page) else onEverything() },
                 contentAlignment = Alignment.Center
-            ) { Icon(t.icon, null, tint = OrionUiPalette.secondaryText, modifier = Modifier.size(20.dp)) }
+            ) { Icon(t.icon, null, tint = OrionUiPalette.muted, modifier = Modifier.size(19.dp)) }
         }
     }
 }
