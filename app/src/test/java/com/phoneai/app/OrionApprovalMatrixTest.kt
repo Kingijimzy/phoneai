@@ -43,7 +43,7 @@ class OrionApprovalMatrixTest {
         val block = OrionApprovalMatrix.promptBlock()
         assertTrue(block.contains("execute immediately"))
         assertTrue(block.contains("Never ask"))
-        assertTrue(block.contains("Deleting data"))
+        assertTrue(block.contains("Deleting Kingi"))
         assertTrue(block.contains("Wiping the device"))
         assertTrue(block.contains("Spending money"))
         assertTrue(block.contains("email, SMS, WhatsApp, Telegram"))

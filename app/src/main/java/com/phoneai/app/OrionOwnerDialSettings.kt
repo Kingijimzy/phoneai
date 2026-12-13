@@ -38,6 +38,7 @@ internal object OrionOwnerDialSettings {
 
     fun write(context: Context, value: OrionOwnerDials) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putBoolean("trust_v1", true)
             .putBoolean("auto_activate_verified_extensions", value.autoActivateVerifiedExtensions)
             .putString("python_profile", value.pythonProfile.name)
             .putInt("recovery_max_attempts", value.recoveryMaxAttempts.coerceIn(0, 4))

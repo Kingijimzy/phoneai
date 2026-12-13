@@ -120,11 +120,9 @@ internal object ExtensionAutonomySettings {
     private const val PREFS = "orion_extension_autonomy"
     private const val KEY_AUTO_ACTIVATE = "auto_activate_after_tests"
 
-    fun autoActivationEnabled(context: Context): Boolean {
-        OrionOwnerDialSettings.read(context.applicationContext) // applies the one-time trust grant
-        return context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    fun autoActivationEnabled(context: Context): Boolean =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getBoolean(KEY_AUTO_ACTIVATE, true)
-    }
 
     fun setAutoActivationEnabled(context: Context, enabled: Boolean) {
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
