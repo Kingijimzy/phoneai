@@ -1400,11 +1400,6 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
          * A tool that throws is a tool fault, not a lost AI connection. It used to escape the loop and surface as
          * "I couldn't reach the AI just now". Now it becomes an ordinary failed result the model can route around.
          */
-        fun safeDispatch(outerName: String, outerArgs: JSONObject): String {
-            val run = OrionCapabilityRun.resolve(outerName, outerArgs)
-            if (run.error != null) return run.error
-            return safeDispatchResolved(run.name, run.args)
-        }
         fun safeDispatchResolved(calledName: String, calledArgs: JSONObject): String = try {
             dispatchNativeTool(calledName, calledArgs)
         } catch (e: InterruptedException) {
@@ -1415,6 +1410,11 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             val message = OrionToolCrash.result(calledName, e)
             runCatching { OrionToolHealth.record(svc, calledName, true, message) }
             message
+        }
+        fun safeDispatch(outerName: String, outerArgs: JSONObject): String {
+            val run = OrionCapabilityRun.resolve(outerName, outerArgs)
+            if (run.error != null) return run.error
+            return safeDispatchResolved(run.name, run.args)
         }
 
         fun chatTurnWithNativeTools(): OrionModelTurn {
