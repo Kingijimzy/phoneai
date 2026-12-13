@@ -399,28 +399,12 @@ internal fun ChatBubble(
             Modifier.fillMaxWidth().animateContentSize(animationSpec = tween(180)),
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start
         ) {
-            if (!mine && !note) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(bottom = 7.dp)
-                ) {
-                    Box(
-                        Modifier.size(22.dp).clip(RoundedCornerShape(8.dp))
-                            .background(Brush.linearGradient(listOf(OrionUiPalette.borderStrong, OrionUiPalette.panel)))
-                            .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(8.dp)),
-                        contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Rounded.Waves, null, tint = ChatMint, modifier = Modifier.size(13.dp)) }
-                    Text("Orion", color = ChatCopy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text("AI assistant", color = OrionUiPalette.muted, fontSize = 10.sp)
-                }
-            }
             Column(
                 (if (mine) Modifier.widthIn(max = 320.dp) else Modifier.fillMaxWidth(if (note) 1f else .98f))
                     .then(
-                        if (mine || (note && !bare)) Modifier.clip(RoundedCornerShape(17.dp))
-                            .background(if (note) OrionUiPalette.panel else OrionUiPalette.raised)
-                            .border(1.dp, if (mine) Color(0x00000000) else Color(0x40545458), RoundedCornerShape(17.dp))
+                        if (mine || (note && !bare)) Modifier.clip(RoundedCornerShape(if (mine) 22.dp else 17.dp))
+                            .background(if (note) OrionUiPalette.panel else Color(0xFF1A1A1F))
+                            .border(1.dp, if (mine) Color(0x00000000) else Color(0x1FFFFFFF), RoundedCornerShape(17.dp))
                         else if (framed) Modifier
                             .clip(RoundedCornerShape(16.dp))
                             .background(when (replyType) {
@@ -442,8 +426,8 @@ internal fun ChatBubble(
                         else Modifier
                     )
                     .padding(
-                        horizontal = if (mine || (note && !bare) || framed) 13.dp else 0.dp,
-                        vertical = if (mine || (note && !bare) || framed) 12.dp else 0.dp
+                        horizontal = if (mine || (note && !bare) || framed) 15.dp else 0.dp,
+                        vertical = if (mine || (note && !bare) || framed) 13.dp else 0.dp
                     )
             ) {
                 if ((note && !bare) || framed) {
@@ -991,16 +975,26 @@ fun ThinkingIndicator(status: String = "Thinking", mode: OrbView.Mode = OrbView.
 
 @Composable
 internal fun ComposerButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit, secondary: Boolean) {
-    Box(
-        Modifier.pressScale().size(48.dp).clip(CircleShape)
-            .background(if (secondary) OrionUiPalette.raised else ChatMint)
-            .border(1.dp, if (secondary) ChatHairline else OrionUiPalette.accent, CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description; role = Role.Button },
-        contentAlignment = Alignment.Center
-    ) {
-        androidx.compose.animation.Crossfade(icon, animationSpec = androidx.compose.animation.core.tween(160), label = "composer-icon") { shown ->
-            Icon(shown, contentDescription = description, tint = if (secondary) ChatMint else ChatInk, modifier = Modifier.size(19.dp))
+    // Primary action carries a soft silver halo so the composer has one clear focal point, the way a
+    // premium assistant surface does; stop/secondary stays quiet and unfilled.
+    Box(Modifier.size(50.dp), contentAlignment = Alignment.Center) {
+        if (!secondary) {
+            Box(
+                Modifier.size(50.dp).clip(CircleShape)
+                    .background(Brush.radialGradient(listOf(ChatMint.copy(alpha = 0.26f), Color.Transparent)))
+            )
+        }
+        Box(
+            Modifier.pressScale().size(if (secondary) 42.dp else 44.dp).clip(CircleShape)
+                .background(if (secondary) Color(0x1FFFFFFF) else ChatMint)
+                .border(1.dp, if (secondary) Color(0x22FFFFFF) else ChatMint.copy(alpha = .9f), CircleShape)
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = description; role = Role.Button },
+            contentAlignment = Alignment.Center
+        ) {
+            androidx.compose.animation.Crossfade(icon, animationSpec = androidx.compose.animation.core.tween(160), label = "composer-icon") { shown ->
+                Icon(shown, contentDescription = description, tint = if (secondary) ChatCopy else ChatInk, modifier = Modifier.size(20.dp))
+            }
         }
     }
 }
@@ -1370,26 +1364,23 @@ internal fun OrionLiveMetricsBar() {
         val pulse = rememberInfiniteTransition(label = "metrics-live")
         val dot by pulse.animateFloat(0.25f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "metrics-dot")
         val chips = OrionLiveMetrics.chips(s, now)
+        val hasFailure = chips.any { it.endsWith("failed") }
         Row(
             Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(Modifier.size(7.dp).clip(CircleShape).background((if (s.active) ChatMint else ChatMuted).copy(alpha = if (s.active) dot else .6f)))
-            Text(if (s.active) "LIVE" else "DONE", color = if (s.active) ChatMint else ChatMuted, fontSize = 9.sp,
-                fontWeight = FontWeight.Bold, letterSpacing = .9.sp)
-            chips.forEachIndexed { i, chip ->
-                val failed = chip.endsWith("failed")
-                Text(
-                    chip,
-                    color = if (failed) Color(0xFFFF7777) else if (i == 0) ChatCopy else ChatMuted,
-                    fontSize = 11.sp,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(OrionUiPalette.raised)
-                        .border(1.dp, ChatHairline, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp)
-                )
-            }
+            Box(Modifier.size(5.dp).clip(CircleShape)
+                .background(if (hasFailure) Color(0xFFFF8A8A) else (if (s.active) ChatMint else ChatMuted).copy(alpha = if (s.active) dot else .5f)))
+            Text(
+                chips.joinToString("  \u00b7  "),
+                color = if (hasFailure) Color(0xFFFF9A9A) else OrionUiPalette.secondaryText,
+                fontSize = 10.sp,
+                maxLines = 1,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                letterSpacing = .2.sp
+            )
         }
     }
 }
