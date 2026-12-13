@@ -1046,28 +1046,50 @@ private fun highlightCode(line: String): AnnotatedString = buildAnnotatedString 
 @Composable
 internal fun ImageResultCard(raw: String) {
     val lines = raw.lines()
-    val path = lines.getOrNull(1).orEmpty()
+    val rawPath = lines.getOrNull(1).orEmpty()
     val caption = lines.getOrNull(2).orEmpty()
     val context = LocalContext.current
-    val bitmap by produceState<Bitmap?>(initialValue = null, path) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(path, bounds)
-                BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = orionImageSampleSize(bounds.outWidth, bounds.outHeight) })
-            }.getOrNull()
-        }
-    }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(OrionUiPalette.panel).softEdge(RoundedCornerShape(18.dp))) {
-        val bmp = bitmap
-        if (bmp != null) {
-            Image(bmp.asImageBitmap(), contentDescription = caption.ifBlank { "Image from Orion" }, modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+    // The payload can arrive as an absolute path, a workspace-relative path, or a bare file name.
+    // Resolve all three before deciding the file is missing, so an "unavailable" card never stands
+    // in for a picture that is actually on disk.
+    val file = remember(rawPath) { orionResolveImageFile(context, rawPath) }
+    val uri = file?.let { Uri.fromFile(it) }
+    var viewing by remember(rawPath) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth()) {
+        if (uri != null) {
+            // Same card the composer uses for attachments: true aspect ratio, height capped so a
+            // tall page capture cannot flood the transcript, and a tap that opens the full viewer.
+            OrionImageCard(uri, maxWidth = 260.dp, maxHeight = 360.dp, onClick = { viewing = true })
+            if (viewing) OrionImageViewer(uri, onDismiss = { viewing = false })
         } else {
-            Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) { Text(if (java.io.File(path).exists()) "Loading image…" else "Image file not found: ${path.substringAfterLast('/')}", color = ChatMuted, fontSize = 12.sp) }
+            Box(
+                Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(14.dp))
+                    .background(OrionUiPalette.panel).softEdge(RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Picture unavailable: " + rawPath.substringAfterLast('/'), color = ChatMuted, fontSize = 11.sp)
+            }
         }
-        if (caption.isNotBlank()) Text(caption, color = ChatMuted, fontSize = 11.sp, modifier = Modifier.padding(10.dp))
+        if (caption.isNotBlank()) Text(caption, color = ChatMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
     }
 }
+
+/** Pure: the files a chat image path could mean, in the order they should be tried. */
+internal fun orionImageCandidates(filesDir: java.io.File, rawPath: String): List<java.io.File> {
+    val p = rawPath.trim().trim('"', '\'', ' ')
+    if (p.isBlank()) return emptyList()
+    val name = p.substringAfterLast('/')
+    return listOf(
+        java.io.File(p),
+        java.io.File(filesDir, p),
+        java.io.File(filesDir, "orion-python/workspace/" + p.removePrefix("/workspace/").removePrefix("/")),
+        java.io.File(filesDir, "orion-python/workspace/images/" + name)
+    )
+}
+
+/** The first candidate that exists on disk and can be read, or null. */
+internal fun orionResolveImageFile(context: android.content.Context, rawPath: String): java.io.File? =
+    orionImageCandidates(context.filesDir, rawPath).firstOrNull { it.isFile && it.canRead() }
 
 /**
  * A chart Orion chose to show instead of just describing numbers in prose — present_chart's
