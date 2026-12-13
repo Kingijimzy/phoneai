@@ -46,4 +46,11 @@ class OrionClaimCheckTest {
     @Test fun ordinaryTextWithNoClaimsIsUntouched() {
         assertNull(OrionClaimCheck.unbacked("Here's what I found in the logs.", emptyList()))
     }
+
+    @Test fun rewriteInstructionForbidsNewClaimsAndApologies() {
+        assertTrue(OrionClaimCheck.REWRITE_SYSTEM.contains("only what actually happened"))
+        assertTrue(OrionClaimCheck.REWRITE_SYSTEM.contains("Do not add a new claim"))
+        assertTrue(OrionClaimCheck.REWRITE_SYSTEM.lowercase().contains("no apology") ||
+            OrionClaimCheck.REWRITE_SYSTEM.contains("an apology"))
+    }
 }

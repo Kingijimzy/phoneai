@@ -819,6 +819,12 @@ class Tools(
         }
     }
 
+    /** A picture of a page or of the HTML just written, saved to images/ so it can be shown and checked. */
+    fun capturePage(args: JSONObject): String = OrionPageCapture.capture(
+        svc, args.optString("url"), args.optString("html"),
+        args.optInt("width", 390), args.optInt("height", 844), args.optBoolean("full_page", false)
+    )
+
     /** Shows a file to Kingi: text comes back for the chat, anything else opens in its viewer. */
     fun showFile(ref: String): String {
         val r = ref.trim()
@@ -1353,6 +1359,8 @@ class Tools(
     }
 
     fun vaultGet(name: String, url: String): String = AppVault.get(svc, name, url)
+
+    fun vaultSend(name: String, url: String, method: String, body: String): String = AppVault.send(svc, name, url, method, body)
 
     fun standingOrder(action: String, kind: String, minutes: Int): String = when (action.lowercase()) {
         "add" -> StandingOrders.add(svc, kind.lowercase().trim(), minutes)

@@ -25,13 +25,19 @@ class IrreversibleActionConfirmationPolicyTest {
         assertFalse(IrreversibleActionConfirmationPolicy.requiresConfirmation("Restart computer or change Wi-Fi"))
     }
 
-    @Test fun onlyDestructiveActionsNeedOwnerApproval() {
+    @Test fun reversibleActionsRunAndOnlyIrreversibleEffectsAsk() {
+        // Owner's rule: reversible work is never a question. Only external effects that cannot be
+        // taken back ask — permanent delete, wipe, money, a message to a human, merging to main.
         listOf("workspace_read", "workspace_write", "save_file", "project_create", "python_exec", "extension_run",
-            "telegram_send", "sms", "clipboard_read", "device_location", "mcp_read_resource")
+            "sms", "clipboard_read", "device_location", "mcp_read_resource")
             .forEach { tool ->
                 assertNull("$tool must run without a prompt",
                     IrreversibleActionConfirmationPolicy.ownerApprovalDescription(tool, JSONObject().put("path", "private/item.txt").put("code", "print('x')")))
             }
+        assertNotNull("a message to an external human is irreversible",
+            IrreversibleActionConfirmationPolicy.ownerApprovalDescription("telegram_send", JSONObject().put("message", "hi")))
+        assertNotNull("merging to main changes shared history",
+            IrreversibleActionConfirmationPolicy.ownerApprovalDescription("shell", JSONObject().put("command", "gh pr merge 42 --squash")))
         assertNull(IrreversibleActionConfirmationPolicy.ownerApprovalDescription(
             "shell", JSONObject().put("command", "printf hello > /workspace/note.txt")))
         assertNotNull(IrreversibleActionConfirmationPolicy.ownerApprovalDescription(

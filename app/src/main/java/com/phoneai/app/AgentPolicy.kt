@@ -55,6 +55,21 @@ object AgentPolicy {
         val prefs = p(c)
         return if (prefs.contains("pack_$id")) prefs.getBoolean("pack_$id", false) else defaultOn(id)
     }
+    /**
+     * Why a background capability is off, distinguishing the two cases that used to look identical.
+     * "Never configured" is a default the app owns and may change; "turned off" is the owner's decision and
+     * must never be silently reversed. Reporting which one it is lets Orion say the true reason instead of
+     * describing a deliberate setting as a fault, or a missing default as a choice.
+     */
+    fun offReason(c: Context, id: String): String? {
+        val pack = packs.firstOrNull { it.id == id } ?: return "no such pack '$id'"
+        if (backgroundEnabled(c, id)) return null
+        if (!pack.implemented) return "not implemented, so it stays off regardless of the switch"
+        val prefs = p(c)
+        return if (prefs.contains("pack_$id")) "turned off by the owner in the capability board; it stays off until they turn it back on"
+        else "off by default on this install; the owner has never set it"
+    }
+
     fun setEnabled(c: Context, id: String, on: Boolean) {
         val pack = packs.firstOrNull { it.id == id }
         p(c).edit().putBoolean("pack_$id", on && pack?.implemented == true).apply()
@@ -120,9 +135,9 @@ object AgentPolicy {
         "extension_list", "extension_policy", "extension_auto_activation", "extension_forge", "extension_create", "extension_update", "extension_test", "extension_enable", "extension_run", "extension_disable", "extension_history", "extension_rollback" -> "orion_core"
         "play" -> "gaming_hobby"
         "termux_command" -> "termux_bridge"
-        "shell", "execute_system_op", "open_page", "devspace", "studio", "spawn_worker", "worker_list", "worker_result", "worker_cancel", "platform_selftest", "orion_look", "workspace_list", "workspace_write", "workspace_read", "workspace_delete", "workspace_move", "python_exec", "project_create", "project_list", "project_inspect", "project_plan", "project_verify" -> "workspace_shell"
-        "self_diagnose", "repair_apply", "graph_link", "graph_query", "create_agent", "self_review", "morning_brief", "connect_service", "service_status", "capability_note", "standing_order", "vault_list", "vault_request", "vault_get",
-        "goal_add", "goal_list", "goal_remove", "goal_toggle", "complete_objective" -> "orion_core"
+        "shell", "execute_system_op", "open_page", "devspace", "studio", "spawn_worker", "worker_list", "worker_result", "worker_cancel", "platform_selftest", "orion_look", "bg_job", "workspace_list", "workspace_write", "workspace_read", "workspace_delete", "workspace_move", "python_exec", "project_create", "project_list", "project_inspect", "project_plan", "project_verify" -> "workspace_shell"
+        "self_diagnose", "repair_apply", "graph_link", "graph_query", "create_agent", "self_review", "morning_brief", "connect_service", "service_status", "capability_note", "standing_order", "vault_list", "vault_request", "vault_get", "vault_send",
+        "goal_add", "goal_list", "goal_remove", "goal_toggle", "complete_objective", "intent", "policy", "app_setting" -> "orion_core"
         "model_decision_log", "model_decision_search", "model_status", "model_offline_mode", "soul_state", "capability_search", "capability_load",
         "proactive_check", "proactive_status", "followup_add", "followup_list", "followup_done", "quiet_period_set" -> "orion_core"
         "chronos_awareness", "calendar_events", "voice_speak", "voice_listen" -> "phone_control"
@@ -144,7 +159,7 @@ object AgentPolicy {
         "routine_run", "routine_resume", "key", "open_url", "browser_snapshot", "browser_find", "browser_extract", "browser_verify", "browser_click",
         "browser_click_verify", "browser_type", "browser_scroll", "browser_navigate", "browser_back", "browser_tabs",
         "browser_upload", "browser_handoff", "browser_wait", "browser_close", "settings", "dial", "alarm", "timer",
-        "volume", "flashlight", "copy", "clipboard_read", "self_edit", "brain", "mesh", "a2a", "plugin", "web_api", "fact_add", "fact_query", "fact_forget", "show_file", "present_chart", "call_status", "call_place", "call_answer", "call_end", "battery", "time", "device_info", "integration_status", "mcp_status",
+        "volume", "flashlight", "copy", "clipboard_read", "self_edit", "brain", "mesh", "a2a", "plugin", "web_api", "fact_add", "fact_query", "fact_forget", "show_file", "present_chart", "render_ui", "capture_page", "call_status", "call_place", "call_answer", "call_end", "battery", "time", "device_info", "integration_status", "mcp_status",
         "mcp_list_tools", "mcp_call", "mcp_list_resources", "mcp_read_resource", "mcp_list_prompts", "mcp_get_prompt", "record_screen" -> "phone_control"
         "agent_jobs", "agent_cancel", "agent_reassign", "remember", "update_memory", "forget", "recall", "discussion_search", "decision_history", "knowledge_search", "ask_agent", "queue_agent", "specialist_job_status", "undo_last", "undo_status",
         "wait", "task_list", "task_add", "task_update", "task_delete", "skills_list", "ask_user" -> "orion_core"

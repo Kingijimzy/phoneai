@@ -89,13 +89,21 @@ class TelegramListenerService : Service() {
                 val wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Orion:TelegramListener")
                 try {
                     wakeLock.acquire(10 * 60 * 1000L)
+                    // Poll quickly while messages are flowing, then back off to 20s when the answer keeps coming back the same.
+                    var lastResult = ""
+                    var idleRounds = 0
                     while (active.get() && isEnabled(this) && TelegramBridge.isConfigured(this)) {
                         try {
-                            TelegramBridge.checkUpdates(this)
+                            val r = TelegramBridge.checkUpdates(this)
+                            if (r == lastResult) idleRounds++ else idleRounds = 0
+                            lastResult = r
                         } catch (_: Exception) {
                             // Keep listening; a later poll can recover from transient network/provider errors.
                         }
-                        try { Thread.sleep(3000L) } catch (_: InterruptedException) { break }
+                        if (wakeLock.isHeld) wakeLock.release()
+                        val pause = (3000L + idleRounds * 2000L).coerceAtMost(20_000L)
+                        try { Thread.sleep(pause) } catch (_: InterruptedException) { break }
+                        if (!wakeLock.isHeld) wakeLock.acquire(60 * 1000L)
                     }
                 } finally {
                     if (wakeLock.isHeld) wakeLock.release()

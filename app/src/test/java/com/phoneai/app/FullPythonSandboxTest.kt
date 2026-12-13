@@ -20,7 +20,8 @@ class FullPythonSandboxTest {
         assertNull(SelfExtendingExtensionPolicy.validateSource("python_full", source))
         val sandbox = FullPythonSandbox(restricted, fullRunner)
         val report = sandbox.test(ext(source = source), listOf(
-            JSONObject().put("input", JSONObject().put("value", 40)).put("expect", 41)
+            JSONObject().put("input", JSONObject().put("value", 40)).put("expect", 41),
+            JSONObject().put("input", JSONObject().put("value", 1)).put("expect", 2)
         ))
         assertTrue(report.summary, report.passed)
         assertTrue(report.summary.contains("full CPython"))
@@ -40,7 +41,12 @@ class FullPythonSandboxTest {
         val sandbox = FullPythonSandbox(restricted, fullRunner)
         val report = sandbox.test(
             ext("python", "RESULT = 1"),
-            listOf(JSONObject().put("input", JSONObject()).put("expect", 1))
+            // The stub interpreter always yields 1, so both cases expect 1: this test is about routing, and a
+            // suite that cannot discriminate is still a legitimate run (it just cannot earn activation).
+            listOf(
+                JSONObject().put("input", JSONObject()).put("expect", 1),
+                JSONObject().put("input", JSONObject().put("n", 1)).put("expect", 1)
+            )
         )
         assertTrue(report.passed)
         assertEquals(1, sandbox.execute(ext("python", "RESULT = 1"), JSONObject(), emptySet()).optInt("result"))

@@ -66,6 +66,8 @@ internal class GeminiLiveSession(
     @Volatile private var player: GeminiNativePlayer? = null
     @Volatile private var resumptionHandle: String? = null
     private val reconnects = java.util.concurrent.atomic.AtomicInteger()
+    private val connectAttempts = java.util.concurrent.atomic.AtomicInteger()
+    @Volatile private var lastResumeAtMs = 0L
     @Volatile private var setupConfig: JSONObject? = null
     @Volatile private var recorder: AudioRecord? = null
     @Volatile private var microphoneEnabled = true
@@ -97,7 +99,15 @@ internal class GeminiLiveSession(
                         val activeSetup = setupConfig
                         if (activeSetup == null || !webSocket.send(JSONObject().put("setup", activeSetup).toString())) {
                             fail("Gemini Live setup could not be sent. Check the connection and try again.")
+                            return
                         }
+                        // The socket can open and then never answer; a bounded wait beats an endless "connecting".
+                        Thread({
+                            try { Thread.sleep(GeminiLivePolicy.SETUP_TIMEOUT_MS) } catch (_: InterruptedException) { return@Thread }
+                            if (!stopped.get() && !audioStarted.get()) {
+                                fail("Gemini Live connected but did not finish starting within ${GeminiLivePolicy.SETUP_TIMEOUT_MS / 1000}s. Tap to try again; if it repeats, check the network or Gemini quota.")
+                            }
+                        }, "OrionGeminiLiveSetupWatchdog").apply { isDaemon = true; start() }
                     }
 
                     override fun onMessage(webSocket: WebSocket, text: String) {
@@ -110,6 +120,7 @@ internal class GeminiLiveSession(
 
                     override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                         if (!stopped.get() && response == null && resumeAfterClose()) return
+                        if (retryConnect(response == null)) return
                         if (!stopped.get()) {
                             val code = response?.code
                             val message = if (code == 429 || t.message.orEmpty().contains("quota", true)) {
@@ -125,15 +136,30 @@ internal class GeminiLiveSession(
                     override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                         if (!stopped.get()) {
                             if (resumeAfterClose()) return
-                            listener.onStatus("Gemini Live connection closed ($code).")
+                            if (!audioStarted.get() && retryConnect(true)) return
+                            // A close nobody can resume used to leave the screen saying "ready" over a dead call.
+                            fail("Gemini Live closed the connection ($code${if (reason.isNotBlank()) ": " + reason.take(80) else ""}). Start it again.")
                         }
                         disposeClient()
                     }
                 })
             } catch (error: Throwable) {
-                if (!stopped.get()) fail(friendlyTokenError(error))
+                val transient = error is java.net.UnknownHostException || error is java.net.SocketTimeoutException ||
+                    error is java.net.ConnectException || error is javax.net.ssl.SSLException
+                if (!stopped.get() && !(transient && retryConnect(true))) fail(friendlyTokenError(error))
             }
         }, "OrionGeminiLiveConnect").apply { isDaemon = true; start() }
+    }
+
+    /** A flaky network at the moment of connecting is the commonest reason Live "just doesn't work"; try again twice before giving up. */
+    private fun retryConnect(networkLevel: Boolean): Boolean {
+        if (stopped.get() || audioStarted.get() || !networkLevel || connectAttempts.incrementAndGet() > 2) return false
+        listener.onStatus("Connecting again…")
+        Thread({
+            try { Thread.sleep(1_200L * connectAttempts.get()) } catch (_: InterruptedException) { return@Thread }
+            if (!stopped.get()) start()
+        }, "OrionGeminiLiveRetry").apply { isDaemon = true; start() }
+        return true
     }
 
     /**
@@ -142,7 +168,12 @@ internal class GeminiLiveSession(
      */
     private fun resumeAfterClose(): Boolean {
         val handle = resumptionHandle ?: return false
-        if (!audioStarted.get() || reconnects.incrementAndGet() > GeminiLivePolicy.MAX_RECONNECTS) return false
+        if (!audioStarted.get()) return false
+        // The budget is for a reconnect storm, not for a long healthy call: two quiet minutes since the last resume start it afresh.
+        val now = System.currentTimeMillis()
+        if (now - lastResumeAtMs > 120_000L) reconnects.set(0)
+        lastResumeAtMs = now
+        if (reconnects.incrementAndGet() > GeminiLivePolicy.MAX_RECONNECTS) return false
         listener.onStatus("Reconnecting · conversation continues")
         player?.flush()
         socket = null

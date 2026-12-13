@@ -42,7 +42,10 @@ internal object LinuxRuntimePolicy {
      * centralized so model adapters, task resumes and direct shell callers cannot disagree.
      */
     fun normalizeProcessTimeout(requestedMs: Long): Long =
-        requestedMs.coerceIn(MIN_PROCESS_TIMEOUT_MS, MAX_PROCESS_TIMEOUT_MS)
+        requestedMs.coerceIn(MIN_PROCESS_TIMEOUT_MS, maxOf(MAX_PROCESS_TIMEOUT_MS, maxProcessTimeoutMs))
+
+    /** Raised by Orion's own policy (command_timeout_minutes); never lowered below the built-in ceiling. */
+    @Volatile var maxProcessTimeoutMs: Long = MAX_PROCESS_TIMEOUT_MS
     private val sha256Pattern = Regex("^[0-9a-f]{64}$")
     private val versionPattern = Regex("^[A-Za-z0-9._-]{1,48}$")
 

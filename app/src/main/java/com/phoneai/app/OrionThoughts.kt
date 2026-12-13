@@ -1,6 +1,8 @@
 package com.phoneai.app
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,8 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,7 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -46,6 +48,12 @@ internal object OrionThoughts {
     /** Pure: the last [n] non-blank lines, for the compact live view. */
     fun lastLines(text: String, n: Int): String = text.lines().filter { it.isNotBlank() }.takeLast(n).joinToString("\n")
 
+    /** Pure: decision lines like "◆ USING: workspace_read {...}" read as "Using · workspace_read {...}" inside the open row. */
+    fun tidy(text: String): String = text.lines().joinToString("\n") { line ->
+        val m = Regex("^◆ ([A-Z][A-Z _]*): ?(.*)$").find(line) ?: return@joinToString line
+        m.groupValues[1].lowercase().replaceFirstChar { it.uppercase() } + " · " + m.groupValues[2]
+    }
+
     fun append(chunk: String, key: Int = System.identityHashCode(OrionEntityLoop.live)) {
         if (chunk.isEmpty()) return
         synchronized(this) {
@@ -58,14 +66,16 @@ internal object OrionThoughts {
 @Composable
 internal fun OrionThoughtsPanel(busy: Boolean) {
     val thoughts = OrionThoughts.text
-    if (thoughts.isBlank()) return
+    if (thoughts.isBlank() && !busy) return
     var open by remember { mutableStateOf(false) }
+    val turn by animateFloatAsState(if (open) 90f else 0f, label = "thoughts-chevron")
     Column(Modifier.fillMaxWidth().animateContentSize().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.clickable { open = !open }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(if (busy) "Thinking" else "Thought process", color = OrionUiPalette.secondaryText, fontSize = 12.sp)
-            Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = OrionUiPalette.muted, modifier = Modifier.size(16.dp))
+        Row(Modifier.clickable { open = !open }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFF9B91F2), modifier = Modifier.size(15.dp))
+            Text(if (busy) "Thinking" else "Thought process", color = OrionUiPalette.secondaryText, fontSize = 14.sp)
+            Icon(Icons.Rounded.ChevronRight, null, tint = OrionUiPalette.muted, modifier = Modifier.size(16.dp).rotate(turn))
         }
-        val shown = if (open) thoughts else if (busy) OrionThoughts.lastLines(thoughts, 4) else ""
-        if (shown.isNotBlank()) Text(shown, color = OrionUiPalette.muted, fontSize = 12.sp, lineHeight = 17.sp, fontStyle = FontStyle.Italic)
+        // Closed by default, like a chat app: the live reasoning only shows when you open the row.
+        if (open && thoughts.isNotBlank()) Text(OrionThoughts.tidy(thoughts), color = OrionUiPalette.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(start = 21.dp))
     }
 }

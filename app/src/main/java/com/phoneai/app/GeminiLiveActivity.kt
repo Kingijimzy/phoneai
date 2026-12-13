@@ -86,8 +86,7 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(18).toFloat()
-                setColor(if (primary) Theme.SILVER else 0xFF171717.toInt())
-                setStroke(dp(1), if (primary) Theme.SILVER else 0xFF3C3C3C.toInt())
+                setColor(if (primary) Theme.SILVER else 0x26FFFFFF)
             }
             isClickable = true
             isFocusable = true
@@ -273,7 +272,6 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
         }
         sessionBudgetLimitMs = GeminiLiveBudget.sessionLimitMs(usedMs, budget)
         sessionStartedMs = System.currentTimeMillis()
-        Toast.makeText(this, GeminiLiveBudget.label(GeminiLiveBudget.remainingMs(usedMs, budget)), Toast.LENGTH_SHORT).show()
         liveConversationId = ChatHistoryStore.activeSessionId(this)
         active = true
         liveConnected = false
@@ -563,6 +561,15 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
             session = null
             active = false
             liveConnected = false
+            // The call really ended here; say so, instead of leaving "ready · speak naturally" over a dead session.
+            runCatching {
+                orionVoice?.stopSpeaking()
+                visual.mode = OrbView.Mode.IDLE
+                visual.speechAmplitude = 0f
+                statusView.text = "PAUSED · TAP START TO RESUME"
+                transcriptView.text = "Live stopped when Orion left the screen, so the microphone is never left open. Start it again when you are back."
+                updateControls()
+            }
         }
         attachedService?.detachMainChat(this)
         attachedService = null

@@ -134,7 +134,7 @@ internal object OrionMemoryCapabilityExecutor {
                 UndoStore.recordMemory(service, "memory_delete", before, null)
             result
         }
-        "recall" -> tools.recall(args.optString("query"))
+        "recall" -> OrionHabits.timeRecall(service, args.optString("query")) ?: tools.recall(args.optString("query"))
         "discussion_search" -> tools.discussionSearch(args.optString("query"))
         "decision_history" -> tools.decisionHistory(args.optString("query"))
         "record_decision" -> if (stopped()) "error: task was stopped before recording a decision." else tools.recordDecision(args)
