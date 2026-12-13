@@ -2,12 +2,12 @@ package com.phoneai.app
 
 /** Canonical achromatic Orion visual system. Legacy CYAN remains a silver alias during migration. */
 object Theme {
-    val BG = 0xFF080808.toInt()
-    val PANEL = 0xFF141414.toInt()
-    val PANEL2 = 0xFF202020.toInt()
-    val PANEL3 = 0xFF292929.toInt()
-    val LINE = 0xFF343434.toInt()
-    val LINE_STRONG = 0xFF484848.toInt()
+    val BG = 0xFF0A0A0B.toInt()
+    val PANEL = 0xFF141417.toInt()
+    val PANEL2 = 0xFF1C1C20.toInt()
+    val PANEL3 = 0xFF26262B.toInt()
+    val LINE = 0xFF2A2A2F.toInt()
+    val LINE_STRONG = 0xFF3A3A41.toInt()
     val TEXT = 0xFFF5F5F5.toInt()
     val TEXT_SECONDARY = 0xFFD0D0D0.toInt()
     val MUTED = 0xFF999999.toInt()
