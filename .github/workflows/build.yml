@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main, feature/phoneai-integrated-character-agent]
+    branches: [main, feature/phoneai-integrated-character-agent, orion/chat-premium]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
@@ -22,6 +22,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 40
+          ref: ${{ github.ref_name }}
+
+      # Applies the reviewed Chat UI patch to the two large Compose files server-side, so the
+      # diff is exact and the result is compiled immediately. Idempotent: a second run is a no-op.
+      - name: Apply Chat UI patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/orion_chat_ui_patch.py
+          git config user.name "Orion"
+          git config user.email "orion@phoneai.local"
+          if git diff --quiet -- app/src/main/java/com/phoneai/app; then
+            echo "Patch already applied; nothing to commit."
+          else
+            git add app/src/main/java/com/phoneai/app
+            git commit -m "Chat UI: clean premium transcript, glass dock, borderless chrome"
+            git push origin "HEAD:${{ github.ref_name }}"
+          fi
 
       - name: Bundle Orion changelog
         shell: bash
