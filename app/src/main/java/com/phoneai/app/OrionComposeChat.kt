@@ -680,14 +680,14 @@ internal fun OrionComposeChatScreen(
         // Top bar: back, title + live link count, LIVE (model) pill, Activity toggle, overflow.
         Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(40.dp).clip(CircleShape).background(OrionUiPalette.panel).softEdge(CircleShape)
+                Modifier.size(38.dp).clip(CircleShape)
                     .semantics { contentDescription = "Back"; role = Role.Button }.clickable(role = Role.Button, onClick = onBack),
                 contentAlignment = Alignment.Center
-            ) { Icon(Icons.Rounded.ArrowBack, null, tint = ChatCopy, modifier = Modifier.size(18.dp)) }
-            Spacer(Modifier.width(12.dp))
+            ) { Icon(Icons.Rounded.ArrowBack, null, tint = ChatCopy, modifier = Modifier.size(19.dp)) }
+            Spacer(Modifier.width(6.dp))
             Column(Modifier.weight(1f)) {
                 Text("Orion", color = ChatCopy, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text(OrionNodes.headline(linked), color = ChatMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(OrionNodes.headline(linked), color = ChatMuted, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(
                 Modifier.clip(RoundedCornerShape(50)).background(OrionUiPalette.raised).then(if (providerReady) Modifier else Modifier.border(1.dp, OrionUiPalette.warning, RoundedCornerShape(50)))
@@ -701,9 +701,9 @@ internal fun OrionComposeChatScreen(
                 Text("LIVE", color = OrionUiPalette.secondaryText, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             }
             Spacer(Modifier.width(8.dp))
-            Text(if (showTranscript) "Network" else "Activity", color = ChatCopy, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                modifier = Modifier.pressScale(0.94f).clip(RoundedCornerShape(50)).background(OrionUiPalette.raised).softEdge(RoundedCornerShape(50))
-                    .clickable(role = Role.Button) { showTranscript = !showTranscript }.padding(horizontal = 13.dp, vertical = 7.dp))
+            Text(if (showTranscript) "Stage" else "Chat", color = OrionUiPalette.secondaryText, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.pressScale(0.94f).clip(RoundedCornerShape(50)).background(Color(0x0FFFFFFF))
+                    .clickable(role = Role.Button) { showTranscript = !showTranscript }.padding(horizontal = 13.dp, vertical = 8.dp))
             Box {
                 Box(
                     Modifier.size(40.dp).clip(CircleShape).semantics { contentDescription = "More options"; role = Role.Button }.clickable { menuExpanded = true },
@@ -836,12 +836,12 @@ internal fun OrionComposeChatScreen(
         AnimatedVisibility(selectedImages.isNotEmpty(), enter = fadeIn(animationSpec = tween(180)) + slideInVertically(animationSpec = tween(180)) { it / 3 }) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 5.dp)
-                    .clip(RoundedCornerShape(14.dp)).background(ChatPanelRaised)
-                    .softEdge(RoundedCornerShape(14.dp)).padding(10.dp),
+                    .clip(RoundedCornerShape(18.dp)).background(ChatPanelRaised)
+                    .padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 selectedImages.take(4).forEachIndexed { index, uri ->
-                    Box(Modifier.size(60.dp).padding(end = 6.dp)) {
+                    Box(Modifier.size(68.dp).padding(end = 6.dp)) {
                         ImageThumbnail(uri, Modifier.fillMaxSize())
                         Box(
                             Modifier.align(Alignment.TopEnd).size(44.dp)
@@ -894,8 +894,8 @@ internal fun OrionComposeChatScreen(
             }
             if (draft.isEmpty() && editingOriginal == null) OrionQuickBar(onEverything = { showEverything = true }, modifier = Modifier.padding(bottom = 8.dp))
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(OrionUiPalette.raised)
-                    .softEdge(RoundedCornerShape(28.dp)).padding(6.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(OrionUiPalette.raised)
+                    .padding(7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -1277,10 +1277,10 @@ private fun OrionPictureStrip(pictures: List<OrionChatAttachmentStore.Attachment
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var viewing by remember { mutableStateOf<OrionChatAttachmentStore.Attachment?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (pictures.size > 1) Text("PICTURES · ${pictures.size}", color = OrionUiPalette.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .9.sp)
-        Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (pictures.size > 1) Text("${pictures.size} pictures", color = OrionUiPalette.muted, fontSize = 10.sp, fontWeight = FontWeight.Medium, letterSpacing = .1.sp)
+        Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             pictures.forEach { a ->
-                OrionImageCard(Uri.fromFile(OrionChatAttachmentStore.file(ctx, a)), maxWidth = 220.dp, maxHeight = 300.dp, onClick = { viewing = a })
+                OrionImageCard(Uri.fromFile(OrionChatAttachmentStore.file(ctx, a)), maxWidth = 240.dp, maxHeight = 320.dp, onClick = { viewing = a })
             }
         }
     }
