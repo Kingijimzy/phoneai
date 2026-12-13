@@ -20,6 +20,21 @@ internal object OrionChatFlood {
 
     private val receipts = listOf("LOCAL VERIFY", "OBJECTIVE EVIDENCE RECEIPT", "EVIDENCE RECEIPT", "VERIFY PASS", "VERIFY FAIL")
 
+    /** Collapses the same finished answer arriving as two consecutive cards (streamed draft + final, or a reprint). */
+    fun mergeDuplicates(lines: List<OrionChatLine>): List<OrionChatLine> {
+        if (lines.size < 2) return lines
+        val out = ArrayList<OrionChatLine>(lines.size)
+        for (line in lines) {
+            val prev = out.lastOrNull()
+            val twin = prev != null && prev.kind == "ai" && line.kind == "ai" &&
+                prev.text.length > 24 && OrionChatDedup.sameAnswer(prev.text, line.text)
+            if (twin) {
+                if (line.text.length >= prev!!.text.length) out[out.size - 1] = line
+            } else out += line
+        }
+        return out
+    }
+
     /** Drops verification receipts and ids that only the agent needs. */
     fun cleanResult(text: String): String =
         text.lineSequence().filterNot { l -> receipts.any { l.trim().startsWith(it, ignoreCase = true) } }
