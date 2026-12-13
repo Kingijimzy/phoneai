@@ -311,30 +311,33 @@ private fun OrionCompactCodeCard(block: OrionMessageBlock.Code) {
     var expanded by remember(block.filename, block.source.hashCode()) { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val lines = remember(block.source) { block.source.lines() }
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-            .background(OrionUiPalette.background)
-            .softEdge(RoundedCornerShape(10.dp))
-            .padding(horizontal = 11.dp, vertical = 9.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }, verticalAlignment = Alignment.CenterVertically) {
-            Text("‹›", color = OrionUiPalette.secondaryText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text("  " + (block.filename ?: block.language.ifBlank { "code" }), color = ChatCopy,
-                fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${lines.size} lines  " + if (expanded) "⌃" else "⌄", color = ChatMuted, fontSize = 10.sp)
+    val shape = RoundedCornerShape(14.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(Color(0xFF0B0B0C)).animateContentSize(tween(220))) {
+        Row(
+            Modifier.fillMaxWidth().background(Color(0x14FFFFFF)).clickable { expanded = !expanded }.padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(block.language.ifBlank { "code" }.uppercase(), color = ChatMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp,
+                modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0x1FFFFFFF)).padding(horizontal = 7.dp, vertical = 2.dp))
+            Text(block.filename ?: "${lines.size} lines", color = ChatCopy, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Copy", color = OrionUiPalette.secondaryText, fontSize = 11.sp,
+                modifier = Modifier.clip(RoundedCornerShape(50)).clickable { clipboard.setText(AnnotatedString(block.source)) }.padding(horizontal = 8.dp, vertical = 4.dp))
+            Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = ChatMuted, modifier = Modifier.size(18.dp))
         }
-        if (expanded) {
-            Text(block.source.take(12000), color = ChatCopy, fontSize = 10.sp, lineHeight = 14.sp,
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("COPY", color = OrionUiPalette.secondaryText, fontSize = 9.sp,
-                    modifier = Modifier.clickable { clipboard.setText(AnnotatedString(block.source)) }.padding(vertical = 5.dp))
-                Text("HIDE CODE", color = ChatMuted, fontSize = 9.sp,
-                    modifier = Modifier.clickable { expanded = false }.padding(vertical = 5.dp))
+        val shown = if (expanded) lines.take(400) else lines.take(4)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(shown.indices.joinToString("\n") { (it + 1).toString() }, color = ChatMuted.copy(alpha = .55f), fontSize = 11.sp, lineHeight = 16.sp,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            Column {
+                shown.forEach { line ->
+                    Text(highlightCode(line.take(400)), color = ChatCopy, fontSize = 11.sp, lineHeight = 16.sp, softWrap = false,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                }
             }
         }
+        if (!expanded && lines.size > 4) Text("${lines.size - 4} more lines", color = ChatMuted, fontSize = 11.sp,
+            modifier = Modifier.clickable { expanded = true }.padding(start = 12.dp, end = 12.dp, bottom = 10.dp))
     }
 }
 

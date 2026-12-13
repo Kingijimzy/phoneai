@@ -129,6 +129,27 @@ internal object OrionSelfEdit {
             (if (code == 403 || code == 401) " (the token may lack repo write scope)" else "") +
             (if (code == 404) " (404 from GitHub usually means the saved token cannot see this repository, not that it is missing; a private repo needs a token with repo scope. A wrong path or branch also gives 404)" else "")
 
+    /** Current text and blob sha of a file on a branch, or null when it does not exist there. */
+    private fun fetchFile(c: Context, repo: String, path: String, ref: String): Pair<String, String>? {
+        val (code, text) = call(c, "GET", "/repos/$repo/contents/$path?ref=${enc(ref)}")
+        if (code !in 200..299 || text.trimStart().startsWith("[")) return null
+        val o = runCatching { JSONObject(text) }.getOrNull() ?: return null
+        val body = runCatching { String(Base64.getMimeDecoder().decode(o.optString("content")), Charsets.UTF_8) }.getOrNull() ?: return null
+        return body to o.optString("sha")
+    }
+
+    /** Commits [content] and then reads the file back, so "committed" always means the branch really holds this text. */
+    private fun commitVerified(c: Context, repo: String, path: String, branch: String, message: String, content: String, sha: String?): String {
+        val body = JSONObject().put("message", message).put("branch", branch)
+            .put("content", Base64.getEncoder().encodeToString(content.toByteArray(Charsets.UTF_8)))
+        if (!sha.isNullOrBlank()) body.put("sha", sha)
+        val (code, text) = call(c, "PUT", "/repos/$repo/contents/$path", body)
+        if (code !in 200..299) return fail(code, text)
+        val back = fetchFile(c, repo, path, branch)
+        return if (back != null && back.first == content) "committed $path to branch $branch and read it back: ${content.lines().size} lines, ${content.length} chars, matches. Next: self_edit action=pr branch=$branch, then action=status branch=$branch to watch the build."
+        else "error: committed $path but the branch copy does not match what was sent (${back?.first?.length ?: -1} vs ${content.length} chars). Do not open a PR; read the file and redo the edit."
+    }
+
     /** Resolve the branch, creating it from the base branch when missing. Returns null on success, an error string otherwise. */
     private fun ensureBranch(c: Context, repo: String, branch: String, base: String): String? {
         if (!branchOk(branch)) return "error: invalid branch name '$branch'"
@@ -225,7 +246,11 @@ internal object OrionSelfEdit {
                     val full = String(Base64.getMimeDecoder().decode(o.optString("content")), Charsets.UTF_8)
                     val from = a.optInt("from_line", 1).coerceAtLeast(1)
                     val lines = full.lines()
-                    "FILE $path (${lines.size} lines, sha ${o.optString("sha").take(8)}):\n" + lines.drop(from - 1).take(a.optInt("max_lines", 400)).joinToString("\n")
+                    val limit = a.optInt("max_lines", 400).coerceIn(1, 2000)
+                    val shown = lines.drop(from - 1).take(limit)
+                    val last = from - 1 + shown.size
+                    "FILE $path (${lines.size} lines, sha ${o.optString("sha").take(8)}), showing lines $from-$last:\n" + shown.joinToString("\n") +
+                        (if (last < lines.size) "\n[... ${lines.size - last} more lines. This is NOT the whole file: continue with from_line=${last + 1}. Never write back a file you only partly read; use action=replace.]" else "")
                 }
             }
             "search" -> {
@@ -240,17 +265,32 @@ internal object OrionSelfEdit {
             "write" -> {
                 if (path.isBlank()) return "error: path required"
                 if (protectedPath(path)) return "error: the trading desk is off limits to self-editing."
-                val content = a.optString("content")
+                var content = a.optString("content")
                 patchProblems(path, content).takeIf { it.isNotEmpty() }?.let { return "error: patch refused, " + it.joinToString("; ") + "." }
                 if (path.endsWith(".py")) pythonSyntaxError(c, content)?.let { return "error: patch refused, Python syntax check failed: $it" }
                 val message = a.optString("message").ifBlank { "Orion self-edit: $path" }
                 ensureBranch(c, repo, requestedBranch, base)?.let { return it }
-                val (gc, gt) = call(c, "GET", "/repos/$repo/contents/$path?ref=${enc(requestedBranch)}")
-                val body = JSONObject().put("message", message).put("branch", requestedBranch)
-                    .put("content", Base64.getEncoder().encodeToString(content.toByteArray(Charsets.UTF_8)))
-                if (gc in 200..299) runCatching { JSONObject(gt).optString("sha") }.getOrNull()?.takeIf { it.isNotBlank() }?.let { body.put("sha", it) }
-                val (code, text) = call(c, "PUT", "/repos/$repo/contents/$path", body)
-                if (code in 200..299) "committed $path to branch $requestedBranch. Next: self_edit action=pr branch=$requestedBranch, then action=status branch=$requestedBranch to watch the build." else fail(code, text)
+                val existing = fetchFile(c, repo, path, requestedBranch)
+                if (existing != null) {
+                    if (!a.optBoolean("allow_shrink", false)) OrionPatchHunks.shrinkProblem(existing.first, content)?.let { return "error: write refused, $it" }
+                    content = OrionPatchHunks.matchTrailingNewline(existing.first, content)
+                }
+                commitVerified(c, repo, path, requestedBranch, message, content, existing?.second)
+            }
+            "replace" -> {
+                if (path.isBlank()) return "error: path required"
+                if (protectedPath(path)) return "error: the trading desk is off limits to self-editing."
+                val edits = a.optJSONArray("edits")?.let { arr ->
+                    (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.map { OrionPatchHunks.Edit(it.optString("find"), it.optString("replace")) }
+                } ?: listOf(OrionPatchHunks.Edit(a.optString("find"), a.optString("replace")))
+                ensureBranch(c, repo, requestedBranch, base)?.let { return it }
+                val existing = fetchFile(c, repo, path, requestedBranch) ?: return "error: $path does not exist on $requestedBranch; use action=write to create it."
+                val applied = OrionPatchHunks.apply(existing.first, edits)
+                val updated = applied.content ?: return "error: " + applied.error
+                patchProblems(path, updated).takeIf { it.isNotEmpty() }?.let { return "error: edit refused, the result would have: " + it.joinToString("; ") + ". Nothing was written." }
+                if (path.endsWith(".py")) pythonSyntaxError(c, updated)?.let { return "error: edit refused, Python syntax check failed: $it. Nothing was written." }
+                val message = a.optString("message").ifBlank { "Orion self-edit: $path" }
+                commitVerified(c, repo, path, requestedBranch, message, updated, existing.second)
             }
             "pr" -> {
                 val title = a.optString("title").ifBlank { "Orion self-edit" }
@@ -281,13 +321,15 @@ internal object OrionSelfEdit {
                 if (cc !in 200..299) return fail(cc, ct)
                 val verdict = ciVerdict(ct)
                 if (verdict != "OK") return "not merged: $verdict. Fix the branch or wait, then merge again."
+                val prBase = JSONObject(pt).optJSONObject("base")?.optString("ref").orEmpty()
+                if (prBase == DEFAULT_BASE) return "not merged: PR #$n targets $DEFAULT_BASE, and merging to main is one of the things Kingi approves himself. CI is green; tell him the PR number and wait for his word."
                 val (code, text) = call(c, "PUT", "/repos/$repo/pulls/$n/merge", JSONObject().put("merge_method", "merge"))
                 if (code in 200..299) "merged PR #$n" else fail(code, text)
             }
             "update_check" -> OrionAppUpdater.check(c)
             "update_install" -> OrionAppUpdater.install(c)
             "patch" -> patchLoop(c, a, repo, path, base, requestedBranch)
-            else -> "error: action must be read, search, write, pr, status, merge, patch, update_check or update_install"
+            else -> "error: action must be read, search, write, replace, pr, status, merge, patch, update_check or update_install"
         }
     }
 }

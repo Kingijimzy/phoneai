@@ -2,6 +2,7 @@ package com.phoneai.app
 
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.animateColorAsState
@@ -863,8 +864,8 @@ internal fun OrionComposeChatScreen(
             }
             if (draft.isEmpty() && editingOriginal == null) OrionQuickBar(onEverything = { showEverything = true }, modifier = Modifier.padding(bottom = 8.dp))
             val hasPayload = draft.isNotBlank() || pastedBlocks.isNotEmpty()
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(OrionUiPalette.raised).padding(horizontal = 10.dp, vertical = 8.dp)) {
-                if (selectedImages.isNotEmpty() || pastedBlocks.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(OrionUiPalette.raised).animateContentSize(tween(220)).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                AnimatedVisibility(selectedImages.isNotEmpty() || pastedBlocks.isNotEmpty(), enter = fadeIn(tween(180)) + androidx.compose.animation.expandVertically(tween(220)), exit = androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.shrinkVertically(tween(160))) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         selectedImages.take(4).forEachIndexed { index, uri ->
                             Box(Modifier.size(76.dp)) {

@@ -210,6 +210,31 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             listeningRequested = false
             finish()
         }, LinearLayout.LayoutParams(dp(56), dp(56)))
+        // Real actions only: record the screen (Android's own permission popup) and ask Orion to read the phone's sensors.
+        fun pill(iconName: String, text: String, description: String, action: () -> Unit) = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = round(0x26FFFFFF, 0, 22)
+            setPadding(dp(16), 0, dp(18), 0)
+            isClickable = true
+            isFocusable = true
+            contentDescription = description
+            addView(OrionIconView(this@LiveConversationActivity).apply { icon = iconName; tint = Theme.TEXT; contentDescription = null }, LinearLayout.LayoutParams(dp(20), dp(20)))
+            addView(label(text, 12f, Theme.TEXT, true).apply { setPadding(dp(8), 0, 0, 0) })
+            setOnClickListener { action() }
+        }
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        actions.addView(pill("record", "Record screen", "Record the screen") {
+            startActivity(Intent(this@LiveConversationActivity, RecordRequestActivity::class.java))
+        }, LinearLayout.LayoutParams(-2, dp(44)))
+        actions.addView(pill("radar", "Sensors", "Ask Orion to read the phone sensors") {
+            val service = PhoneAiService.instance
+            if (service == null) Toast.makeText(this@LiveConversationActivity, "Orion is not running yet.", Toast.LENGTH_SHORT).show()
+            else service.sendFromMainChat(
+                "Read my phone's sensors (light, motion, noise, battery, network) from what you can sense right now and tell me in two short spoken sentences what is going on around the phone.",
+                conversationOnly = false, autoRoute = false, shownText = "Check the sensors")
+        }, LinearLayout.LayoutParams(-2, dp(44)).apply { marginStart = dp(10) })
+        root.addView(actions, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(10) })
         root.addView(controls, LinearLayout.LayoutParams(-1, -2))
         setContentView(root)
     }

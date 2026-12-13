@@ -1,7 +1,13 @@
 package com.phoneai.app
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,7 +77,8 @@ internal fun OrionThoughtsPanel(busy: Boolean) {
     val turn by animateFloatAsState(if (open) 90f else 0f, label = "thoughts-chevron")
     Column(Modifier.fillMaxWidth().animateContentSize().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.clickable { open = !open }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFF9B91F2), modifier = Modifier.size(15.dp))
+            val pulse by rememberInfiniteTransition(label = "thinking-sparkle").animateFloat(0.45f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "sparkle")
+            Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFF9B91F2), modifier = Modifier.size(15.dp).alpha(if (busy) pulse else 1f))
             Text(if (busy) "Thinking" else "Thought process", color = OrionUiPalette.secondaryText, fontSize = 14.sp)
             Icon(Icons.Rounded.ChevronRight, null, tint = OrionUiPalette.muted, modifier = Modifier.size(16.dp).rotate(turn))
         }
