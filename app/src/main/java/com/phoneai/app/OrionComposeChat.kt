@@ -649,18 +649,19 @@ internal fun OrionComposeChatScreen(
             if (count > 0) { listState.scrollToItem(count - 1); throw kotlinx.coroutines.CancellationException("positioned") }
         }
     }
-    LaunchedEffect(lines.lastOrNull()?.id, (lines.lastOrNull()?.text?.length ?: 0) / 120) {
-        // Only follow new content when the reader is already near the end. Use the LazyColumn's
-        // actual item count because task/attachment cards are additional list items.
-        if (lines.isNotEmpty()) {
-            val layout = listState.layoutInfo
-            val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index
-            val nearBottom = lastVisible == null || layout.totalItemsCount - 1 - lastVisible <= 2
-            if (lines.lastOrNull()?.kind == "me" || nearBottom) {
-                kotlinx.coroutines.yield()
-                val lastItem = listState.layoutInfo.totalItemsCount - 1
-                if (lastItem >= 0) listState.animateScrollToItem(lastItem)
-            }
+    // A cleared screen is a new conversation: it must open at its own bottom, not stay "positioned".
+    LaunchedEffect(lines.isEmpty()) { if (lines.isEmpty()) openedAtBottom = false }
+    LaunchedEffect(visibleLines.lastOrNull()?.id, (visibleLines.lastOrNull()?.text?.length ?: 0) / 120, visibleLines.size) {
+        // Follow the folded list the LazyColumn actually renders. Keying on raw `lines` drifted the
+        // tail index every time checkpoint notes folded away, so a long run scrolled to the wrong row.
+        if (visibleLines.isEmpty()) return@LaunchedEffect
+        val layout = listState.layoutInfo
+        val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index
+        val nearBottom = lastVisible == null || layout.totalItemsCount - 1 - lastVisible <= 2
+        if (visibleLines.lastOrNull()?.kind == "me" || nearBottom) {
+            kotlinx.coroutines.yield()
+            val lastItem = layout.totalItemsCount - 1
+            if (lastItem >= 0) listState.animateScrollToItem(lastItem)
         }
     }
     val busy = listOf("think", "work", "act", "brows", "build", "draw", "run", "delegat")
