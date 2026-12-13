@@ -750,7 +750,6 @@ internal fun OrionComposeChatScreen(
         } else {
             OrionPresenceStrip(line = pillText, busy = busy, onOpenWorld = { showWorld = true }, mode = effectiveOrbMode)
             OrionLiveMetricsBar()
-            val visibleLines by remember(lines) { androidx.compose.runtime.derivedStateOf { OrionChatFlood.fold(lines.filterNot(::isCompactExecutionNote)) } }
             Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
