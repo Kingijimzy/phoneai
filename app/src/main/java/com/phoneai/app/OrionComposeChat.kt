@@ -650,7 +650,7 @@ internal fun OrionComposeChatScreen(
     }
     val busy = listOf("think", "work", "act", "brows", "build", "draw", "run", "delegat")
         .any { displayStatus.contains(it, true) }
-    var showTranscript by remember { mutableStateOf(false) }
+    var showTranscript by rememberSaveable { mutableStateOf(true) }
     var showRunSheet by remember { mutableStateOf(false) }
     var showEverything by remember { mutableStateOf(false) }
     var showWorld by remember { mutableStateOf(false) }
@@ -669,17 +669,18 @@ internal fun OrionComposeChatScreen(
         // Top bar: back, title + live link count, LIVE (model) pill, Activity toggle, overflow.
         Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(40.dp).clip(CircleShape).background(OrionUiPalette.panel).border(1.dp, ChatHairline, CircleShape)
+                Modifier.size(38.dp).clip(CircleShape)
                     .semantics { contentDescription = "Back"; role = Role.Button }.clickable(role = Role.Button, onClick = onBack),
                 contentAlignment = Alignment.Center
-            ) { Icon(Icons.Rounded.ArrowBack, null, tint = ChatCopy, modifier = Modifier.size(18.dp)) }
-            Spacer(Modifier.width(12.dp))
+            ) { Icon(Icons.Rounded.ArrowBack, null, tint = ChatCopy, modifier = Modifier.size(19.dp)) }
+            Spacer(Modifier.width(6.dp))
             Column(Modifier.weight(1f)) {
-                Text("NEURAL NETWORK", color = ChatCopy, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, maxLines = 1)
-                Text(OrionNodes.headline(linked), color = ChatMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(chatTitle.ifBlank { "Orion" }, color = ChatCopy, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(OrionNodes.headline(linked), color = ChatMuted, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(
-                Modifier.clip(RoundedCornerShape(50)).border(1.dp, if (providerReady) ChatHairline else OrionUiPalette.warning, RoundedCornerShape(50))
+                Modifier.clip(RoundedCornerShape(50)).background(Color(0x0FFFFFFF))
+                    .border(1.dp, if (providerReady) Color.Transparent else OrionUiPalette.warning, RoundedCornerShape(50))
                     .clickable(role = Role.Button) { showModelSheet = true }
                     .semantics { contentDescription = "Choose model; $shownProvider $modelLabel"; role = Role.Button }
                     .padding(horizontal = 10.dp, vertical = 7.dp),
@@ -690,9 +691,9 @@ internal fun OrionComposeChatScreen(
                 Text("LIVE", color = OrionUiPalette.secondaryText, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             }
             Spacer(Modifier.width(8.dp))
-            Text(if (showTranscript) "Network" else "Activity", color = ChatCopy, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                modifier = Modifier.pressScale(0.94f).clip(RoundedCornerShape(50)).background(OrionUiPalette.raised).border(1.dp, ChatHairline, RoundedCornerShape(50))
-                    .clickable(role = Role.Button) { showTranscript = !showTranscript }.padding(horizontal = 13.dp, vertical = 7.dp))
+            Text("Chat", color = ChatCopy, fontSize = 12.5.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.pressScale(0.94f).clip(RoundedCornerShape(50))
+                    .clickable(role = Role.Button) { showTranscript = true }.padding(horizontal = 13.dp, vertical = 8.dp))
             Box {
                 Box(
                     Modifier.size(40.dp).clip(CircleShape).semantics { contentDescription = "More options"; role = Role.Button }.clickable { menuExpanded = true },
@@ -713,6 +714,7 @@ internal fun OrionComposeChatScreen(
                     item("History", Icons.Rounded.History) { onHistory() }
                     item("Rename", Icons.Rounded.Edit) { onMenuAction("rename_chat") }
                     item("Model", Icons.Rounded.Tune) { onMenuAction("model") }
+                    item("Live stage", Icons.Rounded.Waves) { showTranscript = false }
                     item("Everything", Icons.Rounded.Apps) { showEverything = true }
                     item("Clear chat", Icons.Rounded.Delete, danger = true) { onMenuAction("clear_chat") }
                 }
@@ -877,17 +879,18 @@ internal fun OrionComposeChatScreen(
             }
             if (draft.isEmpty() && editingOriginal == null) OrionQuickBar(onEverything = { showEverything = true }, modifier = Modifier.padding(bottom = 8.dp))
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(OrionUiPalette.raised)
-                    .border(1.dp, OrionUiPalette.border.copy(alpha = 0.7f), RoundedCornerShape(28.dp)).padding(6.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
+                    .background(Color(0xFF17171B))
+                    .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(26.dp)).padding(start = 7.dp, end = 7.dp, top = 7.dp, bottom = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onPickImage)
+                    Modifier.size(38.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onPickImage)
                         .semantics { contentDescription = "Attach file or image"; role = Role.Button },
                     contentAlignment = Alignment.Center
-                ) { Icon(Icons.Rounded.Add, null, tint = ChatMuted, modifier = Modifier.size(21.dp)) }
-                Box(Modifier.weight(1f).padding(horizontal = 6.dp, vertical = 8.dp)) {
-                    if (draft.isEmpty()) Text(if (busy || effectiveOrbMode != OrbView.Mode.IDLE) "Type to Orion while you talk…" else if (commandMode) "Describe the task…" else "Ask Orion anything…", color = ChatMuted, fontSize = 15.sp)
+                ) { Icon(Icons.Rounded.Add, null, tint = ChatMuted, modifier = Modifier.size(22.dp)) }
+                Box(Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 9.dp)) {
+                    if (draft.isEmpty()) Text(if (busy || effectiveOrbMode != OrbView.Mode.IDLE) "Type to Orion while you talk…" else if (commandMode) "Describe the task…" else "Ask Orion anything…", color = OrionUiPalette.muted.copy(alpha = .85f), fontSize = 15.sp)
                     BasicTextField(
                         value = draft, onValueChange = { draft = it },
                         modifier = Modifier.fillMaxWidth().focusRequester(composerFocusRequester).semantics { contentDescription = if (commandMode) "Describe a task for Orion" else "Message Orion" },
@@ -1258,9 +1261,18 @@ private fun OrionPictureStrip(pictures: List<OrionChatAttachmentStore.Attachment
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("PICTURES · ${pictures.size}", color = OrionUiPalette.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .9.sp)
-        Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState())
+                .padding(start = 2.dp, end = 22.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
             pictures.forEach { a ->
-                ImageThumbnail(Uri.fromFile(OrionChatAttachmentStore.file(ctx, a)), Modifier.size(width = 168.dp, height = 168.dp).clip(RoundedCornerShape(14.dp)).clickable { onOpenAttachment(a) })
+                ImageThumbnail(
+                    Uri.fromFile(OrionChatAttachmentStore.file(ctx, a)),
+                    Modifier.size(width = 172.dp, height = 172.dp).clip(RoundedCornerShape(16.dp))
+                        .border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(16.dp))
+                        .clickable { onOpenAttachment(a) }
+                )
             }
         }
     }
