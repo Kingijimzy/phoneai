@@ -1400,7 +1400,12 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
          * A tool that throws is a tool fault, not a lost AI connection. It used to escape the loop and surface as
          * "I couldn't reach the AI just now". Now it becomes an ordinary failed result the model can route around.
          */
-        fun safeDispatch(calledName: String, calledArgs: JSONObject): String = try {
+        fun safeDispatch(outerName: String, outerArgs: JSONObject): String {
+            val run = OrionCapabilityRun.resolve(outerName, outerArgs)
+            if (run.error != null) return run.error
+            return safeDispatchResolved(run.name, run.args)
+        }
+        fun safeDispatchResolved(calledName: String, calledArgs: JSONObject): String = try {
             dispatchNativeTool(calledName, calledArgs)
         } catch (e: InterruptedException) {
             throw e
@@ -1720,6 +1725,8 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     if (!announced) { announced = true; ui.note("The phone has no working internet right now. Waiting for it to return; I will continue by myself.") }
                     Thread.sleep(OrionNetworkWait.POLL_MS); waited += OrionNetworkWait.POLL_MS
                 }
+                // Waiting for the phone's internet is not the model failing: it must not use up the retry budget.
+                if (announced) transientRetries = maxOf(0, transientRetries - 1)
                 if (!announced) Thread.sleep(OrionRetryPolicy.delayMs(transientRetries, 0))
                 if (!stopped) { runConversationBody("Continue exactly where you left off; the connection dropped for a moment. Original request: " + command.take(400)); return }
             }
@@ -2722,7 +2729,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
         // Catalog inspection/loading only changes the current model's callable declarations;
         // it does not execute the selected capability. The selected tool still passes the
         // active skill allowlist, owner policy, permissions and normal execution preflight.
-        if (tool == "capability_search" || tool == "capability_load") return null
+        if (tool == "capability_search" || tool == "capability_load" || tool == "capability_run") return null
         // Sensitive-app, credential-field and sensitive-page classifications are advisory only.
         // They must not veto an owner-requested action. Platform permissions still apply.
         val skillId = activeSkillId

@@ -16,8 +16,10 @@ internal class OrionPythonWorkspace(context: Context) {
     private val backup = File(filesDir, "orion-python/backup")
     companion object {
         const val MAX_FILE_BYTES = 32 * 1024 * 1024
-        const val MAX_TOTAL_BYTES = 1024L * 1024 * 1024
-        private const val MAX_ENTRIES = 50_000
+        const val MAX_TOTAL_BYTES = 8L * 1024 * 1024 * 1024
+        /** The real limit is the phone: writes stop only when the phone itself is nearly out of storage. */
+        const val MIN_FREE_BYTES = 400L * 1024 * 1024
+        private const val MAX_ENTRIES = 200_000
         private val IGNORED_LIST_DIRECTORIES = setOf("node_modules", ".gradle", ".git", ".idea", "build", "dist", "target", "__pycache__", ".venv", "venv")
         private val NAME = Regex("^[A-Za-z0-9.][A-Za-z0-9._/-]{0,179}$")
     }
@@ -135,7 +137,8 @@ internal class OrionPythonWorkspace(context: Context) {
         if (!insideRoot(parent) || hasSymlink(parent)) return "error: workspace path crossed a symlink boundary"
         val current = root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
         val previous = if (file.isFile) file.length() else 0L
-        if (current - previous + bytes.size > MAX_TOTAL_BYTES) return "error: workspace storage quota (1 GiB) exceeded"
+        if (current - previous + bytes.size > MAX_TOTAL_BYTES) return "error: workspace storage quota (8 GiB) exceeded"
+        if (root.usableSpace - bytes.size < MIN_FREE_BYTES) return "error: the phone is nearly out of storage (under 400 MB free); clear space and retry"
         // Automatic backup before any destructive overwrite: preserve the exact prior contents
         // so the owner can always restore the pre-write state from the recycle/backup area.
         if (file.isFile) {
