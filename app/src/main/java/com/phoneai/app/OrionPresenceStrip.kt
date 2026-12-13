@@ -78,9 +78,7 @@ internal fun OrionPresenceStrip(line: String, busy: Boolean, onOpenWorld: () -> 
         Column(Modifier.weight(1f)) {
             Text(if (busy && feel.isNotBlank()) "Orion · $feel" else line, color = OrionUiPalette.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (chips.isNotEmpty()) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    chips.forEach { Text(it.uppercase(), color = OrionUiPalette.muted, fontSize = 9.sp, letterSpacing = 0.8.sp, maxLines = 1) }
-                }
+                Text(chips.joinToString("  ·  ") { it.lowercase() }, color = OrionUiPalette.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

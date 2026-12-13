@@ -127,7 +127,7 @@ internal fun OrionQuickBar(onEverything: () -> Unit, modifier: Modifier = Modifi
     Row(modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         (OrionQuickAccess.bar + OrionQuickAccess.Tile("all", "Everything", Icons.Rounded.Apps)).forEach { t ->
             Box(
-                Modifier.size(42.dp).clip(CircleShape).background(OrionUiPalette.panel.copy(alpha = .92f)).border(1.dp, OrionUiPalette.border, CircleShape)
+                Modifier.size(42.dp).clip(CircleShape).background(OrionUiPalette.raised)
                     .semantics { contentDescription = t.title; role = Role.Button }
                     .clickable(role = Role.Button) { if (t.page != null) OrionPages.open(c, t.page) else onEverything() },
                 contentAlignment = Alignment.Center
@@ -142,7 +142,7 @@ internal fun OrionEverythingSheet(onDismiss: () -> Unit, onAction: (String) -> U
     val c = LocalContext.current
     Dialog(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).clip(RoundedCornerShape(18.dp)).background(OrionUiPalette.panel)
-            .border(1.dp, OrionUiPalette.border, RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState()).padding(14.dp),
+            .verticalScroll(rememberScrollState()).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OrionQuickAccess.groups.forEach { g ->
                 Text(g.title, color = OrionUiPalette.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)

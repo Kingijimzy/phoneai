@@ -479,7 +479,7 @@ internal fun ChatBubble(
                         item.content.blocks.forEach { block ->
                             when (block) {
                                 is OrionMessageBlock.Text -> {
-                                    val formattedBlock = formatOrionMarkdown(block.markdown)
+                                    val formattedBlock = formatOrionMarkdown(OrionThinkTags.strip(block.markdown))
                                     ClickableText(
                                         text = formattedBlock,
                                         style = TextStyle(color = ChatCopy, fontSize = 15.sp, lineHeight = 25.sp),
@@ -507,7 +507,7 @@ internal fun ChatBubble(
                     !mine && !note && replyType == OrionReplyType.DIAGRAM -> DiagramCard(item.text)
                     else -> {
                         if (!mine && !note) {
-                            val (shownBody, stickers) = remember(item.text) { OrionStickers.split(withoutSavedFileLines(item.text)) }
+                            val (shownBody, stickers) = remember(item.text) { OrionStickers.split(OrionThinkTags.strip(withoutSavedFileLines(item.text))) }
                             val formatted = formatOrionMarkdown(shownBody)
                             if (stickers.isNotEmpty()) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1383,8 +1383,7 @@ internal fun OrionLiveMetricsBar() {
                     color = if (failed) Color(0xFFFF7777) else if (i == 0) ChatCopy else ChatMuted,
                     fontSize = 11.sp,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(OrionUiPalette.raised)
-                        .softEdge(RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp)
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp)
                 )
             }
         }

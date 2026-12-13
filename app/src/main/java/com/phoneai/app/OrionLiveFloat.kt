@@ -195,7 +195,7 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
     Column(
         modifier.padding(12.dp).offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
             .width(dockWidthDp.dp).clip(shape).background(OrionStageStyle.graphite)
-            .border(1.dp, if (running) OrionStageStyle.cyan.copy(alpha = 0.35f + 0.4f * pulse) else OrionUiPalette.borderStrong, shape)
+            .softEdge(shape)
             .androidx_onSize { sizePx = it }
             .pointerInput(Unit) {
                 detectDragGestures { change, drag ->

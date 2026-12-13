@@ -272,7 +272,6 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
         }
         sessionBudgetLimitMs = GeminiLiveBudget.sessionLimitMs(usedMs, budget)
         sessionStartedMs = System.currentTimeMillis()
-        Toast.makeText(this, GeminiLiveBudget.label(GeminiLiveBudget.remainingMs(usedMs, budget)), Toast.LENGTH_SHORT).show()
         liveConversationId = ChatHistoryStore.activeSessionId(this)
         active = true
         liveConnected = false
