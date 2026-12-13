@@ -43,6 +43,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
@@ -545,6 +546,7 @@ internal fun OrionComposeChatScreen(
     onEditSend: (String, String) -> Unit
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
+    var pastedBlocks by remember { mutableStateOf(emptyList<String>()) }
     var editingOriginal by rememberSaveable { mutableStateOf<String?>(null) }
     val latestActivityEvent = activityEvents.maxByOrNull { it.timestampMs }
     val activeActivityEvent = activityEvents
@@ -568,8 +570,8 @@ internal fun OrionComposeChatScreen(
             onStop()
             return
         }
-        if (draft.isBlank() && selectedImages.isEmpty()) return
-        val value = draft.trim()
+        if (draft.isBlank() && selectedImages.isEmpty() && pastedBlocks.isEmpty()) return
+        val value = OrionPaste.compose(pastedBlocks, draft)
         val original = editingOriginal
         if (original != null && selectedImages.isEmpty()) {
             if (value.isNotBlank()) onEditSend(original, value)
@@ -578,6 +580,7 @@ internal fun OrionComposeChatScreen(
             onSend(value)
         }
         draft = ""
+        pastedBlocks = emptyList()
         editingOriginal = null
     }
     val effectiveOrbMode = orionModeForStatus(displayStatus, orbMode)
@@ -833,40 +836,6 @@ internal fun OrionComposeChatScreen(
         }
 
         OrionSlashPalette(draft, onPick = { draft = "" })
-        AnimatedVisibility(selectedImages.isNotEmpty(), enter = fadeIn(animationSpec = tween(180)) + slideInVertically(animationSpec = tween(180)) { it / 3 }) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 5.dp)
-                    .clip(RoundedCornerShape(18.dp)).background(ChatPanelRaised)
-                    .padding(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                selectedImages.take(4).forEachIndexed { index, uri ->
-                    Box(Modifier.size(68.dp).padding(end = 6.dp)) {
-                        ImageThumbnail(uri, Modifier.fillMaxSize())
-                        Box(
-                            Modifier.align(Alignment.TopEnd).size(44.dp)
-                                .semantics { contentDescription = "Remove attached image ${index + 1}"; role = Role.Button }
-                                .clickable { onRemoveImage(index) },
-                            contentAlignment = Alignment.TopEnd
-                        ) {
-                            Box(Modifier.padding(top = 4.dp, end = 4.dp).size(20.dp).clip(CircleShape).background(Color(0xCC000000)), contentAlignment = Alignment.Center) {
-                                Text("×", color = Color.White, fontSize = 13.sp, lineHeight = 14.sp)
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("${selectedImages.size} image${if (selectedImages.size == 1) "" else "s"} attached", color = ChatCopy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    Text("Added to your next message", color = ChatMuted, fontSize = 11.sp)
-                }
-                Text("Clear", color = ChatMuted, fontSize = 10.sp, modifier = Modifier.heightIn(min = 44.dp)
-                    .clickable(role = Role.Button) { selectedImages.indices.reversed().forEach(onRemoveImage) }
-                    .semantics { contentDescription = "Remove all attached images"; role = Role.Button }
-                    .padding(horizontal = 8.dp, vertical = 10.dp))
-            }
-        }
-
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
             AnimatedVisibility(
                 visible = editingOriginal != null,
@@ -893,20 +862,48 @@ internal fun OrionComposeChatScreen(
                 }
             }
             if (draft.isEmpty() && editingOriginal == null) OrionQuickBar(onEverything = { showEverything = true }, modifier = Modifier.padding(bottom = 8.dp))
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(OrionUiPalette.raised)
-                    .padding(7.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onPickImage)
-                        .semantics { contentDescription = "Attach file or image"; role = Role.Button },
-                    contentAlignment = Alignment.Center
-                ) { Icon(Icons.Rounded.Add, null, tint = ChatMuted, modifier = Modifier.size(21.dp)) }
-                Box(Modifier.weight(1f).padding(horizontal = 6.dp, vertical = 8.dp)) {
+            val hasPayload = draft.isNotBlank() || pastedBlocks.isNotEmpty()
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(OrionUiPalette.raised).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                if (selectedImages.isNotEmpty() || pastedBlocks.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        selectedImages.take(4).forEachIndexed { index, uri ->
+                            Box(Modifier.size(76.dp)) {
+                                ImageThumbnail(uri, Modifier.fillMaxSize())
+                                Box(
+                                    Modifier.align(Alignment.TopEnd).padding(5.dp).size(22.dp).clip(CircleShape).background(Color(0xCC000000))
+                                        .semantics { contentDescription = "Remove attached image ${index + 1}"; role = Role.Button }
+                                        .clickable { onRemoveImage(index) },
+                                    contentAlignment = Alignment.Center
+                                ) { Icon(Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.size(13.dp)) }
+                            }
+                        }
+                        pastedBlocks.forEachIndexed { index, block ->
+                            Box(Modifier.height(76.dp).widthIn(min = 112.dp, max = 160.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x1FFFFFFF))) {
+                                Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("TXT", color = ChatMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp,
+                                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0x1FFFFFFF)).padding(horizontal = 6.dp, vertical = 2.dp))
+                                    Text("Pasted content", color = ChatCopy, fontSize = 12.sp, maxLines = 1)
+                                    Text(OrionPaste.label(block), color = ChatMuted, fontSize = 10.sp, maxLines = 1)
+                                }
+                                Box(
+                                    Modifier.align(Alignment.TopEnd).padding(5.dp).size(22.dp).clip(CircleShape).background(Color(0x33FFFFFF))
+                                        .semantics { contentDescription = "Remove pasted content"; role = Role.Button }
+                                        .clickable { pastedBlocks = pastedBlocks.filterIndexed { i, _ -> i != index } },
+                                    contentAlignment = Alignment.Center
+                                ) { Icon(Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.size(13.dp)) }
+                            }
+                        }
+                    }
+                }
+                Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)) {
                     if (draft.isEmpty()) Text(if (busy || effectiveOrbMode != OrbView.Mode.IDLE) "Type to Orion while you talk…" else if (commandMode) "Describe the task…" else "Ask Orion anything…", color = ChatMuted, fontSize = 15.sp)
                     BasicTextField(
-                        value = draft, onValueChange = { draft = it },
+                        value = draft,
+                        onValueChange = { v ->
+                            val (kept, pasted) = OrionPaste.split(draft, v)
+                            if (pasted != null) pastedBlocks = pastedBlocks + pasted
+                            draft = kept
+                        },
                         modifier = Modifier.fillMaxWidth().focusRequester(composerFocusRequester).semantics { contentDescription = if (commandMode) "Describe a task for Orion" else "Message Orion" },
                         textStyle = TextStyle(color = ChatCopy, fontSize = 15.sp, lineHeight = 21.sp),
                         keyboardOptions = KeyboardOptions(
@@ -914,18 +911,32 @@ internal fun OrionComposeChatScreen(
                             autoCorrect = !commandMode,
                             imeAction = ImeAction.Default
                         ),
-                        maxLines = 5
+                        maxLines = 8
                     )
                 }
-                if (draft.isBlank() && selectedImages.isEmpty() && !busy) {
-                    ComposerButton(Icons.Rounded.GraphicEq, "Start live voice", onVoice, secondary = false)
-                } else {
-                    ComposerButton(
-                        if (busy && draft.isBlank()) Icons.Rounded.Stop else Icons.Rounded.Send,
-                        if (busy && draft.isBlank()) "Stop response" else "Send message",
-                        { if (busy && draft.isBlank()) onStop() else submitDraft() },
-                        secondary = busy && draft.isBlank()
-                    )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape).background(Color(0x1FFFFFFF)).clickable(role = Role.Button, onClick = onPickImage)
+                            .semantics { contentDescription = "Attach file or image"; role = Role.Button },
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Rounded.Add, null, tint = ChatCopy, modifier = Modifier.size(21.dp)) }
+                    Spacer(Modifier.width(8.dp))
+                    Text(modelLabel, color = ChatCopy, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 170.dp).clip(RoundedCornerShape(50)).background(Color(0x1FFFFFFF))
+                            .clickable(role = Role.Button) { showModelSheet = true }
+                            .semantics { contentDescription = "Choose model; $shownProvider $modelLabel"; role = Role.Button }
+                            .padding(horizontal = 12.dp, vertical = 9.dp))
+                    Spacer(Modifier.weight(1f))
+                    if (!hasPayload && selectedImages.isEmpty() && !busy) {
+                        ComposerButton(Icons.Rounded.GraphicEq, "Start live voice", onVoice, secondary = false)
+                    } else {
+                        ComposerButton(
+                            if (busy && !hasPayload) Icons.Rounded.Stop else Icons.Rounded.Send,
+                            if (busy && !hasPayload) "Stop response" else "Send message",
+                            { if (busy && !hasPayload) onStop() else submitDraft() },
+                            secondary = busy && !hasPayload
+                        )
+                    }
                 }
             }
         }

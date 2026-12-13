@@ -69,9 +69,8 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(22), dp(12), dp(22), dp(12))
-            // Black fading into a deep blue glow at the bottom, no panels: the orb and the words are the whole screen.
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0xFF000000.toInt(), 0xFF000000.toInt(), 0xFF080A2C.toInt(), 0xFF1C2B8A.toInt()))
+            // Our black canvas: the orb and the words are the whole screen.
+            setBackgroundColor(android.graphics.Color.BLACK)
         }
 
         status = label("ORION  ·  READY", 11f, Theme.SILVER, true).apply {
@@ -166,11 +165,18 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             finish()
         }, LinearLayout.LayoutParams(dp(56), dp(56)))
 
+        controls.addView(roundButton("edit", "Type to Orion instead") {
+            PhoneAiService.instance?.endLiveConversation()
+            listeningRequested = false
+            startActivity(Intent(this@LiveConversationActivity, MainChatActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            finish()
+        }, LinearLayout.LayoutParams(dp(56), dp(56)).apply { marginStart = dp(10) })
+
         micButton = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(0xFF0A0F2E.toInt(), 0xFF3345C9.toInt(), 0xFF1E7FB8.toInt())).apply { cornerRadius = dp(30).toFloat() }
+            background = round(Theme.SILVER, 0, 30)
             isClickable = true
             isFocusable = true
             contentDescription = "Start voice input"
@@ -183,11 +189,11 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             }
             micIcon = OrionIconView(this@LiveConversationActivity).apply {
                 icon = "mic"
-                tint = android.graphics.Color.WHITE
+                tint = android.graphics.Color.BLACK
                 contentDescription = null
             }
             addView(micIcon, LinearLayout.LayoutParams(dp(26), dp(26)))
-            micCaption = label("MIC", 12f, android.graphics.Color.WHITE, true).apply {
+            micCaption = label("MIC", 12f, android.graphics.Color.BLACK, true).apply {
                 letterSpacing = .08f
                 setPadding(dp(8), 0, 0, 0)
             }
@@ -354,7 +360,8 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
     override fun onMessage(kind: String, message: String) {
         runOnUiThread {
             caption.animate().cancel()
-            caption.text = message
+            val spoken = OrionCaptionText.clean(message)
+            if (spoken.isNotBlank()) caption.text = spoken
             caption.alpha = 1f
             main.removeCallbacks(captionFade)
             main.postDelayed(captionFade, 7200L)

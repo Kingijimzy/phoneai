@@ -9,7 +9,11 @@ class OrionThinkingBudgetTest {
 
     @Test fun tooMuchReasoningTextTripsTheBudget() = assertTrue(OrionThinkingBudget.overrun(OrionThinkingBudget.MAX_REASONING_CHARS, 5_000))
 
-    @Test fun tooLongWithoutAnActionTripsTheBudget() = assertTrue(OrionThinkingBudget.overrun(100, OrionThinkingBudget.MAX_REASONING_MS))
+    @Test fun tooLongAndTooMuchThinkingTripsTheBudget() =
+        assertTrue(OrionThinkingBudget.overrun(OrionThinkingBudget.MIN_CHARS_FOR_TIME_CUT, OrionThinkingBudget.MAX_REASONING_MS))
+
+    @Test fun aSlowProviderIsNotCutForBeingSlow() =
+        assertFalse(OrionThinkingBudget.overrun(1_400, OrionThinkingBudget.MAX_REASONING_MS * 3))
 
     @Test fun theMarkIsReadOnce() {
         OrionThinkingBudget.mark(true)

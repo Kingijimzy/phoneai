@@ -8,13 +8,15 @@ package com.phoneai.app
 internal object OrionThinkingBudget {
     const val MAX_REASONING_CHARS = 24_000
     const val MAX_REASONING_MS = 120_000L
+    /** A slow provider (a few tokens a second) is slow, not looping: time alone only counts once this much has been thought. */
+    const val MIN_CHARS_FOR_TIME_CUT = 6_000
 
     const val NUDGE = "Your last attempt spent its whole turn thinking and produced no answer. Do not deliberate again. " +
         "Reply now: call the tool you need, or give the answer in plain text. Keep any reasoning to a few sentences."
 
     /** Pure: the model has only reasoned (no text, no tool call) for too long. */
     fun overrun(reasoningChars: Int, elapsedMs: Long): Boolean =
-        reasoningChars >= MAX_REASONING_CHARS || elapsedMs >= MAX_REASONING_MS
+        reasoningChars >= MAX_REASONING_CHARS || (elapsedMs >= MAX_REASONING_MS && reasoningChars >= MIN_CHARS_FOR_TIME_CUT)
 
     @Volatile private var reasoningOnly = false
 
