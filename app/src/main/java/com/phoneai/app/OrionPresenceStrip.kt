@@ -53,8 +53,9 @@ internal object OrionPresenceChips {
 }
 
 /**
- * Always-visible presence under the top bar: the orb, one live line about what Orion is doing right now, and the
- * world chips. Tapping opens the full environment HUD. Nothing here is scripted — it renders live state.
+ * Always-visible presence under the top bar: the orb and one calm line about what Orion is doing right now.
+ * Tapping opens the full environment HUD. Nothing here is scripted — it renders live state.
+ * Borderless on purpose: the transcript is the surface, not a stack of cards.
  */
 @Composable
 internal fun OrionPresenceStrip(line: String, busy: Boolean, onOpenWorld: () -> Unit) {
@@ -67,18 +68,17 @@ internal fun OrionPresenceStrip(line: String, busy: Boolean, onOpenWorld: () -> 
         }
     }
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(14.dp)).background(OrionUiPalette.raised)
-            .border(1.dp, OrionUiPalette.border, RoundedCornerShape(14.dp))
-            .clickable(onClick = onOpenWorld).padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+        Modifier.fillMaxWidth()
+            .clickable(onClick = onOpenWorld)
+            .padding(horizontal = 20.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-        OrionOrb(Modifier.size(30.dp), busy = busy)
+        OrionOrb(Modifier.size(26.dp), busy = busy)
         Column(Modifier.weight(1f)) {
-            Text(line, color = OrionUiPalette.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(line, color = OrionUiPalette.secondaryText, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (chips.isNotEmpty()) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    chips.forEach { Text(it.uppercase(), color = OrionUiPalette.muted, fontSize = 9.sp, letterSpacing = 0.8.sp, maxLines = 1) }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    chips.forEach { Text(it.uppercase(), color = OrionUiPalette.muted.copy(alpha = .75f), fontSize = 9.sp, letterSpacing = 1.sp, maxLines = 1) }
                 }
             }
         }
