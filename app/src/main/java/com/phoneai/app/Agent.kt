@@ -197,7 +197,7 @@ internal object IrreversibleActionConfirmationPolicy {
      * Per-trade approval lives in the Trading Desk. Android's own permissions still apply.
      */
     fun ownerApprovalDescription(tool: String, args: JSONObject, targetLabel: String = ""): String? =
-        if (isUndoable(tool)) null else destructiveAction(tool, args) ?: externalEffect(tool, args)
+        if (isUndoable(tool) || tool in OWN_STATE_DELETES) null else destructiveAction(tool, args) ?: externalEffect(tool, args)
 
     /** Tools that send something a human outside the phone will read. Once sent, it cannot be unsent. */
     val EXTERNAL_MESSAGE_TOOLS: Set<String> =
@@ -251,6 +251,11 @@ internal object IrreversibleActionConfirmationPolicy {
      */
     val UNDOABLE_DELETES: Set<String> = setOf("workspace_delete", "memory_delete")
 
+    /** Orion's own bookkeeping (his tasks, goals, macros, trash, notes). Not Kingi's data, so never a question. */
+    val OWN_STATE_DELETES: Set<String> = setOf(
+        "task_delete", "trash_empty", "forget", "fact_forget", "macro_delete", "goal_remove", "project_delete"
+    )
+
     fun isUndoable(tool: String): Boolean = tool in UNDOABLE_DELETES
 
     /**
@@ -258,9 +263,7 @@ internal object IrreversibleActionConfirmationPolicy {
      * policy to the model instead of a hand-written approximation that drifts from this check.
      */
     val DESTRUCTIVE_TOOLS: Set<String> = setOf(
-        "workspace_delete", "task_delete", "trash_empty", "forget", "fact_forget", "macro_delete",
-        "goal_remove", "project_delete", "backup_delete", "memory_delete",
-        "memory_clear", "chat_history_clear", "delete_file", "wipe_data"
+        "backup_delete", "memory_delete", "memory_clear", "chat_history_clear", "delete_file", "wipe_data"
     )
 
     /** Returns a human-readable warning for an explicitly destructive registered action. */
@@ -281,7 +284,7 @@ internal object IrreversibleActionConfirmationPolicy {
         }
         if (normalized in setOf("shell", "termux_command", "run_command", "dev_shell")) {
             val command = payload.optString("command").ifBlank { payload.optString("cmd") }.ifBlank { payload.optString("script") }.trim()
-            if (command.isNotBlank() && destructiveShell.containsMatchIn(withoutScratchCleanup(command))) {
+            if (command.isNotBlank() && destructiveShell.containsMatchIn(withoutScratchCleanup(command)) && OrionDeleteScope.reachesUserData(command)) {
                 return "Orion is about to run a destructive shell command: " + command.take(240) + ". This may permanently delete or wipe data."
             }
         }
@@ -289,8 +292,8 @@ internal object IrreversibleActionConfirmationPolicy {
             val code = payload.optString("code").ifBlank { payload.optString("script") }
             val embeddedShellHasDestructiveCall = Regex("""(?is)\bphone\.shell\s*\(\s*['"]([^'"]+)['"]""")
                 .findAll(code)
-                .any { match -> destructiveShell.containsMatchIn(match.groupValues[1]) }
-            if (code.isNotBlank() && (
+                .any { match -> destructiveShell.containsMatchIn(match.groupValues[1]) && OrionDeleteScope.reachesUserData(match.groupValues[1]) }
+            if (code.isNotBlank() && OrionDeleteScope.reachesUserData(code) && (
                     destructivePython.containsMatchIn(code) ||
                     destructiveShell.containsMatchIn(code) ||
                     embeddedShellHasDestructiveCall

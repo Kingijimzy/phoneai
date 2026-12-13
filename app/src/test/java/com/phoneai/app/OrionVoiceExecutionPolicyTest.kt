@@ -34,7 +34,7 @@ class OrionVoiceExecutionPolicyTest {
         assertTrue(OrionVoiceExecutionPolicy.shouldRouteToCommand("Send this message to Amma", emptyList(), ""))
         assertEquals(ToolAccess.WRITE, ToolRegistry.access("telegram_send"))
         assertEquals("messaging", AgentPolicy.packForTool("telegram_send"))
-        assertTrue(AgentHooks.requiresConfirmation("task_delete", org.json.JSONObject().put("id", "task-1")))
+        assertTrue(AgentHooks.requiresConfirmation("delete_file", org.json.JSONObject().put("path", "/sdcard/a.txt")))
     }
 
 }

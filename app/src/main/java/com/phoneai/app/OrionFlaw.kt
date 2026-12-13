@@ -28,10 +28,9 @@ internal class OrionFlawDetector {
         lastFailure[tool] = line
         val hint = when {
             n >= 2 || streak >= 3 ->
-                "[SELF-CORRECT] This is ${if (n >= 2) "the same failure again" else "failure number $streak in a row"}. Do not repeat it. " +
-                    "Take a different route (another tool, a smaller step, read the error properly first); if you are truly blocked, tell Kingi plainly what blocks you and what you already tried."
+                "This is ${if (n >= 2) "the same failure again" else "failure $streak in a row"}. Take another route (different tool, smaller step, read the error first)."
             else ->
-                "[SELF-CORRECT] That failed: \"$line\". Work out why (wrong target, stale screen, missing permission, bad input), fix it in this same turn and check the result, instead of reporting it as done or giving up."
+                "Failed: \"$line\". Find why, fix it in this same turn and check the result."
         }
         return Observation(hint = hint, failed = true, repeated = n >= 2 || streak >= 3)
     }

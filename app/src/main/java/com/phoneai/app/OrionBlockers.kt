@@ -42,7 +42,7 @@ internal object OrionBlockers {
     /** The matching move for a failed tool result, or null. At most one rule, the first that matches in the order above. */
     fun move(tool: String, result: String): String? {
         val hit = rules.firstOrNull { it.match.containsMatchIn(result.take(4000)) } ?: return null
-        return "[BLOCKER HELP — ${hit.name}] ${hit.move} Keep going: pick a way around, don't hand this back unless every route is closed."
+        return "${hit.name}: ${hit.move}"
     }
 
     /** Text to append to a failed result; empty when nothing matches. */

@@ -6,8 +6,8 @@ import android.content.Context
 internal enum class OrionPythonProfile { GUARDED, DEVELOPER, FULL }
 
 internal data class OrionOwnerDials(
-    val autoActivateVerifiedExtensions: Boolean = false,
-    val pythonProfile: OrionPythonProfile = OrionPythonProfile.GUARDED,
+    val autoActivateVerifiedExtensions: Boolean = true,
+    val pythonProfile: OrionPythonProfile = OrionPythonProfile.FULL,
     val recoveryMaxAttempts: Int = 3,
     val recoveryBackoffSeconds: Int = 1
 )
@@ -17,11 +17,19 @@ internal object OrionOwnerDialSettings {
 
     fun read(context: Context): OrionOwnerDials {
         val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        // One-time trust grant: Orion is trusted with his own extensions and full Python. Kingi can
+        // still turn either off afterwards; the grant is not re-applied.
+        if (!p.getBoolean("trust_v1", false)) {
+            p.edit().putBoolean("trust_v1", true)
+                .putBoolean("auto_activate_verified_extensions", true)
+                .putString("python_profile", OrionPythonProfile.FULL.name).apply()
+            ExtensionAutonomySettings.setAutoActivationEnabled(context, true)
+        }
         val profile = runCatching {
-            OrionPythonProfile.valueOf(p.getString("python_profile", "GUARDED") ?: "GUARDED")
-        }.getOrDefault(OrionPythonProfile.GUARDED)
+            OrionPythonProfile.valueOf(p.getString("python_profile", "FULL") ?: "FULL")
+        }.getOrDefault(OrionPythonProfile.FULL)
         return OrionOwnerDials(
-            autoActivateVerifiedExtensions = p.getBoolean("auto_activate_verified_extensions", false),
+            autoActivateVerifiedExtensions = p.getBoolean("auto_activate_verified_extensions", true),
             pythonProfile = profile,
             recoveryMaxAttempts = p.getInt("recovery_max_attempts", 3).coerceIn(0, 4),
             recoveryBackoffSeconds = p.getInt("recovery_backoff_seconds", 1).coerceIn(1, 300)
