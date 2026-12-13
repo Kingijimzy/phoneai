@@ -131,7 +131,7 @@ internal fun ImageThumbnail(uri: Uri, modifier: Modifier = Modifier) {
     }
     Box(
         modifier.clip(RoundedCornerShape(12.dp)).background(ChatPanelRaised)
-            .border(1.dp, ChatHairline, RoundedCornerShape(12.dp)),
+            .softEdge(RoundedCornerShape(12.dp)),
         contentAlignment = Alignment.Center
     ) {
         if (bitmap != null) {
@@ -211,13 +211,13 @@ private fun OrionStructuredBlockCard(
             val stored = resolveGeneratedFileAttachment(block, attachment)
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.panel)
-                    .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(10.dp)).padding(11.dp),
+                    .softEdge(RoundedCornerShape(10.dp)).padding(11.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(
                         Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.background)
-                            .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(10.dp)),
+                            .softEdge(RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) { Text(orionFileKind(block.fileName, block.mimeType), color = OrionUiPalette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp) }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -269,7 +269,7 @@ private fun OrionStructuredBlockCard(
             }
             Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.panel)
-                .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(10.dp)).padding(11.dp),
+                .softEdge(RoundedCornerShape(10.dp)).padding(11.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -314,7 +314,7 @@ private fun OrionCompactCodeCard(block: OrionMessageBlock.Code) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
             .background(OrionUiPalette.background)
-            .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(10.dp))
+            .softEdge(RoundedCornerShape(10.dp))
             .padding(horizontal = 11.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -410,28 +410,11 @@ internal fun ChatBubble(
             Modifier.fillMaxWidth().animateContentSize(animationSpec = tween(180)),
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start
         ) {
-            if (!mine && !note) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(bottom = 7.dp)
-                ) {
-                    Box(
-                        Modifier.size(22.dp).clip(RoundedCornerShape(8.dp))
-                            .background(Brush.linearGradient(listOf(OrionUiPalette.borderStrong, OrionUiPalette.panel)))
-                            .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(8.dp)),
-                        contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Rounded.Waves, null, tint = ChatMint, modifier = Modifier.size(13.dp)) }
-                    Text("Orion", color = ChatCopy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text("AI assistant", color = OrionUiPalette.muted, fontSize = 10.sp)
-                }
-            }
             Column(
                 (if (mine) Modifier.widthIn(max = 320.dp) else Modifier.fillMaxWidth(if (note) 1f else .98f))
                     .then(
-                        if (mine || (note && !bare)) Modifier.clip(RoundedCornerShape(17.dp))
-                            .background(if (note) OrionUiPalette.panel else OrionUiPalette.raised)
-                            .border(1.dp, if (mine) Color(0x00000000) else Color(0x40545458), RoundedCornerShape(17.dp))
+                        if (mine) Modifier.clip(RoundedCornerShape(20.dp)).background(OrionUiPalette.raised)
+                        else if (note && !bare) Modifier
                         else if (framed) Modifier
                             .clip(RoundedCornerShape(16.dp))
                             .background(when (replyType) {
@@ -442,19 +425,11 @@ internal fun ChatBubble(
                                 OrionReplyType.DIAGRAM -> OrionUiPalette.panel
                                 else -> Color.Transparent
                             })
-                            .border(1.dp, when (replyType) {
-                                OrionReplyType.RESEARCH -> OrionUiPalette.borderStrong
-                                OrionReplyType.CODE -> OrionUiPalette.borderStrong
-                                OrionReplyType.TASK -> OrionUiPalette.borderStrong
-                                OrionReplyType.MCP -> OrionUiPalette.borderStrong
-                                OrionReplyType.DIAGRAM -> OrionUiPalette.borderStrong
-                                else -> Color.Transparent
-                            }, RoundedCornerShape(16.dp))
                         else Modifier
                     )
                     .padding(
-                        horizontal = if (mine || (note && !bare) || framed) 13.dp else 0.dp,
-                        vertical = if (mine || (note && !bare) || framed) 12.dp else 0.dp
+                        horizontal = if (mine || framed) 13.dp else 0.dp,
+                        vertical = if (mine || framed) 12.dp else if (note && !bare) 2.dp else 0.dp
                     )
             ) {
                 if ((note && !bare) || framed) {
@@ -619,7 +594,7 @@ private fun DiagramCard(raw: String) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
             .background(OrionUiPalette.panel)
-            .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(12.dp))
+            .softEdge(RoundedCornerShape(12.dp))
             .padding(11.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
@@ -840,7 +815,7 @@ private fun ToolActivityCard(raw: String) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
             .background(OrionUiPalette.panel)
-            .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(11.dp))
+            .softEdge(RoundedCornerShape(11.dp))
             .padding(horizontal = 11.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -1074,7 +1049,7 @@ internal fun ImageResultCard(raw: String) {
             }.getOrNull()
         }
     }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(OrionUiPalette.panel).border(1.dp, OrionUiPalette.border, RoundedCornerShape(18.dp))) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(OrionUiPalette.panel).softEdge(RoundedCornerShape(18.dp))) {
         val bmp = bitmap
         if (bmp != null) {
             Image(bmp.asImageBitmap(), contentDescription = caption.ifBlank { "Image from Orion" }, modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
@@ -1106,7 +1081,7 @@ internal fun OrionChartCard(block: OrionMessageBlock.Chart) {
     fun fmt(v: Double) = if (v == v.toLong().toDouble()) v.toLong().toString() else "%.2f".format(v)
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(OrionUiPalette.background)
-            .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(14.dp)).padding(13.dp),
+            .softEdge(RoundedCornerShape(14.dp)).padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1228,7 +1203,7 @@ internal fun PagePreviewCard(raw: String) {
             runCatching { java.io.File(path).takeIf { it.isFile && it.length() <= 600_000 }?.readText() }.getOrNull()
         }
     }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(OrionUiPalette.panel).border(1.dp, OrionUiPalette.border, RoundedCornerShape(18.dp))) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(OrionUiPalette.panel).softEdge(RoundedCornerShape(18.dp))) {
         val page = html
         if (page == null) {
             Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
@@ -1276,7 +1251,7 @@ internal fun OrionPersistedActivityCard(event: OrionConversationRepository.ChatE
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(OrionUiPalette.panel)
-            .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(12.dp))
+            .softEdge(RoundedCornerShape(12.dp))
             .padding(horizontal = 13.dp, vertical = 11.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
@@ -1330,7 +1305,7 @@ internal fun OrionChatAttachmentCard(
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
             .background(OrionUiPalette.panel)
-            .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(13.dp))
+            .softEdge(RoundedCornerShape(13.dp))
             .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1338,7 +1313,7 @@ internal fun OrionChatAttachmentCard(
         Box(
             Modifier.size(42.dp).clip(RoundedCornerShape(10.dp))
                 .background(OrionUiPalette.raised)
-                .border(1.dp, OrionUiPalette.border, RoundedCornerShape(10.dp)),
+                .softEdge(RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -1409,7 +1384,7 @@ internal fun OrionLiveMetricsBar() {
                     fontSize = 11.sp,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(OrionUiPalette.raised)
-                        .border(1.dp, ChatHairline, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp)
+                        .softEdge(RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp)
                 )
             }
         }

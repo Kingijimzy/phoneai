@@ -680,7 +680,7 @@ internal fun OrionComposeChatScreen(
         // Top bar: back, title + live link count, LIVE (model) pill, Activity toggle, overflow.
         Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(40.dp).clip(CircleShape).background(OrionUiPalette.panel).border(1.dp, ChatHairline, CircleShape)
+                Modifier.size(40.dp).clip(CircleShape).background(OrionUiPalette.panel).softEdge(CircleShape)
                     .semantics { contentDescription = "Back"; role = Role.Button }.clickable(role = Role.Button, onClick = onBack),
                 contentAlignment = Alignment.Center
             ) { Icon(Icons.Rounded.ArrowBack, null, tint = ChatCopy, modifier = Modifier.size(18.dp)) }
@@ -702,7 +702,7 @@ internal fun OrionComposeChatScreen(
             }
             Spacer(Modifier.width(8.dp))
             Text(if (showTranscript) "Network" else "Activity", color = ChatCopy, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                modifier = Modifier.pressScale(0.94f).clip(RoundedCornerShape(50)).background(OrionUiPalette.raised).border(1.dp, ChatHairline, RoundedCornerShape(50))
+                modifier = Modifier.pressScale(0.94f).clip(RoundedCornerShape(50)).background(OrionUiPalette.raised).softEdge(RoundedCornerShape(50))
                     .clickable(role = Role.Button) { showTranscript = !showTranscript }.padding(horizontal = 13.dp, vertical = 7.dp))
             Box {
                 Box(
@@ -816,7 +816,7 @@ internal fun OrionComposeChatScreen(
             ) {
                 Row(
                     Modifier.clip(RoundedCornerShape(22.dp)).background(OrionUiPalette.raised)
-                        .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(22.dp))
+                        .softEdge(RoundedCornerShape(22.dp))
                         .clickable(role = Role.Button) {
                             val lastItem = listState.layoutInfo.totalItemsCount - 1
                             if (lastItem >= 0) chatScrollScope.launch { listState.animateScrollToItem(lastItem) }
@@ -837,7 +837,7 @@ internal fun OrionComposeChatScreen(
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 5.dp)
                     .clip(RoundedCornerShape(14.dp)).background(ChatPanelRaised)
-                    .border(1.dp, ChatHairline, RoundedCornerShape(14.dp)).padding(10.dp),
+                    .softEdge(RoundedCornerShape(14.dp)).padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 selectedImages.take(4).forEachIndexed { index, uri ->
@@ -875,7 +875,7 @@ internal fun OrionComposeChatScreen(
             ) {
                 Row(
                     Modifier.fillMaxWidth().padding(bottom = 7.dp).clip(RoundedCornerShape(9.dp))
-                        .background(OrionUiPalette.panel).border(1.dp, OrionUiPalette.border, RoundedCornerShape(9.dp))
+                        .background(OrionUiPalette.panel).softEdge(RoundedCornerShape(9.dp))
                         .padding(start = 11.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -895,7 +895,7 @@ internal fun OrionComposeChatScreen(
             if (draft.isEmpty() && editingOriginal == null) OrionQuickBar(onEverything = { showEverything = true }, modifier = Modifier.padding(bottom = 8.dp))
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(OrionUiPalette.raised)
-                    .border(1.dp, OrionUiPalette.border.copy(alpha = 0.7f), RoundedCornerShape(28.dp)).padding(6.dp),
+                    .softEdge(RoundedCornerShape(28.dp)).padding(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -960,7 +960,7 @@ private fun ChatInlineBrowserDialog(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             Modifier.fillMaxWidth(.94f).fillMaxHeight(.72f).clip(RoundedCornerShape(20.dp))
-                .background(OrionUiPalette.panel).border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(18.dp)).padding(10.dp)
+                .background(OrionUiPalette.panel).softEdge(RoundedCornerShape(18.dp)).padding(10.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("BROWSER", color = ChatCopy, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
@@ -1140,7 +1140,7 @@ internal fun OrionArchivedConversationScreen(
             Box(
                 Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                     .background(OrionUiPalette.raised)
-                    .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(12.dp))
+                    .softEdge(RoundedCornerShape(12.dp))
                     .clickable(onClick = onCopy).padding(vertical = 13.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -1202,7 +1202,7 @@ internal fun OrionChatHistoryScreen(
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
                 .clip(RoundedCornerShape(12.dp)).background(OrionUiPalette.panel)
-                .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(12.dp))
+                .softEdge(RoundedCornerShape(12.dp))
                 .padding(horizontal = 13.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1244,7 +1244,7 @@ internal fun OrionChatHistoryScreen(
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
                             .background(OrionUiPalette.panel)
-                            .border(1.dp, OrionUiPalette.border, RoundedCornerShape(13.dp))
+                            .softEdge(RoundedCornerShape(13.dp))
                             .clickable { onOpen(chat) }
                             .padding(horizontal = 14.dp, vertical = 13.dp),
                         verticalArrangement = Arrangement.spacedBy(7.dp)

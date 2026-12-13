@@ -86,8 +86,7 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(18).toFloat()
-                setColor(if (primary) Theme.SILVER else 0xFF171717.toInt())
-                setStroke(dp(1), if (primary) Theme.SILVER else 0xFF3C3C3C.toInt())
+                setColor(if (primary) Theme.SILVER else 0x26FFFFFF)
             }
             isClickable = true
             isFocusable = true

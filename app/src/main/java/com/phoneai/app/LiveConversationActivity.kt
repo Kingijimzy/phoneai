@@ -48,7 +48,6 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
     private fun round(fill: Int, stroke: Int, radius: Int) = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
         setColor(fill)
-        setStroke(dp(1), stroke)
         cornerRadius = dp(radius).toFloat()
     }
 
@@ -70,7 +69,9 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(22), dp(12), dp(22), dp(12))
-            setBackgroundColor(android.graphics.Color.BLACK)
+            // Black fading into a deep blue glow at the bottom, no panels: the orb and the words are the whole screen.
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0xFF000000.toInt(), 0xFF000000.toInt(), 0xFF080A2C.toInt(), 0xFF1C2B8A.toInt()))
         }
 
         status = label("ORION  ·  READY", 11f, Theme.SILVER, true).apply {
@@ -78,7 +79,7 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             contentDescription = "Orion live conversation status"
             letterSpacing = .16f
         }
-        status.background = round(Theme.PANEL, Theme.LINE_STRONG, 18)
+        status.background = null
         status.setPadding(dp(16), dp(7), dp(16), dp(7))
         root.addView(status, LinearLayout.LayoutParams(-2, -2).apply {
             gravity = Gravity.CENTER_HORIZONTAL
@@ -104,7 +105,7 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
         stepChip = label("", 12f, Theme.SILVER, true).apply {
             gravity = Gravity.CENTER
             setPadding(dp(13), dp(7), dp(13), dp(7))
-            background = round(Theme.PANEL, Theme.LINE_STRONG, 18)
+            background = round(0x26FFFFFF, 0, 18)
             visibility = View.GONE
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -115,8 +116,8 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
         })
 
         caption = label("Ready when you are.", 27f, Theme.TEXT, true).apply {
-            gravity = Gravity.START or Gravity.TOP
-            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
             maxLines = 6
             isVerticalFadingEdgeEnabled = true
             setFadingEdgeLength(dp(46))
@@ -125,6 +126,13 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             alpha = .88f
             setPadding(dp(4), dp(8), dp(4), dp(9))
             contentDescription = "Live conversation captions"
+        }
+        // Older lines dim, the newest line bright, so the eye follows what is being said now.
+        caption.addOnLayoutChangeListener { v, _, top, _, bottom, _, _, _, _ ->
+            (v as TextView).paint.shader = android.graphics.LinearGradient(
+                0f, 0f, 0f, (bottom - top).toFloat().coerceAtLeast(1f),
+                intArrayOf(0x66FFFFFF, 0xFFFFFFFF.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
+            v.invalidate()
         }
         root.addView(caption, LinearLayout.LayoutParams(-1, dp(190)))
 
@@ -137,8 +145,7 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Theme.PANEL2)
-                setStroke(dp(1), Theme.LINE_STRONG)
+                setColor(0x26FFFFFF)
             }
             isClickable = true
             isFocusable = true
@@ -162,11 +169,8 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
         micButton = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                setColor(Theme.SILVER)
-                cornerRadius = dp(30).toFloat()
-            }
-            elevation = dp(4).toFloat()
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(0xFF0A0F2E.toInt(), 0xFF3345C9.toInt(), 0xFF1E7FB8.toInt())).apply { cornerRadius = dp(30).toFloat() }
             isClickable = true
             isFocusable = true
             contentDescription = "Start voice input"
@@ -179,11 +183,11 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             }
             micIcon = OrionIconView(this@LiveConversationActivity).apply {
                 icon = "mic"
-                tint = Theme.PANEL
+                tint = android.graphics.Color.WHITE
                 contentDescription = null
             }
             addView(micIcon, LinearLayout.LayoutParams(dp(26), dp(26)))
-            micCaption = label("MIC", 12f, Theme.PANEL, true).apply {
+            micCaption = label("MIC", 12f, android.graphics.Color.WHITE, true).apply {
                 letterSpacing = .08f
                 setPadding(dp(8), 0, 0, 0)
             }
