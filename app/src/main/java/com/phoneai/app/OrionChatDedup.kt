@@ -19,4 +19,25 @@ internal object OrionChatDedup {
         while (common < shorter && a[common] == b[common]) common++
         return common * 10 >= shorter * 6
     }
+
+    /**
+     * Cleans one reply for display: the model's own "[THOUGHT]" scratch lines never show as content, and a
+     * paragraph repeated back to back (a streamed draft printed again with the final) shows once.
+     * Fenced code is left untouched.
+     */
+    fun tidy(text: String): String {
+        if (text.isBlank() || text.contains("```")) return text
+        val noThought = if (text.contains("[THOUGHT]")) text.lines().filterNot { it.trimStart().startsWith("[THOUGHT]") }.joinToString("\n") else text
+        val paragraphs = noThought.split(Regex("\n\s*\n"))
+        if (paragraphs.size < 2) return noThought.trim().ifEmpty { noThought }
+        val out = ArrayList<String>(paragraphs.size)
+        for (p in paragraphs) {
+            if (p.isBlank()) continue
+            val prev = out.lastOrNull()
+            if (prev != null && norm(prev).length > 12 && sameAnswer(prev, p)) {
+                if (p.length > prev.length) out[out.size - 1] = p
+            } else out += p
+        }
+        return out.joinToString("\n\n").trim()
+    }
 }

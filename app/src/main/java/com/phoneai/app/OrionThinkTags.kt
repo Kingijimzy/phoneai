@@ -10,7 +10,9 @@ internal object OrionThinkTags {
     private val OPEN_TAIL = Regex("<(think|thinking|thought)>[\\s\\S]*$", RegexOption.IGNORE_CASE)
     private val STRAY = Regex("</?(think|thinking|thought)>", RegexOption.IGNORE_CASE)
 
-    fun strip(text: String): String {
+    fun strip(text: String): String = OrionChatDedup.tidy(stripTags(text))
+
+    private fun stripTags(text: String): String {
         if (!text.contains('<')) return text
         val parts = text.split("```")
         val cleaned = parts.mapIndexed { i, part -> if (i % 2 == 1) part else cleanPlain(part) }

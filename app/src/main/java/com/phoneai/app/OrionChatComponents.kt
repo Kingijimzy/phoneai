@@ -403,7 +403,8 @@ internal fun ChatBubble(
     // Terminal runs are already a one-line chip; they get no second frame, header or ORION tag.
     val needsAttention = item.content.blocks.any { it is OrionMessageBlock.Approval } || item.text.contains("APPROVAL REQUIRED")
     val bare = note && ((item.content.blocks.isNotEmpty() && item.content.blocks.all { it is OrionMessageBlock.Terminal }) || !needsAttention)
-    val collapsible = !mine && (framed || (note && !bare && !item.text.startsWith("[")))
+    val boxed = framed && primaryBlock is OrionMessageBlock.Approval
+    val collapsible = !mine && ((boxed) || (note && !bare && !item.text.startsWith("[")))
     AnimatedVisibility(
         visible = true,
         enter = fadeIn(animationSpec = tween(260)) +
@@ -418,7 +419,7 @@ internal fun ChatBubble(
                     .then(
                         if (mine) Modifier.clip(RoundedCornerShape(22.dp)).background(Color(0xFF1C1C21))
                         else if (note && !bare) Modifier
-                        else if (framed) Modifier
+                        else if (boxed) Modifier
                             .clip(RoundedCornerShape(16.dp))
                             .background(when (replyType) {
                                 OrionReplyType.RESEARCH -> OrionUiPalette.panel
@@ -431,11 +432,11 @@ internal fun ChatBubble(
                         else Modifier
                     )
                     .padding(
-                        horizontal = if (mine || framed) 15.dp else 0.dp,
-                        vertical = if (mine || framed) 13.dp else if (note && !bare) 2.dp else 0.dp
+                        horizontal = if (mine || boxed) 15.dp else 0.dp,
+                        vertical = if (mine || boxed) 13.dp else if (note && !bare) 2.dp else 0.dp
                     )
             ) {
-                if ((note && !bare) || framed) {
+                if ((note && !bare) || boxed) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(enabled = collapsible) { openBlock = !openBlock }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         if ((primaryBlock as? OrionMessageBlock.Terminal)?.state == "running") TaskGlyph(OrionTaskMotion.Kind.CODE)
                         Text(
@@ -545,7 +546,7 @@ internal fun ChatBubble(
                 if (item.imageUri != null) {
                     Spacer(Modifier.height(9.dp))
                     var viewImage by remember { mutableStateOf(false) }
-                    OrionImageCard(item.imageUri, maxWidth = 240.dp, maxHeight = 300.dp, onClick = { viewImage = true })
+                    OrionImageCard(item.imageUri, maxWidth = if (mine) 240.dp else 360.dp, maxHeight = if (mine) 300.dp else 480.dp, onClick = { viewImage = true })
                     if (viewImage) OrionImageViewer(item.imageUri, onDismiss = { viewImage = false })
                 }
                 if (!mine && !note) OrionSourcesRow(item.text, onOpenBrowser)
@@ -1059,7 +1060,7 @@ internal fun ImageResultCard(raw: String) {
         if (uri != null) {
             // Same card the composer uses for attachments: true aspect ratio, height capped so a
             // tall page capture cannot flood the transcript, and a tap that opens the full viewer.
-            OrionImageCard(uri, maxWidth = 260.dp, maxHeight = 360.dp, onClick = { viewing = true })
+            OrionImageCard(uri, maxWidth = 360.dp, maxHeight = 480.dp, onClick = { viewing = true })
             if (viewing) OrionImageViewer(uri, onDismiss = { viewing = false })
         } else {
             Box(
