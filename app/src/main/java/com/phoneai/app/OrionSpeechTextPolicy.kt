@@ -60,7 +60,7 @@ internal object OrionSpeechTextPolicy {
     private val numberRun = Regex("(?:[-+]?\\d[\\d,]*\\.?\\d*%?[ ,;]+){4,}")
 
     /** What is worth saying aloud: tables, hashes, paths, timestamps and number runs stay on screen; the voice keeps the point. */
-    fun spoken(input: String, maxSentences: Int = 60, maxChars: Int = OrionVoiceOutputPolicy.SPOKEN_MAX_CHARS): String {
+    fun spoken(input: String, maxSentences: Int = 400, maxChars: Int = OrionVoiceOutputPolicy.SPOKEN_MAX_CHARS): String {
         val withoutTables = input.lineSequence().filterNot { it.trim().startsWith("|") }.joinToString("\n")
         var t = prepare(withoutTables)
         t = hash.replace(t, " "); t = path.replace(t, "the file"); t = clock.replace(t, " "); t = numberRun.replace(t, " ")

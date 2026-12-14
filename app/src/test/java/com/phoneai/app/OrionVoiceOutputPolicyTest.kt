@@ -18,7 +18,7 @@ class OrionVoiceOutputPolicyTest {
 
     @Test fun anAnswerLongerThanTheCeilingStopsAtASentenceBoundary() {
         val sentence = "This is one complete sentence of a very long answer."
-        val long = (1..80).joinToString(" ") { sentence }
+        val long = (1..300).joinToString(" ") { sentence }
         val spoken = OrionVoiceOutputPolicy.forSpeech(long)!!
         assertTrue("spoke ${spoken.length} chars", spoken.length <= OrionVoiceOutputPolicy.SPOKEN_MAX_CHARS)
         assertTrue(spoken.length > OrionVoiceOutputPolicy.SPOKEN_MAX_CHARS - 2 * sentence.length)

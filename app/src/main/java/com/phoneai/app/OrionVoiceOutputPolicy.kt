@@ -13,7 +13,7 @@ package com.phoneai.app
  */
 internal object OrionVoiceOutputPolicy {
     /** The most that is read aloud for one reply. Below it nothing is dropped; above it the rest stays on screen. */
-    const val SPOKEN_MAX_CHARS = 1500
+    const val SPOKEN_MAX_CHARS = 5000
 
     /**
      * Said instead of simply stopping when an answer is longer than the ceiling. The old behaviour cut at a

@@ -65,28 +65,30 @@ internal fun OrionRichText(
     }
 }
 
-/** Header, hairline dividers, no outer box; scrolls sideways when the columns do not fit. */
+/** Header, hairline dividers, no outer box. Up to four columns share the width and wrap; more scroll sideways. */
 @Composable
 internal fun OrionTableView(table: OrionMarkdownSegments.Seg.Table) {
     val columns = table.header.size
-    val cellWidth = if (columns <= 2) 150.dp else if (columns == 3) 120.dp else 104.dp
-    Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-        Column {
-            Row {
-                table.header.forEach { h ->
-                    Text(remember(h) { formatOrionMarkdown(h) }, color = OrionUiPalette.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.widthIn(min = cellWidth, max = 220.dp).padding(end = 14.dp, bottom = 8.dp))
-                }
+    val wide = columns > 4
+    val cellWidth = 132.dp
+    @Composable fun cells(values: List<String>, header: Boolean) {
+        Row(Modifier.padding(top = if (header) 0.dp else 9.dp, bottom = if (header) 8.dp else 0.dp)) {
+            values.forEachIndexed { i, cell ->
+                val cellModifier = if (wide) Modifier.width(cellWidth) else Modifier.weight(if (i == 0 && columns > 2) 0.9f else 1f)
+                Text(
+                    remember(cell) { formatOrionMarkdown(cell) },
+                    color = OrionUiPalette.text, fontSize = 13.sp, lineHeight = 19.sp,
+                    fontWeight = if (header) FontWeight.SemiBold else FontWeight.Normal,
+                    modifier = cellModifier.padding(end = 12.dp)
+                )
             }
-            Box(Modifier.width(cellWidth * columns).height(1.dp).background(OrionUiPalette.border))
-            table.rows.forEach { row ->
-                Row(Modifier.padding(top = 8.dp)) {
-                    row.forEach { cell ->
-                        Text(remember(cell) { formatOrionMarkdown(cell) }, color = OrionUiPalette.text, fontSize = 13.sp, lineHeight = 19.sp,
-                            modifier = Modifier.widthIn(min = cellWidth, max = 220.dp).padding(end = 14.dp))
-                    }
-                }
-            }
+        }
+    }
+    Box(Modifier.fillMaxWidth().then(if (wide) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
+        Column(if (wide) Modifier else Modifier.fillMaxWidth()) {
+            cells(table.header, true)
+            Box((if (wide) Modifier.width(cellWidth * columns) else Modifier.fillMaxWidth()).height(1.dp).background(OrionUiPalette.border))
+            table.rows.forEach { cells(it, false) }
         }
     }
 }
