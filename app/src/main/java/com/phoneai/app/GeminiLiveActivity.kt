@@ -37,6 +37,9 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
     @Volatile private var liveConnected = false
     @Volatile private var microphoneEnabled = true
     @Volatile private var quotaWarningAccepted = false
+    private val liveCamera by lazy { OrionLiveCamera(this) }
+    private var cameraMode = 0 // 0 off, 1 back, 2 front
+    private lateinit var cameraButton: TextView
     private val transcripts = ArrayDeque<String>()
     @Volatile private var lastHandoffCommand = ""
     @Volatile private var pendingWakeTranscript = false
@@ -158,6 +161,8 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
         })
         root.addView(controls, LinearLayout.LayoutParams(-1, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(pttButton, LinearLayout.LayoutParams(-1, android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        cameraButton = control("Camera: off") { cycleCamera() }
+        root.addView(cameraButton, LinearLayout.LayoutParams(-1, android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         standardModeButton = label("Switch to standard Orion voice", 12f, Theme.SILVER, true).apply {
             setPadding(dp(10), dp(12), dp(10), dp(8))
             isClickable = true
@@ -217,6 +222,10 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
     @Deprecated("Use Activity Result APIs after app's minimum API level is raised.")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 61) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && active) { cameraMode = 1; applyCamera() }
+            return
+        }
         if (requestCode != REQUEST_MIC) return
         if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
             showQuotaWarning()
@@ -323,7 +332,30 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
         updateControls()
     }
 
+    /** Off, then back camera, then front camera. Frames go to the live session about once a second. */
+    private fun cycleCamera() {
+        if (!active) { Toast.makeText(this, "Start the call first, then turn the camera on.", Toast.LENGTH_SHORT).show(); return }
+        if (!liveCamera.hasPermission()) {
+            requestPermissions(arrayOf(android.Manifest.permission.CAMERA), 61)
+            return
+        }
+        cameraMode = (cameraMode + 1) % 3
+        applyCamera()
+    }
+
+    private fun applyCamera() {
+        liveCamera.stop()
+        if (cameraMode == 0) { cameraButton.text = "Camera: off"; return }
+        val facing = if (cameraMode == 1) OrionLiveCamera.Facing.BACK else OrionLiveCamera.Facing.FRONT
+        val problem = liveCamera.start(facing, { jpeg -> session?.sendVideoFrame(jpeg) }, { reason ->
+            runOnUiThread { cameraMode = 0; cameraButton.text = "Camera: off"; Toast.makeText(this, reason, Toast.LENGTH_LONG).show() }
+        })
+        if (problem.isNotEmpty()) { cameraMode = 0; cameraButton.text = "Camera: off"; Toast.makeText(this, problem, Toast.LENGTH_LONG).show(); return }
+        cameraButton.text = if (cameraMode == 1) "Camera: back · live" else "Camera: front · live"
+    }
+
     private fun endCall(returnToStandard: Boolean) {
+        cameraMode = 0; if (::cameraButton.isInitialized) cameraButton.text = "Camera: off"; liveCamera.stop()
         if (sessionStartedMs > 0L) GeminiLiveBudget.record(this, System.currentTimeMillis() - sessionStartedMs)
         sessionStartedMs = 0L
         main.removeCallbacks(counterTick)
@@ -553,6 +585,7 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
     }
 
     override fun onStop() {
+        cameraMode = 0; if (::cameraButton.isInitialized) cameraButton.text = "Camera: off"; liveCamera.stop()
         // Do not leave mic capture active when another activity covers Orion or the phone is locked.
         if (active) {
             main.removeCallbacks(sessionLimit)

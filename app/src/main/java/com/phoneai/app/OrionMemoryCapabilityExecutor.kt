@@ -10,7 +10,7 @@ import org.json.JSONObject
  */
 internal object OrionMemoryCapabilityExecutor {
     private val supportedTools = setOf(
-        "remember", "update_memory", "forget", "recall", "discussion_search", "decision_history", "record_decision", "knowledge_search",
+        "remember", "update_memory", "forget", "recall", "discussion_search", "chat_list", "chat_read", "decision_history", "record_decision", "knowledge_search",
         "graph_link", "graph_query", "self_review", "undo_last", "undo_status"
     )
 
@@ -136,6 +136,8 @@ internal object OrionMemoryCapabilityExecutor {
         }
         "recall" -> OrionHabits.timeRecall(service, args.optString("query")) ?: tools.recall(args.optString("query"))
         "discussion_search" -> tools.discussionSearch(args.optString("query"))
+        "chat_list" -> tools.chatList(args.optInt("limit", 25))
+        "chat_read" -> tools.chatRead(args.optString("session_id"), args.optInt("limit", 60))
         "decision_history" -> tools.decisionHistory(args.optString("query"))
         "record_decision" -> if (stopped()) "error: task was stopped before recording a decision." else tools.recordDecision(args)
         "knowledge_search" -> tools.knowledgeSearch(args.optString("query"))

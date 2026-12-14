@@ -365,9 +365,12 @@ class Voice(private val ctx: Context) {
                 track = obtainNeuralTrack(engine.sampleRate())
                 val generationStartedAtMs = SystemClock.elapsedRealtime()
                 val framesBeforeGeneration = neuralFramesWritten
+                var slowStreak = 0
+                var lastUnderruns = runCatching { track?.underrunCount ?: 0 }.getOrDefault(0)
                 for (index in chunks.indices) {
                     if (token != playbackGeneration.get()) return@execute
                     fallbackStart = index
+                    val chunkStartedAtMs = SystemClock.elapsedRealtime()
                     val generation = GenerationConfig(
                         sid = Prefs.kokoroSpeakerId(ctx),
                         speed = (speeds?.getOrNull(index) ?: Prefs.rate(ctx)).coerceIn(0.75f, 1.25f)
@@ -429,6 +432,19 @@ class Voice(private val ctx: Context) {
                         }
                     }
                     fallbackStart = index + 1
+                    // Synthesis slower than speech makes the voice stop and start after every sentence, so a long reply takes
+                    // many times its own length. Two slow sentences in a row hand the rest to the fast system voice.
+                    run {
+                        val under = runCatching { track?.underrunCount ?: 0 }.getOrDefault(0)
+                        val audioMs = generatedAudio.samples.size * 1000L / engine.sampleRate().coerceAtLeast(1)
+                        val wallMs = SystemClock.elapsedRealtime() - chunkStartedAtMs
+                        slowStreak = if (under > lastUnderruns && wallMs > audioMs) slowStreak + 1 else 0
+                        lastUnderruns = under
+                        if (slowStreak >= 2 && index < chunks.lastIndex) {
+                            if (index < chunks.lastIndex) { finished(ids[index]); completedBeforeFallback++ }
+                            throw IllegalStateException("Neural voice is slower than speech on this phone; the rest is read by the fast voice.")
+                        }
+                    }
                     if (index < chunks.lastIndex) {
                         val gapMs = pausesMs?.getOrNull(index) ?: 0
                         val gapTrack = track

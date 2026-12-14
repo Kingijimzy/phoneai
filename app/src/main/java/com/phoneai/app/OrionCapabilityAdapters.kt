@@ -45,7 +45,7 @@ internal object OrionCapabilityAdapters {
         Backend.INTEGRATIONS to setOf("integration_status", "service_status", "connect_service",
             "github_account_read", "gmail_list_messages", "social", "google", "notion", "vault_list", "vault_request", "vault_get", "vault_send", "capability_note"),
         Backend.COMMUNICATION to setOf("telegram_status", "telegram_inbox", "telegram_send", "dial", "sms", "notification_action"),
-        Backend.MEMORY to setOf("remember", "update_memory", "forget", "recall", "discussion_search", "decision_history", "record_decision", "knowledge_search",
+        Backend.MEMORY to setOf("remember", "update_memory", "forget", "recall", "discussion_search", "chat_list", "chat_read", "decision_history", "record_decision", "knowledge_search",
             "graph_link", "graph_query", "self_review", "undo_last", "undo_status"),
         Backend.TASKS to setOf("agent_jobs", "agent_cancel", "agent_reassign", "ask_agent", "queue_agent", "specialist_job_status", "create_agent", "task_list", "task_add", "task_update",
             "task_delete", "complete_objective", "ask_user", "morning_brief", "standing_order",

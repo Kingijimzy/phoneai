@@ -913,6 +913,11 @@ internal fun OrionComposeChatScreen(
             val hasPayload = draft.isNotBlank() || pastedBlocks.isNotEmpty()
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(OrionUiPalette.raised).animateContentSize(OrionMotion.resize()).padding(horizontal = 10.dp, vertical = 8.dp)) {
                 AnimatedVisibility(selectedImages.isNotEmpty() || pastedBlocks.isNotEmpty(), enter = OrionMotion.panelEnter(), exit = OrionMotion.panelExit()) {
+                    Column {
+                    Text(
+                        if (selectedImages.isNotEmpty()) "Attached · not sent yet. Press send to share with Orion." else "Pasted · not sent yet",
+                        color = ChatMuted, fontSize = 11.sp, modifier = Modifier.padding(start = 6.dp, bottom = 6.dp)
+                    )
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         selectedImages.take(4).forEachIndexed { index, uri ->
                             Box(Modifier.size(76.dp)) {
@@ -941,6 +946,7 @@ internal fun OrionComposeChatScreen(
                                 ) { Icon(Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.size(13.dp)) }
                             }
                         }
+                    }
                     }
                 }
                 Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)) {

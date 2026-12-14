@@ -414,6 +414,10 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
             chatHist.put(msg(role, content))
         }
     }
+    /** A turn answered outside the main brain (a picture read by the vision model) still becomes part of what Orion knows. */
+    fun noteExchange(user: String, assistant: String) {
+        chatHist.put(msg("user", user.take(4000))); chatHist.put(msg("assistant", assistant.take(8000)))
+    }
     @Volatile private var activeSkillId: String? = null
     private val interactionTraceId = ThreadLocal<String>()
     private var activeSkillStartedAt: Long = 0L

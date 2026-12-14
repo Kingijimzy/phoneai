@@ -28,7 +28,16 @@ internal enum class OrionThemeMode(val id: String, val label: String) {
     GRAPHITE("graphite", "Graphite"),
 
     /** Cooler and softer: deep blue-black, steel accent, lower contrast on the eye at night. */
-    SLATE("slate", "Slate");
+    SLATE("slate", "Slate"),
+
+    /** True black for OLED screens, with a cool blue accent. */
+    MIDNIGHT("midnight", "Midnight"),
+
+    /** Deep green-black with a sage accent, easy on the eye in the dark. */
+    FOREST("forest", "Forest"),
+
+    /** Warm brown-black with an amber accent. */
+    EMBER("ember", "Ember");
 
     companion object {
         fun fromId(id: String?): OrionThemeMode =
@@ -102,12 +111,69 @@ internal object OrionThemes {
         success = Color(0xFF8FB3CC)
     )
 
+    private val midnight = OrionColors(
+        mode = OrionThemeMode.MIDNIGHT,
+        background = Color(0xFF000000),
+        panel = Color(0xFF0A0B0F),
+        raised = Color(0xFF14161D),
+        well = Color(0xFF050609),
+        border = Color(0xFF1F222B),
+        borderStrong = Color(0xFF313644),
+        text = Color(0xFFF2F4F8),
+        secondaryText = Color(0xFFC4C9D4),
+        muted = Color(0xFF8A91A0),
+        accent = Color(0xFF7FA6FF),
+        onAccent = Color(0xFF000000),
+        danger = Color(0xFFE98291),
+        warning = Color(0xFFE7BD7B),
+        success = Color(0xFF7FA6FF)
+    )
+
+    private val forest = OrionColors(
+        mode = OrionThemeMode.FOREST,
+        background = Color(0xFF0A0E0B),
+        panel = Color(0xFF101612),
+        raised = Color(0xFF18211B),
+        well = Color(0xFF0C110E),
+        border = Color(0xFF232E26),
+        borderStrong = Color(0xFF364438),
+        text = Color(0xFFEBF2EC),
+        secondaryText = Color(0xFFBFCDC2),
+        muted = Color(0xFF8A9C8E),
+        accent = Color(0xFF9CC5A1),
+        onAccent = Color(0xFF0A0E0B),
+        danger = Color(0xFFE98291),
+        warning = Color(0xFFE7BD7B),
+        success = Color(0xFF9CC5A1)
+    )
+
+    private val ember = OrionColors(
+        mode = OrionThemeMode.EMBER,
+        background = Color(0xFF0E0A08),
+        panel = Color(0xFF161110),
+        raised = Color(0xFF211A17),
+        well = Color(0xFF110D0B),
+        border = Color(0xFF2E2420),
+        borderStrong = Color(0xFF45352E),
+        text = Color(0xFFF6EEE8),
+        secondaryText = Color(0xFFD3C4BA),
+        muted = Color(0xFF9E8C80),
+        accent = Color(0xFFE2A765),
+        onAccent = Color(0xFF0E0A08),
+        danger = Color(0xFFE98291),
+        warning = Color(0xFFE7BD7B),
+        success = Color(0xFFE2A765)
+    )
+
     fun of(mode: OrionThemeMode): OrionColors = when (mode) {
         OrionThemeMode.GRAPHITE -> graphite
         OrionThemeMode.SLATE -> slate
+        OrionThemeMode.MIDNIGHT -> midnight
+        OrionThemeMode.FOREST -> forest
+        OrionThemeMode.EMBER -> ember
     }
 
-    fun all(): List<OrionColors> = listOf(graphite, slate)
+    fun all(): List<OrionColors> = listOf(graphite, slate, midnight, forest, ember)
 }
 
 /**

@@ -1212,14 +1212,17 @@ class PhoneAiService : AccessibilityService(), AgentUi {
                     content.put(JSONObject().put("type", "text").put("text", "Image " + (index + 1) + " of " + images.size))
                     content.put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64," + encoded)))
                 }
-                val visualSystem = "You are Orion, a helpful visual assistant. Analyse all supplied images together when relevant. Describe only what is visible, distinguish observation from inference, and never claim details that cannot be seen." +
+                val visualSystem = "You are Orion, a helpful visual assistant. Analyse all supplied images together when relevant. Describe only what is visible, distinguish observation from inference, and never claim details that cannot be seen. Transcribe visible text exactly and note layout, colours and numbers, because your reading becomes Orion's only memory of the picture." +
                     "\n\n" + OrionTurnContext.text(this, question) +
                     "\n\nIMAGE ANALYSIS BOUNDARY: use shared executive context for continuity only. Do not claim phone actions, file operations, external writes, or background tasks were performed from image analysis. If the user asks for an action, route it through the normal guarded Agent workflow."
                 val messages = JSONArray()
                     .put(JSONObject().put("role", "system").put("content", visualSystem))
                     .put(JSONObject().put("role", "user").put("content", content))
-                val reply = (OrionCoordinator.run(this, OrionCoordinator.Surface.CHAT, "image analysis: " + question.take(80)) { Nim(this).chat(messages, true, 520, 0.2).trim() }
+                val reply = (OrionCoordinator.run(this, OrionCoordinator.Surface.CHAT, "image analysis: " + question.take(80)) { Nim(this).chat(messages, true, 900, 0.2).trim() }
                     ?: "Orion is shut down, so I did not analyse the images.")
+                if (reply.isNotBlank()) runCatching {
+                    agent.noteExchange(question + "\n[" + images.size + " picture(s) attached; they were read by the vision model, its reading is your answer below, so you have seen them.]", reply)
+                }
                 main.post {
                     mainChatListener?.onMessage("ai", if (reply.isBlank()) "I could not get a useful answer from those images. Please try again." else reply)
                     mainChatListener?.onStatus("Image analysis complete", OrbView.Mode.IDLE)

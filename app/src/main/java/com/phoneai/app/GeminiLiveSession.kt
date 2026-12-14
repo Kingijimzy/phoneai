@@ -225,6 +225,15 @@ internal class GeminiLiveSession(
         if (active) lastActivityAtMs = System.currentTimeMillis()
     }
 
+    /** One camera picture for the model to look at; Gemini Live reads these as a ~1 frame-per-second video. */
+    fun sendVideoFrame(jpeg: ByteArray): Boolean {
+        val ws = socket ?: return false
+        if (stopped.get() || jpeg.isEmpty()) return false
+        val payload = JSONObject().put("realtimeInput", JSONObject().put("video",
+            JSONObject().put("mimeType", "image/jpeg").put("data", Base64.encodeToString(jpeg, Base64.NO_WRAP))))
+        return ws.send(payload.toString())
+    }
+
     fun stop() {
         if (!stopped.compareAndSet(false, true)) return
         player?.stop(); player = null
