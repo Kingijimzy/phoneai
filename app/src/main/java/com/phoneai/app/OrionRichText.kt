@@ -2,6 +2,9 @@ package com.phoneai.app
 
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,6 +54,7 @@ internal fun OrionRichText(
                     )
                 }
                 is OrionMarkdownSegments.Seg.Table -> OrionTableView(seg)
+                is OrionMarkdownSegments.Seg.Stat -> OrionStatBox(seg)
                 is OrionMarkdownSegments.Seg.Image -> {
                     var viewing by remember(seg.url) { mutableStateOf(false) }
                     val uri = remember(seg.url) { Uri.parse(seg.url) }
@@ -90,5 +94,24 @@ internal fun OrionTableView(table: OrionMarkdownSegments.Seg.Table) {
             Box((if (wide) Modifier.width(cellWidth * columns) else Modifier.fillMaxWidth()).height(1.dp).background(OrionUiPalette.border))
             table.rows.forEach { cells(it, false) }
         }
+    }
+}
+
+/** The boxed stat: rows of label and coloured value, a hairline, then one large figure and its caption. */
+@Composable
+internal fun OrionStatBox(stat: OrionMarkdownSegments.Seg.Stat) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).border(1.dp, OrionUiPalette.border, RoundedCornerShape(18.dp)).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        stat.rows.forEach { (label, value) ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(remember(label) { formatOrionMarkdown(label) }, color = OrionUiPalette.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(remember(value) { formatOrionMarkdown(value) }, color = OrionUiPalette.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        if (stat.rows.isNotEmpty() && stat.big.isNotBlank()) Box(Modifier.fillMaxWidth().height(1.dp).background(OrionUiPalette.border))
+        if (stat.big.isNotBlank()) Text(remember(stat.big) { formatOrionMarkdown(stat.big) }, color = OrionUiPalette.text, fontSize = 38.sp, fontWeight = FontWeight.Bold, lineHeight = 44.sp)
+        if (stat.caption.isNotBlank()) Text(remember(stat.caption) { formatOrionMarkdown(stat.caption) }, color = OrionUiPalette.muted, fontSize = 13.sp)
     }
 }

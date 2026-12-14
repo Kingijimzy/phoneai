@@ -9,6 +9,8 @@ internal object OrionMarkdownSegments {
         data class Text(val md: String) : Seg()
         data class Table(val header: List<String>, val rows: List<List<String>>) : Seg()
         data class Image(val url: String, val alt: String) : Seg()
+        /** A boxed result: label/value rows, a divider, then a big figure with a caption (the ChatGPT stat card). */
+        data class Stat(val rows: List<Pair<String, String>>, val big: String, val caption: String) : Seg()
     }
 
     private val IMG_LINE = Regex("""^\s*!\[([^\]]*)]\((https?://[^)\s]+)(?:\s+"[^"]*")?\)\s*$""")
@@ -36,6 +38,23 @@ internal object OrionMarkdownSegments {
             val line = lines[i]
             if (line.trimStart().startsWith("```")) { inCode = !inCode; buffer += line; i++; continue }
             if (inCode) { buffer += line; i++; continue }
+            if (line.trim().equals(":::stat", ignoreCase = true)) {
+                val end = (i + 1 until lines.size).firstOrNull { lines[it].trim() == ":::" }
+                if (end != null) {
+                    flush()
+                    val body = lines.subList(i + 1, end).map { it.trim() }.filter { it.isNotEmpty() }
+                    val divider = body.indexOf("---")
+                    val rowLines = if (divider >= 0) body.subList(0, divider) else emptyList()
+                    val rest = if (divider >= 0) body.subList(divider + 1, body.size) else body
+                    out += Seg.Stat(
+                        rows = rowLines.map { it.substringBefore('|').trim() to it.substringAfter('|', "").trim() },
+                        big = rest.firstOrNull().orEmpty(),
+                        caption = rest.drop(1).joinToString(" ")
+                    )
+                    i = end + 1
+                    continue
+                }
+            }
             if (looksLikeRow(line) && i + 1 < lines.size && looksLikeRow(lines[i + 1]) && isSeparator(lines[i + 1])) {
                 flush()
                 val header = cells(line)

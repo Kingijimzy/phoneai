@@ -28,3 +28,14 @@ class OrionMarkdownSegmentsTest {
         assertTrue(line, line.contains("2026"))
     }
 }
+
+class OrionStatSegmentTest {
+    @Test fun statBlockBecomesOneBoxedSegment() {
+        val segs = OrionMarkdownSegments.split(":::stat\nBefore | {{red:19GB occupied}}\nAfter | {{green:19GB recovered}}\n---\n{{green:+19GB}}\nRecovered storage.\n:::\n\nDone.")
+        val stat = segs[0] as OrionMarkdownSegments.Seg.Stat
+        assertEquals(2, stat.rows.size)
+        assertEquals("{{green:+19GB}}", stat.big)
+        assertEquals("Recovered storage.", stat.caption)
+        assertEquals("Done.", (segs[1] as OrionMarkdownSegments.Seg.Text).md)
+    }
+}
