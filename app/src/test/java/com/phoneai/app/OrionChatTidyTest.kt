@@ -39,3 +39,12 @@ class OrionChatTidyTest {
         assertNull(OrionConversationRepository.decodeImage("plain").first)
     }
 }
+
+class OrionChatTidyNearDuplicateTest {
+    @Test fun sameParagraphWithBackticksAndSeparatedByAnotherStillShowsOnce() {
+        val a = "Evidence is conclusive: 20 hardcoded tween values across the two chat files, and Theme.MOTION used in zero chat surfaces. The design system exists; the chat ignores it."
+        val b = "Evidence is conclusive: **20 hardcoded tween values** across the two chat files, and `Theme.MOTION` used in zero chat surfaces. The design system exists; the chat ignores it."
+        val out = OrionChatDedup.tidy("$a\n\nPIL is live. Building the pixel skill as real code.\n\n$b")
+        assertEquals(2, out.split("\n\n").size)
+    }
+}

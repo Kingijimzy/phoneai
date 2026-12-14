@@ -573,9 +573,16 @@ internal fun OrionComposeChatScreen(
     val composerFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
+    val queued = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     fun submitDraft() {
         if (listOf("think", "work", "act", "brows", "build", "draw", "run", "delegat").any { displayStatus.contains(it, true) }) {
-            onStop()
+            // Orion is mid-task: a typed message waits in line and goes out the moment he is free. Only an empty send stops him.
+            val waiting = OrionPaste.compose(pastedBlocks, draft)
+            if (waiting.isNotBlank() && selectedImages.isEmpty()) {
+                queued += waiting
+                draft = ""
+                pastedBlocks = emptyList()
+            } else if (waiting.isBlank()) onStop()
             return
         }
         if (draft.isBlank() && selectedImages.isEmpty() && pastedBlocks.isEmpty()) return
@@ -648,12 +655,12 @@ internal fun OrionComposeChatScreen(
     // Opening a conversation must land on its end, not its start. The transcript can populate before the
     // LazyColumn has measured anything, so totalItemsCount is briefly 0 and a single attempt lands nowhere;
     // wait for a real layout before jumping, once, the first time this screen has lines to show.
-    var openedAtBottom by rememberSaveable { mutableStateOf(false) }
+    var openedAtBottom by remember { mutableStateOf(false) }
     LaunchedEffect(lines.isNotEmpty()) {
         if (openedAtBottom || lines.isEmpty()) return@LaunchedEffect
         openedAtBottom = true
         androidx.compose.runtime.snapshotFlow { listState.layoutInfo.totalItemsCount }.collect { count ->
-            if (count > 0) { listState.scrollToItem(count - 1); throw kotlinx.coroutines.CancellationException("positioned") }
+            if (count > 0) { listState.scrollToItem(count - 1); runCatching { listState.scrollBy(2_000_000f) }; throw kotlinx.coroutines.CancellationException("positioned") }
         }
     }
     // A cleared screen is a new conversation: it must open at its own bottom, not stay "positioned".
@@ -673,6 +680,13 @@ internal fun OrionComposeChatScreen(
     }
     val busy = listOf("think", "work", "act", "brows", "build", "draw", "run", "delegat")
         .any { displayStatus.contains(it, true) }
+    // A waiting message goes out once Orion has been idle for a moment (a status flicker between steps must not fire it).
+    LaunchedEffect(busy, queued.size) {
+        if (!busy && queued.isNotEmpty()) {
+            kotlinx.coroutines.delay(700)
+            if (!busy && queued.isNotEmpty()) onSend(queued.removeAt(0))
+        }
+    }
     var showTranscript by remember { mutableStateOf(false) }
     var showRunSheet by remember { mutableStateOf(false) }
     var showEverything by remember { mutableStateOf(false) }
@@ -869,6 +883,13 @@ internal fun OrionComposeChatScreen(
                             .clickable(role = Role.Button) { editingOriginal = null; draft = "" }
                             .semantics { contentDescription = "Cancel message editing"; role = Role.Button }
                             .padding(horizontal = 10.dp, vertical = 12.dp))
+                }
+            }
+            queued.forEachIndexed { index, waiting ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(start = 12.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("Next · " + waiting.replace('\n', ' ').take(60), color = ChatMuted, fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                    Icon(Icons.Rounded.Close, "Remove queued message", tint = ChatMuted, modifier = Modifier.clickable { queued.removeAt(index) }.padding(10.dp).size(14.dp))
                 }
             }
             if (draft.isEmpty() && editingOriginal == null) OrionQuickBar(onEverything = { showEverything = true }, modifier = Modifier.padding(bottom = 8.dp))

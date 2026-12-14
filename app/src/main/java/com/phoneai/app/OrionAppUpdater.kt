@@ -111,4 +111,57 @@ internal object OrionAppUpdater {
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("tag", r.tag).apply()
         return "Downloaded ${r.tag} (${file.length() / 1_000_000} MB) and opened the installer. Confirm the install prompt to finish."
     }
+
+    /**
+     * The newest CI build of any branch (the workflow's PhoneAI-apk artifact), for when a branch has not been
+     * released. GitHub serves it as a zip behind a signed redirect that must not receive the token.
+     */
+    fun installLatestBuild(c: Context): String {
+        if (token(c).isBlank()) return "GitHub is not connected, so the workflow download is not allowed. Connect GitHub first."
+        val (code, text) = getJson(c, "/repos/$REPO/actions/artifacts?name=PhoneAI-apk&per_page=1")
+        if (code !in 200..299) return "build lookup failed: " + text.take(160)
+        val art = runCatching { JSONObject(text).optJSONArray("artifacts")?.optJSONObject(0) }.getOrNull()
+            ?: return "No workflow build found yet."
+        if (art.optBoolean("expired")) return "The newest workflow build has expired; push or re-run the build."
+        if (Build.VERSION.SDK_INT >= 26 && !c.packageManager.canRequestPackageInstalls()) {
+            c.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + c.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return "Android needs a one-time permission: allow Orion to install apps, then tap again."
+        }
+        val zip = File(c.cacheDir, "update/latest-build.zip")
+        var url = art.optString("archive_download_url")
+        var authed = true
+        zip.parentFile?.mkdirs()
+        var done = false
+        repeat(5) {
+            if (done) return@repeat
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = false; connectTimeout = 20_000; readTimeout = 90_000
+                setRequestProperty("User-Agent", "Orion-Android")
+                if (authed) setRequestProperty("Authorization", "Bearer " + token(c))
+            }
+            val rc = conn.responseCode
+            if (rc in 300..399) { url = conn.getHeaderField("Location") ?: return "redirect without a location"; authed = false; return@repeat }
+            if (rc !in 200..299) return "download failed: HTTP $rc"
+            conn.inputStream.use { input -> zip.outputStream().use { input.copyTo(it) } }
+            done = true
+        }
+        if (!done) return "download failed: too many redirects"
+        val apk = File(c.cacheDir, "update/orion-latest-build.apk")
+        val found = runCatching {
+            java.util.zip.ZipInputStream(zip.inputStream()).use { zin ->
+                var entry = zin.nextEntry
+                while (entry != null) {
+                    if (entry.name.endsWith(".apk", true)) { apk.outputStream().use { zin.copyTo(it) }; return@use true }
+                    entry = zin.nextEntry
+                }
+                false
+            }
+        }.getOrDefault(false)
+        zip.delete()
+        if (!found || apk.length() < 1_000_000) return "The workflow download did not contain a usable APK."
+        val uri = FileProvider.getUriForFile(c, c.packageName + ".files", apk)
+        c.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        return "Downloaded the latest workflow build (${apk.length() / 1_000_000} MB, ${art.optString("created_at")}) and opened the installer."
+    }
 }

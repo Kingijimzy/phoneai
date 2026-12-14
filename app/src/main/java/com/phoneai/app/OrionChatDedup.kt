@@ -17,7 +17,19 @@ internal object OrionChatDedup {
         if (shorter < 40) return false
         var common = 0
         while (common < shorter && a[common] == b[common]) common++
-        return common * 10 >= shorter * 6
+        if (common * 10 >= shorter * 6) return true
+        return shorter >= 60 && tokenSimilar(a, b)
+    }
+
+    private fun tokens(s: String): Set<String> =
+        s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().split(' ').filter { it.isNotEmpty() }.toSet()
+
+    /** Same words with different markdown, backticks or punctuation (a streamed draft vs its final form). */
+    fun tokenSimilar(a: String, b: String): Boolean {
+        val x = tokens(a); val y = tokens(b)
+        if (x.size < 6 || y.size < 6) return false
+        val inter = x.count { it in y }
+        return inter.toDouble() / (x.size + y.size - inter) >= 0.85
     }
 
     /**
@@ -33,9 +45,9 @@ internal object OrionChatDedup {
         val out = ArrayList<String>(paragraphs.size)
         for (p in paragraphs) {
             if (p.isBlank()) continue
-            val prev = out.lastOrNull()
-            if (prev != null && norm(prev).length > 12 && sameAnswer(prev, p)) {
-                if (p.length > prev.length) out[out.size - 1] = p
+            val at = out.indexOfFirst { norm(it).length > 12 && sameAnswer(it, p) }
+            if (at >= 0) {
+                if (p.length > out[at].length) out[at] = p
             } else out += p
         }
         return out.joinToString("\n\n").trim()

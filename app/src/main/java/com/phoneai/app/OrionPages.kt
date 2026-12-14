@@ -36,6 +36,7 @@ internal object OrionPages {
         Page("teach", "Teach mode", "Show Orion a routine", TeachModeActivity::class.java, "macro routine"),
         Page("settings", "Settings", "All settings", SettingsActivity::class.java, "preferences"),
         Page("control", "Control center", "Owner control center", OwnerControlCenterActivity::class.java, "owner"),
+        Page("storage", "Storage and updates", "What takes space, clear cache or data, download the newest build", OrionStorageActivity::class.java, "space cache data clear apk update download workflow"),
         Page("report", "Capability report", "What works and what does not", OrionCapabilityReportActivity::class.java, "health audit")
     )
 
