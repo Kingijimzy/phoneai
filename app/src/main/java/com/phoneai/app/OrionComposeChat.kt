@@ -660,7 +660,7 @@ internal fun OrionComposeChatScreen(
         if (openedAtBottom || lines.isEmpty()) return@LaunchedEffect
         openedAtBottom = true
         androidx.compose.runtime.snapshotFlow { listState.layoutInfo.totalItemsCount }.collect { count ->
-            if (count > 0) { listState.scrollToItem(count - 1); runCatching { listState.scrollBy(2_000_000f) }; throw kotlinx.coroutines.CancellationException("positioned") }
+            if (count > 0) { listState.scrollToItem(count - 1); runCatching { listState.dispatchRawDelta(2_000_000f) }; throw kotlinx.coroutines.CancellationException("positioned") }
         }
     }
     // A cleared screen is a new conversation: it must open at its own bottom, not stay "positioned".
