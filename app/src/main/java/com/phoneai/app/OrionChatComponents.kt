@@ -482,19 +482,9 @@ internal fun ChatBubble(
                     ) {
                         item.content.blocks.forEach { block ->
                             when (block) {
-                                is OrionMessageBlock.Text -> {
-                                    val formattedBlock = formatOrionMarkdown(OrionThinkTags.strip(block.markdown))
-                                    ClickableText(
-                                        text = formattedBlock,
-                                        style = TextStyle(color = ChatCopy, fontSize = 15.sp, lineHeight = 25.sp),
-                                        onClick = { offset ->
-                                            val url = formattedBlock.getStringAnnotations("URL", offset,
-                                                (offset + 1).coerceAtMost(formattedBlock.length)).firstOrNull()?.item
-                                            if (url != null && (url.startsWith("https://") || url.startsWith("http://"))) onOpenBrowser(url)
-                                            else actionsVisible = !actionsVisible
-                                        }
-                                    )
-                                }
+                                is OrionMessageBlock.Text -> OrionRichText(
+                                    OrionThinkTags.strip(block.markdown), onOpenBrowser, onTap = { actionsVisible = !actionsVisible }
+                                )
                                 else -> OrionStructuredBlockCard(
                                     block = block,
                                     onOpenBrowser = onOpenBrowser,
@@ -512,24 +502,14 @@ internal fun ChatBubble(
                     else -> {
                         if (!mine && !note) {
                             val (shownBody, stickers) = remember(item.text) { OrionStickers.split(OrionThinkTags.strip(withoutSavedFileLines(item.text))) }
-                            val formatted = formatOrionMarkdown(shownBody)
                             if (stickers.isNotEmpty()) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     stickers.forEach { Text(it, fontSize = 46.sp) }
                                 }
                             }
-                            if (shownBody.isNotBlank()) ClickableText(
-                                maxLines = if (collapsible && !openBlock) 3 else Int.MAX_VALUE,
-                                text = formatted,
-                                style = TextStyle(color = ChatCopy, fontSize = 15.sp, lineHeight = 25.sp),
-                                onClick = { offset ->
-                                    val url = formatted.getStringAnnotations("URL", offset, (offset + 1).coerceAtMost(formatted.length)).firstOrNull()?.item
-                                    if (url != null && (url.startsWith("https://") || url.startsWith("http://"))) {
-                                        onOpenBrowser(url)
-                                    } else {
-                                        actionsVisible = !actionsVisible
-                                    }
-                                }
+                            if (shownBody.isNotBlank()) OrionRichText(
+                                shownBody, onOpenBrowser, onTap = { actionsVisible = !actionsVisible },
+                                maxLines = if (collapsible && !openBlock) 3 else Int.MAX_VALUE
                             )
                         } else {
                             Text(

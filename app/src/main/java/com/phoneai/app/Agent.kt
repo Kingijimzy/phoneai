@@ -1079,7 +1079,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         )
         val executive = OrionPromptComposer.withoutBlock(central, fullPrime)
         return identity + "\n\n" + voiceTurnNote() +
-            "User name: " + (if (n.isEmpty()) "unknown" else n) + ". Now: " + Tools(svc).time() + "." +
+            "User name: " + (if (n.isEmpty()) "unknown" else n) + ". Now: " + OrionClock.line() + ". This clock is the truth; your memory of dates is older. For anything current, search, read the source page and use its date." +
             (if (executive.isBlank()) "" else "\n\nSHARED EXECUTIVE CONTEXT (Orion Central Brain):\n" + executive) +
             OrionJournal.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
             OrionTemperament.block(svc).let { if (it.isBlank()) "" else "\n\n" + it } +

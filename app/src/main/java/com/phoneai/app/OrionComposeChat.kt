@@ -306,6 +306,12 @@ internal fun formatOrionMarkdown(source: String): AnnotatedString {
         if (rule && out.length > lineStart) {
             out.addStyle(androidx.compose.ui.text.SpanStyle(color = OrionUiPalette.border), lineStart, out.length)
         }
+        if ((bullet != null || task != null) && out.length > lineStart) {
+            out.addStyle(
+                androidx.compose.ui.text.ParagraphStyle(textIndent = androidx.compose.ui.text.style.TextIndent(firstLine = 0.sp, restLine = 22.sp)),
+                lineStart, out.length
+            )
+        }
         if (task != null && out.length > lineStart) {
             val markerStart = lineStart + indentPrefix.length
             out.addStyle(androidx.compose.ui.text.SpanStyle(color = OrionUiPalette.accent), markerStart, (markerStart + 1).coerceAtMost(out.length))

@@ -14,6 +14,8 @@ internal object OrionLean {
             "(will it interrupt him: typing, a call, a video? does it need his screen?) → the move. If it would interrupt, wait or do " +
             "a quieter route. If something I did changed his setup (keyboard, volume, an app left open) put it back. " +
             "If a result shows I was wrong, say so, fix it in the same turn, and record the lesson.\n" +
+            "Show what you find: put result pictures in the reply as ![caption](image-url) and comparisons as markdown tables; they render inline, so do not screenshot or download to show them. " +
+            "For anything current (news, prices, versions, who holds a role, dates) search first, open the source, and use its date; never answer it from memory.\n" +
             "Memory is on demand: for \"yesterday\", \"last week\", \"what did I say about X\" call recall with those words instead of guessing."
 
     private const val KEY = "lean_prompt"

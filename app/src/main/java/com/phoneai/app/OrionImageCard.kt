@@ -65,7 +65,32 @@ internal fun orionSampleFor(width: Int, height: Int, maxEdge: Int): Int {
     return sample
 }
 
-internal fun orionDecode(context: Context, uri: Uri, maxEdge: Int): OrionDecodedImage? = try {
+/** A web picture is fetched once into the app cache so the same decoder serves it; local URIs pass through. */
+internal fun orionLocalize(context: Context, uri: Uri): Uri {
+    val scheme = uri.scheme?.lowercase()
+    if (scheme != "http" && scheme != "https") return uri
+    return runCatching {
+        val dir = java.io.File(context.cacheDir, "orion-remote-images").apply { mkdirs() }
+        val file = java.io.File(dir, Integer.toHexString(uri.toString().hashCode()) + "-" + uri.toString().length)
+        if (!file.exists() || file.length() == 0L) {
+            val conn = java.net.URL(uri.toString()).openConnection() as java.net.HttpURLConnection
+            conn.connectTimeout = 8_000; conn.readTimeout = 12_000
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) OrionChat")
+            conn.inputStream.use { input ->
+                val tmp = java.io.File(dir, file.name + ".part")
+                tmp.outputStream().use { out ->
+                    val buf = ByteArray(16 * 1024); var total = 0L
+                    while (true) { val n = input.read(buf); if (n < 0) break; total += n; if (total > 12L * 1024 * 1024) throw java.io.IOException("too large"); out.write(buf, 0, n) }
+                }
+                tmp.renameTo(file)
+            }
+        }
+        Uri.fromFile(file)
+    }.getOrDefault(uri)
+}
+
+internal fun orionDecode(context: Context, rawUri: Uri, maxEdge: Int): OrionDecodedImage? = try {
+    val uri = orionLocalize(context, rawUri)
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) null

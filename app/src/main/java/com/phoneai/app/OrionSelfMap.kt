@@ -26,7 +26,10 @@ internal object OrionSelfMap {
     fun render(i: Inputs): String = buildString {
         append("CAPABILITY MAP (rebuilt this turn; your ground truth about yourself):\n")
         append("- Tools: ${i.toolNames.size} registered. Families: ")
-        append(families(i.toolNames).joinToString(", ") { "${it.first}(${it.second})" })
+        append(families(i.toolNames).joinToString(", ") { (family, count) ->
+            val samples = i.toolNames.filter { it.substringBefore('_') == family }.sorted().take(4).joinToString("/")
+            "$family($count: $samples)"
+        })
         append(". Anything not in your schemas: capability_search, then capability_load.\n")
         append("- Running now: ${i.workersRunning} worker(s), ${i.jobsRunning} background job(s).\n")
         append("- Linked machines: ").append(if (i.peers.isEmpty()) "none paired (mesh pair to add one)" else i.peers.joinToString(", ")).append(".\n")
