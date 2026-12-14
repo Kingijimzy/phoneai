@@ -103,6 +103,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.draw.scale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 
 private val ChatInk = OrionUiPalette.background
 private val ChatPanel = OrionUiPalette.panel
@@ -147,12 +150,12 @@ internal fun ImageThumbnail(uri: Uri, modifier: Modifier = Modifier) {
 private fun ModePill(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val pillFill by animateColorAsState(
         targetValue = if (selected) OrionUiPalette.border else Color.Transparent,
-        animationSpec = tween(durationMillis = 220),
+        animationSpec = OrionMotion.resize(),
         label = "mode-pill-fill"
     )
     val labelColor by animateColorAsState(
         targetValue = if (selected) ChatMint else ChatMuted,
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = OrionMotion.short(),
         label = "mode-pill-label"
     )
     Box(
@@ -312,7 +315,7 @@ private fun OrionCompactCodeCard(block: OrionMessageBlock.Code) {
     val clipboard = LocalClipboardManager.current
     val lines = remember(block.source) { block.source.lines() }
     val shape = RoundedCornerShape(14.dp)
-    Column(Modifier.fillMaxWidth().clip(shape).background(Color(0xFF0B0B0C)).animateContentSize(tween(220))) {
+    Column(Modifier.fillMaxWidth().clip(shape).background(Color(0xFF0B0B0C)).animateContentSize(OrionMotion.resize())) {
         Row(
             Modifier.fillMaxWidth().background(Color(0x14FFFFFF)).clickable { expanded = !expanded }.padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -407,11 +410,10 @@ internal fun ChatBubble(
     val collapsible = !mine && ((boxed) || (note && !bare && !item.text.startsWith("[")))
     AnimatedVisibility(
         visible = true,
-        enter = fadeIn(animationSpec = tween(260)) +
-            slideInVertically(animationSpec = tween(260)) { it / 10 }
+        enter = OrionMotion.messageEnter()
     ) {
         Column(
-            Modifier.fillMaxWidth().animateContentSize(animationSpec = tween(180)),
+            Modifier.fillMaxWidth().animateContentSize(animationSpec = OrionMotion.resize()),
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start
         ) {
             Column(
@@ -531,7 +533,7 @@ internal fun ChatBubble(
                 }
                 if (!mine && !note) OrionSourcesRow(item.text, onOpenBrowser)
                 if (!mine && !note) OrionArtifactCardRow(item.text)
-                AnimatedVisibility(visible = actionsVisible && !note, enter = fadeIn(tween(140)) + slideInVertically(tween(140)) { it / 3 }) {
+                AnimatedVisibility(visible = actionsVisible && !note, enter = OrionMotion.chipEnter()) {
                     Row(
                         Modifier.padding(top = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -659,7 +661,7 @@ private fun ShellActivityCard(raw: String) {
     val mono = androidx.compose.ui.text.font.FontFamily.Monospace
     val outputPreview = if (expanded) output.takeLast(8000) else output.takeLast(900)
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).animateContentSize(animationSpec = tween(220))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).animateContentSize(animationSpec = OrionMotion.resize())
             .background(OrionUiPalette.panel)
             .border(1.dp, if (failed) OrionUiPalette.danger else OrionUiPalette.borderStrong, RoundedCornerShape(12.dp))
             .padding(11.dp),
@@ -948,7 +950,7 @@ fun ThinkingIndicator(status: String = "Thinking", mode: OrbView.Mode = OrbView.
     val phase by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(OrionMotion.SHIMMER_PERIOD_MS), RepeatMode.Restart),
         label = "thinking-phase"
     )
     Row(
@@ -983,7 +985,7 @@ internal fun ComposerButton(icon: androidx.compose.ui.graphics.vector.ImageVecto
                 .semantics { contentDescription = description; role = Role.Button },
             contentAlignment = Alignment.Center
         ) {
-            androidx.compose.animation.Crossfade(icon, animationSpec = androidx.compose.animation.core.tween(160), label = "composer-icon") { shown ->
+            androidx.compose.animation.Crossfade(icon, animationSpec = OrionMotion.short(), label = "composer-icon") { shown ->
                 Icon(shown, contentDescription = description, tint = if (secondary) ChatCopy else ChatInk, modifier = Modifier.size(19.dp))
             }
         }
@@ -1082,7 +1084,7 @@ internal fun orionResolveImageFile(context: android.content.Context, rawPath: St
 @Composable
 internal fun OrionChartCard(block: OrionMessageBlock.Chart) {
     val sweep = remember(block.title, block.values) { Animatable(0f) }
-    LaunchedEffect(block.title, block.values) { sweep.animateTo(1f, tween(650, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    LaunchedEffect(block.title, block.values) { sweep.animateTo(1f, tween(OrionMotion.CHART_SWEEP_MS, easing = OrionMotion.standard)) }
     // Tap a bar or point to read its exact value — the first bit of interactivity on top of the
     // static render, so the card is something to poke at, not just a picture.
     var selected by remember(block.title, block.values) { mutableStateOf<Int?>(null) }
@@ -1172,7 +1174,7 @@ internal fun OrionChartCard(block: OrionMessageBlock.Chart) {
 @Composable
 internal fun TaskGlyph(kind: OrionTaskMotion.Kind, modifier: Modifier = Modifier) {
     val t = rememberInfiniteTransition(label = "task-glyph")
-    val phase by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Restart), label = "phase")
+    val phase by t.animateFloat(0f, 1f, infiniteRepeatable(tween(OrionMotion.PULSE_PERIOD_MS), RepeatMode.Restart), label = "phase")
     val accent = ChatMint
     androidx.compose.foundation.Canvas(modifier.size(18.dp)) {
         val w = size.width; val h = size.height; val c = androidx.compose.ui.geometry.Offset(w / 2, h / 2)
@@ -1373,11 +1375,11 @@ internal fun OrionLiveMetricsBar() {
     val visible = s.startedAt != 0L && (s.active || now - s.endedAt < 15_000L)
     androidx.compose.animation.AnimatedVisibility(
         visible = visible,
-        enter = androidx.compose.animation.fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(220)),
-        exit = androidx.compose.animation.fadeOut(tween(400)) + androidx.compose.animation.shrinkVertically(tween(400))
+        enter = fadeIn(OrionMotion.enter()) + expandVertically(OrionMotion.enter()),
+        exit = fadeOut(OrionMotion.lingerExit()) + shrinkVertically(OrionMotion.lingerExit())
     ) {
         val pulse = rememberInfiniteTransition(label = "metrics-live")
-        val dot by pulse.animateFloat(0.25f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "metrics-dot")
+        val dot by pulse.animateFloat(0.25f, 1f, infiniteRepeatable(tween(OrionMotion.DOT_PERIOD_MS), RepeatMode.Reverse), label = "metrics-dot")
         val chips = OrionLiveMetrics.chips(s, now)
         val anyFailure = chips.any { it.endsWith("failed") }
         Row(

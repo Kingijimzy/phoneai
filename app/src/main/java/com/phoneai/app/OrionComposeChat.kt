@@ -113,6 +113,7 @@ import androidx.compose.ui.draw.scale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.animation.fadeOut
 
 /** Choose power-of-two sampling so previews stay near 1200px even for very large photos. */
 internal fun orionImageSampleSize(width: Int, height: Int, maxDimension: Int = 1200): Int {
@@ -343,7 +344,7 @@ internal fun OrionComposeActivityCard(event: OrionActivityEvent) {
     val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "activity-pulse").animateFloat(
         initialValue = 0.35f, targetValue = 1f,
         animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            tween(900), androidx.compose.animation.core.RepeatMode.Reverse
+            tween(OrionMotion.SHIMMER_PERIOD_MS), androidx.compose.animation.core.RepeatMode.Reverse
         ),
         label = "activity-pulse-alpha"
     )
@@ -601,7 +602,7 @@ internal fun OrionComposeChatScreen(
             OrbView.Mode.WAITING_APPROVAL -> Color(0xFFFFC857)
             OrbView.Mode.ERROR -> Color(0xFFFF7777)
         },
-        animationSpec = tween(durationMillis = 260),
+        animationSpec = OrionMotion.resize(),
         label = "chat-status-dot"
     )
     // A restrained pulse gives Orion visible presence while it is listening, thinking,
@@ -612,23 +613,23 @@ internal fun OrionComposeChatScreen(
     val presenceAlpha by presenceTransition.animateFloat(
         initialValue = if (presenceActive) 0.22f else 0f,
         targetValue = if (presenceActive) 0.72f else 0f,
-        animationSpec = infiniteRepeatable(tween(1050), repeatMode = RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(OrionMotion.SHIMMER_PERIOD_MS), repeatMode = RepeatMode.Reverse),
         label = "orion-presence-alpha"
     )
     val presenceScale by presenceTransition.animateFloat(
         initialValue = 0.78f,
         targetValue = 1.18f,
-        animationSpec = infiniteRepeatable(tween(1050), repeatMode = RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(OrionMotion.SHIMMER_PERIOD_MS), repeatMode = RepeatMode.Reverse),
         label = "orion-presence-scale"
     )
     val modeChipFill by animateColorAsState(
         targetValue = if (commandMode) OrionUiPalette.border else OrionUiPalette.panel,
-        animationSpec = tween(durationMillis = 220),
+        animationSpec = OrionMotion.resize(),
         label = "chat-mode-fill"
     )
     val modeChipAccent by animateColorAsState(
         targetValue = if (commandMode) ChatMint else ChatCopy,
-        animationSpec = tween(durationMillis = 220),
+        animationSpec = OrionMotion.resize(),
         label = "chat-mode-accent"
     )
     // Scroll only when transcript length changes. Status updates can arrive frequently while
@@ -736,6 +737,7 @@ internal fun OrionComposeChatScreen(
                     item("History", Icons.Rounded.History) { onHistory() }
                     item("Rename", Icons.Rounded.Edit) { onMenuAction("rename_chat") }
                     item("Model", Icons.Rounded.Tune) { onMenuAction("model") }
+                    item("Theme", Icons.Rounded.Bolt) { onMenuAction("theme") }
                     item("Everything", Icons.Rounded.Apps) { showEverything = true }
                     item("Clear chat", Icons.Rounded.Delete, danger = true) { onMenuAction("clear_chat") }
                 }
@@ -822,8 +824,8 @@ internal fun OrionComposeChatScreen(
             androidx.compose.animation.AnimatedVisibility(
                 visible = showJumpToBottom,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 14.dp),
-                enter = fadeIn(tween(120)),
-                exit = androidx.compose.animation.fadeOut(tween(100))
+                enter = fadeIn(OrionMotion.instant()),
+                exit = OrionMotion.chipExit()
             ) {
                 Row(
                     Modifier.clip(RoundedCornerShape(22.dp)).background(OrionUiPalette.raised)
@@ -847,8 +849,8 @@ internal fun OrionComposeChatScreen(
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
             AnimatedVisibility(
                 visible = editingOriginal != null,
-                enter = fadeIn(animationSpec = tween(150)) + slideInVertically(animationSpec = tween(150)) { it / 3 },
-                exit = androidx.compose.animation.fadeOut(animationSpec = tween(120))
+                enter = OrionMotion.chipEnter(),
+                exit = OrionMotion.chipExit()
             ) {
                 Row(
                     Modifier.fillMaxWidth().padding(bottom = 7.dp).clip(RoundedCornerShape(9.dp))
@@ -871,8 +873,8 @@ internal fun OrionComposeChatScreen(
             }
             if (draft.isEmpty() && editingOriginal == null) OrionQuickBar(onEverything = { showEverything = true }, modifier = Modifier.padding(bottom = 8.dp))
             val hasPayload = draft.isNotBlank() || pastedBlocks.isNotEmpty()
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(OrionUiPalette.raised).animateContentSize(tween(220)).padding(horizontal = 10.dp, vertical = 8.dp)) {
-                AnimatedVisibility(selectedImages.isNotEmpty() || pastedBlocks.isNotEmpty(), enter = fadeIn(tween(180)) + androidx.compose.animation.expandVertically(tween(220)), exit = androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.shrinkVertically(tween(160))) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(OrionUiPalette.raised).animateContentSize(OrionMotion.resize()).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                AnimatedVisibility(selectedImages.isNotEmpty() || pastedBlocks.isNotEmpty(), enter = OrionMotion.panelEnter(), exit = OrionMotion.panelExit()) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         selectedImages.take(4).forEachIndexed { index, uri ->
                             Box(Modifier.size(76.dp)) {

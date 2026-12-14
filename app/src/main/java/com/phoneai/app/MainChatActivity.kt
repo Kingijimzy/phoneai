@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.graphics.toArgb
 
 /** Full-screen conversation. The floating orb keeps its separate, compact command panel. */
 class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
@@ -676,6 +677,14 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                 startActivityForResult(Intent.createChooser(picker, "Attach a supported text document"), 45)
             }
             "tasks" -> startActivity(Intent(this, TaskCenterActivity::class.java))
+            "theme" -> {
+                val next = OrionThemeStore.next(OrionUiPalette.currentMode())
+                OrionThemeStore.save(this, next)
+                OrionUiPalette.apply(next)
+                window.statusBarColor = OrionUiPalette.background.toArgb()
+                window.navigationBarColor = OrionUiPalette.background.toArgb()
+                android.widget.Toast.makeText(this, "Theme: " + next.label, android.widget.Toast.LENGTH_SHORT).show()
+            }
             "keyboard" -> {
                 val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
                 imm.showInputMethodPicker()
@@ -1152,8 +1161,11 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
         pendingInitialPrompt = savedInstanceState?.getString(STATE_PENDING_INITIAL_PROMPT)
             ?: intent.getStringExtra(EXTRA_INITIAL_PROMPT)?.takeIf { it.isNotBlank() }
         composeCommandMode.value = commandMode
-        window.statusBarColor = Theme.BG
-        window.navigationBarColor = Theme.BG
+        // Restore the saved palette BEFORE the first frame, so the app never opens in one theme
+        // and flips to the other in front of the user.
+        OrionUiPalette.apply(OrionThemeStore.load(this))
+        window.statusBarColor = OrionUiPalette.background.toArgb()
+        window.navigationBarColor = OrionUiPalette.background.toArgb()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Theme.BG)
@@ -2245,8 +2257,8 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
             val draftId = streamingMessageId
             if (kind == "ai" && draftId != null) {
                 val index = composeLines.indexOfFirst { it.id == draftId }
-                if (index >= 0) composeLines[index] = OrionChatLine(draftId, "ai", text)
-                else composeLines.add(OrionChatLine(draftId, "ai", text))
+                if (index >= 0) composeLines[index] = OrionChatLine(draftId, "ai", OrionChatFormat.tidy(text))
+                else composeLines.add(OrionChatLine(draftId, "ai", OrionChatFormat.tidy(text)))
                 streamingMessageId = null
                 streamingBuffer.setLength(0)
             } else if (kind == "ai") {
@@ -2259,9 +2271,9 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                     .any { it.kind == "ai" && it.text.isNotBlank() && it.text.trim() == text.trim() }
                 if (last?.kind == "ai" && last.text.isNotBlank() && OrionChatDedup.sameAnswer(last.text, text)) {
                     val index = composeLines.lastIndex
-                    composeLines[index] = OrionChatLine(last.id, "ai", text)
+                    composeLines[index] = OrionChatLine(last.id, "ai", OrionChatFormat.tidy(text))
                 } else if (!repeated && (last?.kind != "ai" || last.text != text)) {
-                    composeLines.add(OrionChatLine(OrionChatIds.next(), kind, text))
+                    composeLines.add(OrionChatLine(OrionChatIds.next(), kind, if (kind == "ai") OrionChatFormat.tidy(text) else text))
                 }
                 streamingMessageId = null
                 streamingBuffer.setLength(0)
@@ -2269,7 +2281,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                 val last = composeLines.lastOrNull()
                 // The owner's identical message with no real answer in between is the same message, not a new one.
                 val sameAsked = kind == "me" && composeLines.asReversed().takeWhile { it.kind != "ai" }.any { it.kind == "me" && it.text.trim() == text.trim() }
-                if (!sameAsked && (last?.kind != kind || last.text != text)) composeLines.add(OrionChatLine(OrionChatIds.next(), kind, text))
+                if (!sameAsked && (last?.kind != kind || last.text != text)) composeLines.add(OrionChatLine(OrionChatIds.next(), kind, if (kind == "ai") OrionChatFormat.tidy(text) else text))
             }
             return
         }
@@ -2382,7 +2394,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
             } else {
                 messages.forEachIndexed { index, pair ->
                     val (kind, text) = pair
-                    composeLines.add(OrionChatLine(OrionChatIds.next(), kind, text))
+                    composeLines.add(OrionChatLine(OrionChatIds.next(), kind, if (kind == "ai") OrionChatFormat.tidy(text) else text))
                 }
             }
             // Lifecycle events are stored separately from transcript messages. Reload them
