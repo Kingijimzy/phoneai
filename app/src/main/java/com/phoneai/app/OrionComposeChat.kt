@@ -529,6 +529,8 @@ data class OrionChatLine(
     val kind: String,
     val text: String,
     val imageUri: Uri? = null,
+    /** Further pictures sent right after [imageUri] with no text, shown together as one grid. */
+    val moreImages: List<Uri> = emptyList(),
     /** Typed at the message boundary; legacy rows are adapted once when restored. */
     val content: OrionMessageContent = OrionMessageContent.fromLegacy(kind, text)
 )
@@ -659,7 +661,7 @@ internal fun OrionComposeChatScreen(
     // Scroll only when transcript length changes. Status updates can arrive frequently while
     // a tool/model is running; tying animation to status causes repeated scroll work and fights
     // users who are reading earlier messages.
-    val visibleLines by remember(lines) { androidx.compose.runtime.derivedStateOf { OrionChatFlood.fold(OrionChatFlood.mergeDuplicates(lines).filterNot(::isCompactExecutionNote)) } }
+    val visibleLines by remember(lines) { androidx.compose.runtime.derivedStateOf { OrionImageGroups.merge(OrionChatFlood.fold(OrionChatFlood.mergeDuplicates(lines).filterNot(::isCompactExecutionNote))) } }
     var showJumpToBottom by remember { mutableStateOf(false) }
     val chatScrollScope = rememberCoroutineScope()
     LaunchedEffect(listState) {

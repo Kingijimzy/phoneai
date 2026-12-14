@@ -189,6 +189,47 @@ class AccountConnectionsActivity : Activity() {
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
 
+        addSection(root, "OPENCODE ZEN") {
+            addView(label(
+                "OpenCode's hosted models. Paste an API key from opencode.ai/auth; Orion saves it in the encrypted vault and tests it with a real model request. Usage can be metered, so Orion only calls it when Paid providers is allowed in Settings.",
+                12f, Theme.MUTED
+            ).apply { setPadding(0, dp(8), 0, dp(8)) })
+            val zenStatus = label(
+                if (Prefs.hasKey(this@AccountConnectionsActivity, "opencode-zen")) "A key is saved. Test it to confirm it works." else "No key saved",
+                12f, Theme.MUTED
+            ).apply { setPadding(0, 0, 0, dp(8)); accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE }
+            addView(zenStatus)
+            val zenKey = EditText(this@AccountConnectionsActivity).apply {
+                hint = "OpenCode Zen API key"
+                setTextColor(Theme.TEXT); setHintTextColor(Theme.MUTED); textSize = 14f; setSingleLine(true)
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                background = GradientDrawable().apply { setColor(Theme.PANEL2); cornerRadius = dp(Theme.CORNER_SMALL_DP).toFloat(); setStroke(dp(1), Theme.LINE_STRONG) }
+                setPadding(dp(12), dp(10), dp(12), dp(10)); minHeight = dp(50)
+                contentDescription = "OpenCode Zen API key"
+            }
+            addView(zenKey, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+            addView(actionButton("Save key and test model") {
+                val provider = Providers.get("opencode-zen")
+                val typed = zenKey.text.toString().trim()
+                if (typed.isNotEmpty()) {
+                    if (!Prefs.setKey(applicationContext, provider.id, typed)) { zenStatus.text = "The key could not be saved to the vault."; return@actionButton }
+                    zenKey.setText("")
+                }
+                if (!Prefs.hasKey(applicationContext, provider.id)) { zenStatus.text = "Paste a key first."; return@actionButton }
+                zenStatus.text = "Testing with a real model request…"
+                worker.execute {
+                    val model = Prefs.model(applicationContext, provider, false)
+                    val outcome = runCatching { Nim(applicationContext).testModel(provider, model, false) }
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        val problem = outcome.exceptionOrNull()?.message ?: outcome.getOrNull().orEmpty()
+                        zenStatus.text = if (problem.isBlank()) "OpenCode Zen works with $model. Pick it in the model menu to use it."
+                        else "Test did not pass: " + problem.take(220)
+                    }
+                }
+            }, LinearLayout.LayoutParams(-1, -2))
+        }
+
         root.addView(label(
             "Authentication stays with the provider's official sign-in flow. Account session files remain inside the app's private runtime storage; API keys are managed separately through Android Keystore. This screen never collects a password.",
             11f, Theme.MUTED
@@ -299,6 +340,11 @@ class AccountConnectionsActivity : Activity() {
         val value = antigravityCode.text.toString().trim()
         if (value.isEmpty()) {
             antigravityCode.error = "Enter the code shown by Google first."
+            return
+        }
+        if (antigravity?.isAlive() == false) {
+            antigravityCode.setText("")
+            antigravityOutput.append("\nSign-in already finished, so there is nothing to send. Use VERIFY if you need to check the session.")
             return
         }
         runCatching {

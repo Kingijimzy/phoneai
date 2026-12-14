@@ -15,7 +15,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -179,6 +185,46 @@ internal fun OrionImageViewer(uri: Uri, onDismiss: () -> Unit, onOpenExternal: (
                     .clickable(role = Role.Button) { onOpenExternal() }
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             )
+        }
+    }
+}
+
+/** One square-cropped picture in a grid; tap opens it full screen. */
+@Composable
+internal fun OrionImageTile(uri: Uri, width: Dp, height: Dp, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val img by produceState<OrionDecodedImage?>(null, uri) { value = withContext(Dispatchers.IO) { orionDecode(context, uri, 900) } }
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        Modifier.size(width, height).clip(shape).background(OrionUiPalette.raised).softEdge(shape)
+            .clickable(role = Role.Button, onClickLabel = "Open image") { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        val d = img
+        if (d != null) Image(d.bitmap.asImageBitmap(), contentDescription = "Picture in the conversation", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else Box(Modifier.fillMaxSize().background(OrionUiPalette.border.copy(alpha = .4f)))
+    }
+}
+
+/** Pictures you sent, laid out like a photo message: one at its own shape, two side by side, more as a wide lead plus pairs. */
+@Composable
+internal fun OrionImageGrid(uris: List<Uri>, modifier: Modifier = Modifier, onOpen: (Uri) -> Unit) {
+    if (uris.isEmpty()) return
+    val gap = 6.dp
+    Column(modifier.widthIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(gap), horizontalAlignment = Alignment.End) {
+        when {
+            uris.size == 1 -> OrionImageCard(uris[0], maxWidth = 280.dp, maxHeight = 380.dp, onClick = { onOpen(uris[0]) })
+            uris.size == 2 -> Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                uris.forEach { OrionImageTile(it, 147.dp, 200.dp) { onOpen(it) } }
+            }
+            else -> {
+                OrionImageTile(uris[0], 300.dp, 170.dp) { onOpen(uris[0]) }
+                uris.drop(1).chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        pair.forEach { OrionImageTile(it, if (pair.size == 1) 300.dp else 147.dp, 147.dp) { onOpen(it) } }
+                    }
+                }
+            }
         }
     }
 }

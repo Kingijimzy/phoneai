@@ -406,6 +406,7 @@ internal fun ChatBubble(
     // Terminal runs are already a one-line chip; they get no second frame, header or ORION tag.
     val needsAttention = item.content.blocks.any { it is OrionMessageBlock.Approval } || item.text.contains("APPROVAL REQUIRED")
     val bare = note && ((item.content.blocks.isNotEmpty() && item.content.blocks.all { it is OrionMessageBlock.Terminal }) || !needsAttention)
+    val pictureOnly = mine && item.imageUri != null && item.text.isBlank()
     val boxed = framed && primaryBlock is OrionMessageBlock.Approval
     val collapsible = !mine && ((boxed) || (note && !bare && !item.text.startsWith("[")))
     AnimatedVisibility(
@@ -419,7 +420,8 @@ internal fun ChatBubble(
             Column(
                 (if (mine) Modifier.widthIn(max = 320.dp) else Modifier.fillMaxWidth(if (note) 1f else .98f))
                     .then(
-                        if (mine) Modifier.clip(RoundedCornerShape(22.dp)).background(Color(0xFF1C1C21))
+                        if (pictureOnly) Modifier
+                        else if (mine) Modifier.clip(RoundedCornerShape(22.dp)).background(Color(0xFF1C1C21))
                         else if (note && !bare) Modifier
                         else if (boxed) Modifier
                             .clip(RoundedCornerShape(16.dp))
@@ -434,8 +436,8 @@ internal fun ChatBubble(
                         else Modifier
                     )
                     .padding(
-                        horizontal = if (mine || boxed) 15.dp else 0.dp,
-                        vertical = if (mine || boxed) 13.dp else if (note && !bare) 2.dp else 0.dp
+                        horizontal = if ((mine && !pictureOnly) || boxed) 15.dp else 0.dp,
+                        vertical = if ((mine && !pictureOnly) || boxed) 13.dp else if (note && !bare) 2.dp else 0.dp
                     )
             ) {
                 if ((note && !bare) || boxed) {
@@ -532,7 +534,11 @@ internal fun ChatBubble(
                         }
                     }
                 }
-                if (item.imageUri != null) {
+                if (pictureOnly) {
+                    var viewing by remember(item.id) { mutableStateOf<Uri?>(null) }
+                    OrionImageGrid(listOf(item.imageUri!!) + item.moreImages, onOpen = { viewing = it })
+                    viewing?.let { OrionImageViewer(it, onDismiss = { viewing = null }) }
+                } else if (item.imageUri != null) {
                     Spacer(Modifier.height(9.dp))
                     var viewImage by remember { mutableStateOf(false) }
                     OrionImageCard(item.imageUri, maxWidth = if (mine) 240.dp else 360.dp, maxHeight = if (mine) 300.dp else 480.dp, onClick = { viewImage = true })
@@ -1138,6 +1144,15 @@ internal fun OrionChartCard(block: OrionMessageBlock.Chart) {
                 val points = block.values.mapIndexed { i, v ->
                     androidx.compose.ui.geometry.Offset(size.width * (i + 0.5f) / n, yFor(v))
                 }
+                if (points.size > 1) {
+                    val fill = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(points.first().x, baselineY)
+                        points.forEach { lineTo(it.x, it.y) }
+                        lineTo(points.last().x, baselineY)
+                        close()
+                    }
+                    drawPath(fill, ChatMint.copy(alpha = 0.10f * sweep.value))
+                }
                 for (i in 1 until points.size) {
                     val a = points[i - 1]; val b = points[i]
                     val reveal = ((sweep.value * n) - (i - 1)).coerceIn(0f, 1f)
@@ -1168,9 +1183,15 @@ internal fun OrionChartCard(block: OrionMessageBlock.Chart) {
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             block.labels.forEachIndexed { i, label ->
-                Text(label, color = if (selected == i) ChatMint else ChatMuted, fontSize = 9.sp,
+                Text(label, color = if (selected == i) ChatMint else ChatMuted, fontSize = 10.sp,
                     fontWeight = if (selected == i) FontWeight.Bold else FontWeight.Normal,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            }
+        }
+        if (n > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            val unit = if (block.unit.isNotBlank()) " ${block.unit}" else ""
+            listOf("High" to (block.values.maxOrNull() ?: 0.0), "Low" to (block.values.minOrNull() ?: 0.0), "Latest" to block.values.last()).forEach { (name, v) ->
+                Text(name + "  " + fmt(v) + unit, color = ChatMuted, fontSize = 10.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
             }
         }
     }

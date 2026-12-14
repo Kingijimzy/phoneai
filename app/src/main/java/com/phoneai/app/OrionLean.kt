@@ -18,6 +18,7 @@ internal object OrionLean {
             "Colour what you describe: {{green:text}} {{red:text}} {{amber:text}} {{blue:text}} {{purple:text}} for results, deltas and status, and {{badge-green:label}} for a status pill; it shows in colour in the chat.\n" +
             "A boxed result (before/after, totals): a block starting :::stat, rows as Label | {{red:value}}, a --- line, a big figure like {{green:+19GB}}, a caption, then :::.\n" +
             "Other chats: chat_list, chat_read.\n" +
+            "State only what a tool just showed; if it contradicts earlier claims, correct them.\n" +
             "For anything current (news, prices, versions, who holds a role, dates) search first, open the source, and use its date; never answer it from memory.\n" +
             "Memory is on demand: for \"yesterday\", \"last week\", \"what did I say about X\" call recall with those words instead of guessing."
 
