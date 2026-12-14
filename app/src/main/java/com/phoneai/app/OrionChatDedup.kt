@@ -28,7 +28,7 @@ internal object OrionChatDedup {
     fun tidy(text: String): String {
         if (text.isBlank() || text.contains("```")) return text
         val noThought = if (text.contains("[THOUGHT]")) text.lines().filterNot { it.trimStart().startsWith("[THOUGHT]") }.joinToString("\n") else text
-        val paragraphs = noThought.split(Regex("\n\s*\n"))
+        val paragraphs = noThought.split(Regex("\\n\\s*\\n"))
         if (paragraphs.size < 2) return noThought.trim().ifEmpty { noThought }
         val out = ArrayList<String>(paragraphs.size)
         for (p in paragraphs) {
