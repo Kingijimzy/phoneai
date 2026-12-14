@@ -1986,7 +1986,21 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                                 (if (text.startsWith("error")) "" else text.take(12000)))
                         } catch (e: Exception) { notes.add("[Could not copy a file: ${e.message}]") }
                     }
+                    // A video is sampled into a few stills so a picture-reading model can actually see it.
+                    val videoFrames = ArrayList<Uri>()
+                    files.filter { contentResolver.getType(it)?.startsWith("video/") == true }.take(1).forEach { uri ->
+                        val r = OrionVideoFrames.extract(this, uri, 4)
+                        if (r.frames.isNotEmpty()) {
+                            videoFrames += r.frames
+                            notes.add("[Video, ${r.durationMs / 1000}s: ${r.frames.size} frames sampled evenly across it are attached as pictures, in order. The full file is in uploads/ for tools.]")
+                        }
+                    }
                     runOnUiThread {
+                        if (videoFrames.isNotEmpty()) {
+                            selectedImageUris.clear(); selectedImageUris.addAll(videoFrames.take(4))
+                            composeSelectedImages.value = selectedImageUris.toList()
+                            refreshImagePreview(selectedImageUris.firstOrNull())
+                        }
                         composeAttachments.value = OrionChatAttachmentStore.forSession(this, sessionId)
                         selectedDocumentName = name0 ?: "file"
                         selectedDocumentText = notes.joinToString("\n\n")

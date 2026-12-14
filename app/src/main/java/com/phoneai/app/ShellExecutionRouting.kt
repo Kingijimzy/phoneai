@@ -2,13 +2,14 @@ package com.phoneai.app
 
 /** Strict shell backend routing: never silently downgrade an explicit Linux request to Android sh. */
 internal object ShellExecutionRouting {
-    enum class Backend { BUILTIN, LINUX, UBUNTU, TERMUX, INVALID }
+    enum class Backend { BUILTIN, LINUX, UBUNTU, TERMUX, ELEVATED, INVALID }
 
     fun backend(where: String?): Backend = when (where?.trim()?.lowercase()) {
         null, "", "builtin", "built-in", "android" -> Backend.BUILTIN
         "linux", "alpine" -> Backend.LINUX
         "ubuntu", "debian" -> Backend.UBUNTU
         "termux" -> Backend.TERMUX
+        "shizuku", "adb", "elevated", "system", "root" -> Backend.ELEVATED
         else -> Backend.INVALID
     }
 

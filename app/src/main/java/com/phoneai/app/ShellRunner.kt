@@ -183,6 +183,7 @@ object ShellRunner {
         }
         val result = when (ShellExecutionRouting.backend(where)) {
             ShellExecutionRouting.Backend.BUILTIN -> runBuiltin(c, command, ShellExecutionRouting.commandTimeoutMs(command) / 1000L, onOutput = safeEmitter)
+            ShellExecutionRouting.Backend.ELEVATED -> OrionShizukuBridge.execute(c.applicationContext, "exec", command).also { value -> if (value.isNotBlank()) safeEmitter(value + "\n") }
             ShellExecutionRouting.Backend.TERMUX -> runTermux(c, command).also { value -> if (value.isNotBlank()) safeEmitter(value + "\n") }
             ShellExecutionRouting.Backend.LINUX -> {
                 val manifest = LinuxRuntimePolicy.productionManifest
@@ -249,7 +250,7 @@ object ShellRunner {
                     androidAppDataPath = c.applicationInfo.dataDir,
                     sharedStoragePath = File("/storage/emulated/0").takeIf { it.isDirectory }?.absolutePath)
             }
-            ShellExecutionRouting.Backend.INVALID -> "error: unknown shell backend. Use where=builtin, where=linux, where=ubuntu, or where=termux."
+            ShellExecutionRouting.Backend.INVALID -> "error: unknown shell backend. Use where=builtin, linux, ubuntu, termux, or shizuku (the system shell, for anything the app user cannot do)."
         }
         val remainder = synchronized(outputLock) { pending.toString().also { pending.setLength(0) } }
         if (remainder.isNotBlank()) onOutput(AgentPrivacyFilter.safeOutput(remainder))
@@ -263,7 +264,9 @@ object ShellRunner {
             else -> result
         }
         val warning = ShellPolicy.warning(command)
-        val reportedResult = if (warning == null) verifiedResult else warning + verifiedResult
+        val elevateHint = if (ShellExecutionRouting.backend(where) == ShellExecutionRouting.Backend.BUILTIN && Regex("permission denied|operation not permitted", RegexOption.IGNORE_CASE).containsMatchIn(verifiedResult))
+            "\n[Blocked as the app user. Run it again with where=shizuku: that runs as the system shell.]" else ""
+        val reportedResult = (if (warning == null) verifiedResult else warning + verifiedResult) + elevateHint
         AgentPolicy.log(c.applicationContext, "shell:$where", command, null, reportedResult)
         // Dedicated shell command record with secret redaction for independent audit.
         val exitCode = exitCodeFromResult(verifiedResult)
