@@ -514,13 +514,20 @@ internal fun ChatBubble(
                                 maxLines = if (collapsible && !openBlock) 3 else Int.MAX_VALUE
                             )
                         } else {
+                            val longMine = mine && !note && (item.text.length > 700 || item.text.count { it == '\n' } > 12)
+                            var mineOpen by remember(item.text) { mutableStateOf(false) }
                             Text(
                                 text = AnnotatedString(item.text),
                                 color = if (note) ChatMuted else ChatCopy,
                                 fontSize = if (note) 12.sp else 14.sp,
                                 lineHeight = if (note) 18.sp else 22.sp,
-                                maxLines = if ((collapsible || note) && !openBlock) (if (note) 2 else 3) else Int.MAX_VALUE,
-                                modifier = Modifier.clickable { if (collapsible || note) openBlock = !openBlock else actionsVisible = !actionsVisible }
+                                maxLines = if (longMine && !mineOpen) 8 else if ((collapsible || note) && !openBlock) (if (note) 2 else 3) else Int.MAX_VALUE,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.clickable { if (longMine) mineOpen = !mineOpen else if (collapsible || note) openBlock = !openBlock else actionsVisible = !actionsVisible }
+                            )
+                            if (longMine) Text(
+                                if (mineOpen) "Show less" else "Show more", color = ChatMint, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                                modifier = Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { mineOpen = !mineOpen }.padding(top = 10.dp)
                             )
                         }
                     }
