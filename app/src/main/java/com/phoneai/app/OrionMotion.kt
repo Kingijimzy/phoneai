@@ -6,6 +6,19 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -112,4 +125,61 @@ internal object OrionMotion {
             initialScale = 0.94f,
             transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.5f)
         )
+}
+
+// ---- Modifier extensions (restored: four call sites use these) ------------------------------
+
+/**
+ * Fades and lifts a row into place the first time it appears.
+ *
+ * Uses [OrionMotion.standard] and a springy settle so a message does not snap into the transcript.
+ * Kept as an extension rather than replaced by AnimatedVisibility because the call sites attach it
+ * to a single Box inside an existing lazy item, where an enter transition would never replay.
+ */
+fun Modifier.orionEnter(distancePx: Float = 36f): Modifier = composed {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(
+            1f,
+            spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+        )
+    }
+    graphicsLayer {
+        val p = progress.value
+        alpha = (p * 1.4f).coerceIn(0f, 1f)
+        translationY = (1f - p) * distancePx
+        val s = 0.96f + 0.04f * p
+        scaleX = s
+        scaleY = s
+    }
+}
+
+/**
+ * Shrinks a control slightly while a finger is down.
+ *
+ * Observes touches on the Initial pass without consuming them, so the underlying click still fires.
+ * Timings come from [OrionMotion.INSTANT_MS] and a short release so press and lift read as one
+ * gesture.
+ */
+fun Modifier.pressScale(pressed: Float = 0.92f): Modifier = composed {
+    var down by remember { mutableStateOf(false) }
+    val scale = remember { Animatable(1f) }
+    LaunchedEffect(down) {
+        scale.animateTo(
+            if (down) pressed else 1f,
+            tween(if (down) OrionMotion.INSTANT_MS else OrionMotion.SHORT_MS, easing = OrionMotion.standard)
+        )
+    }
+    this
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                down = true
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                } while (event.changes.any { it.pressed })
+                down = false
+            }
+        }
+        .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
 }
