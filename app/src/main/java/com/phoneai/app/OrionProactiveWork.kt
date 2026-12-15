@@ -38,6 +38,7 @@ internal class OrionProactiveWorker(
         runCatching { OrionWorldPulse.refresh(applicationContext) }
         runCatching { OrionSpontaneity.run(applicationContext) }
         runCatching { OrionMemoryAutoReview.sweep(applicationContext) }
+        runCatching { OrionSelfRefresh.run(applicationContext) }
         runCatching {
             OrionOwnLog.attach(applicationContext)
             val loops = OrionOpenLoops.pending(applicationContext).size

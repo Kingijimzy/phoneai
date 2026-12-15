@@ -328,12 +328,12 @@ internal fun SoulEngineComposeScreen(
                 ) {
                     SectionTitle("WHAT THE SOUL ENGINE CAN DO", "Available local workflows, surfaced in one place")
                     Text(
-                        "• Audit registered tools, enabled capability packs and current blockers\\n" +
-                            "• Check accessibility and active-window screen-perception readiness\\n" +
-                            "• Review evidence-backed learning proposals before accepting or rejecting them\\n" +
-                            "• Review or pause memory suggestions; saved memories remain under your control\\n" +
-                            "• Manage read-only schedules and inspect their last outcomes and failures\\n" +
-                            "• Run dry-run probes, inspect composition drafts and coordinate bounded local subagents\\n" +
+                        "• Audit registered tools, enabled capability packs and current blockers\n" +
+                            "• Check accessibility and active-window screen-perception readiness\n" +
+                            "• Review evidence-backed learning proposals before accepting or rejecting them\n" +
+                            "• Review or pause memory suggestions; saved memories remain under your control\n" +
+                            "• Manage read-only schedules and inspect their last outcomes and failures\n" +
+                            "• Run dry-run probes, inspect composition drafts and coordinate bounded local subagents\n" +
                             "• Open the capability report to see setup requirements and limitations",
                         color = EngineSilver, fontSize = 11.sp, lineHeight = 17.sp
                     )
