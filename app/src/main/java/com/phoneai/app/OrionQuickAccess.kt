@@ -89,6 +89,8 @@ internal object OrionQuickAccess {
             Tile("accounts", "Accounts", Icons.Rounded.Hub, page = "accounts"),
             Tile("telegram", "Telegram", Icons.Rounded.Send, page = "telegram"),
             Tile("mcp", "MCP", Icons.Rounded.Cable, page = "mcp"),
+            Tile("library", "Library", Icons.Rounded.Memory, page = "library"),
+            Tile("inbox", "Inbox and new", Icons.Rounded.Notifications, page = "inbox"),
             Tile("extensions", "Extensions", Icons.Rounded.Extension, page = "extensions"),
             Tile("capabilities", "Tools", Icons.Rounded.Tune, page = "capabilities"),
             Tile("voice", "Voice", Icons.Rounded.RecordVoiceOver, page = "voice"),

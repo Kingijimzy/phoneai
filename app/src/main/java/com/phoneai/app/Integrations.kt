@@ -305,7 +305,7 @@ object TelegramBridge {
             .setContentIntent(open)
             .build()
         return try {
-            manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification)
+            OrionInbox.notify(manager, (System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification)
             true
         } catch (_: SecurityException) {
             false

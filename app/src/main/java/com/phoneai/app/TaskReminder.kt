@@ -90,7 +90,7 @@ object TaskReminder {
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        runCatching { manager.notify(10000 + id, notification) }
+        runCatching { OrionInbox.notify(manager, 10000 + id, notification) }
     }
 }
 

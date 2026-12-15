@@ -90,6 +90,7 @@
         <activity android:name=".McpSettingsActivity" android:exported="false" />
         <activity android:name=".OrionStorageActivity" android:exported="false" />
         <activity android:name=".OrionLibraryActivity" android:exported="false" />
+        <activity android:name=".OrionInboxActivity" android:exported="false" />
         <activity android:name=".OwnerControlCenterActivity" android:exported="false" android:excludeFromRecents="true" android:finishOnTaskLaunch="true" />
         <activity android:name=".AgentControlActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".TermuxBridgeActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />

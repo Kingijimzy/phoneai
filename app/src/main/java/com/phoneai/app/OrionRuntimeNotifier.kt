@@ -66,7 +66,7 @@ internal object OrionRuntimeNotifier {
         runCatching {
             val detail = item.goal.trim().ifBlank { "Standing-order check" }.take(180)
             val body = if (success) detail else "$detail could not be completed after its retry limit."
-            manager(context).notify(
+            OrionInbox.notify(manager(context), 
                 NOTIFICATION_BASE + (item.key.hashCode() and 0x3fff),
                 builder(context)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -101,7 +101,7 @@ internal object OrionRuntimeNotifier {
             }
             val b = if (Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(context, WORKING_CHANNEL)
                 else @Suppress("DEPRECATION") android.app.Notification.Builder(context)
-            nm.notify(WORKING_ID, b.setSmallIcon(android.R.drawable.ic_popup_sync)
+            OrionInbox.notify(nm, WORKING_ID, b.setSmallIcon(android.R.drawable.ic_popup_sync)
                 .setContentTitle("Orion is working")
                 .setContentText(text.take(120))
                 .setContentIntent(openIntent(context, WORKING_ID))
@@ -155,7 +155,7 @@ internal object OrionRuntimeNotifier {
             val body = if (success) "Your task was completed and its checkpoint was saved."
                 else "Your task is paused or needs recovery. Open Orion to review the saved progress."
             val id = NOTIFICATION_BASE + 0x3ffd
-            manager(context).notify(
+            OrionInbox.notify(manager(context), 
                 id,
                 builder(context)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -180,7 +180,7 @@ internal object OrionRuntimeNotifier {
         runCatching {
             val id = NOTIFICATION_BASE + (jobId.hashCode() and 0x3fff)
             val body = "A specialist result is saved in its original Orion conversation. Open chat to review the evidence; the parent task is not marked complete."
-            manager(context).notify(
+            OrionInbox.notify(manager(context), 
                 id,
                 builder(context)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -205,7 +205,7 @@ internal object OrionRuntimeNotifier {
         if (!OrionNotificationPolicy.shouldNotifyApproval(config.notifyOnApproval, foreground, Build.VERSION.SDK_INT, granted)) return
         runCatching {
             val body = "An action is waiting for your approval. Return to Orion to review it."
-            manager(context).notify(
+            OrionInbox.notify(manager(context), 
                 NOTIFICATION_BASE + 0x3ffe,
                 builder(context)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -224,7 +224,7 @@ internal object OrionRuntimeNotifier {
         runCatching {
             val detail = item.goal.trim().ifBlank { "A saved local task" }.take(160)
             val body = "$detail is saved. Open Orion to resume; Android may have paused its accessibility service."
-            manager(context).notify(
+            OrionInbox.notify(manager(context), 
                 NOTIFICATION_BASE + 0x3fff,
                 builder(context)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -245,7 +245,7 @@ internal object OrionRuntimeNotifier {
         runCatching {
             val body = objective.trim().take(140).ifBlank { "an unfinished task" }
             val id = NOTIFICATION_BASE + 700 + (body.hashCode() and 0xff)
-            manager(context).notify(
+            OrionInbox.notify(manager(context), 
                 id,
                 builder(context)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -264,7 +264,7 @@ internal object OrionRuntimeNotifier {
         if (!allowed(context)) return
         runCatching {
             val id = NOTIFICATION_BASE + 800
-            manager(context).notify(
+            OrionInbox.notify(manager(context), 
                 id,
                 builder(context)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -284,7 +284,7 @@ internal object OrionRuntimeNotifier {
         runCatching {
             val body = objective.trim().take(140).ifBlank { "an unfinished task" }
             val id = NOTIFICATION_BASE + 900 + (body.hashCode() and 0xff)
-            manager(context).notify(
+            OrionInbox.notify(manager(context), 
                 id,
                 builder(context)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -303,7 +303,7 @@ internal object OrionRuntimeNotifier {
         runCatching {
             val body = title.trim().take(160).ifBlank { "A routine you asked Orion to remind you about." }
             val id = NOTIFICATION_BASE + (body.hashCode() and 0x1fff)
-            manager(context).notify(
+            OrionInbox.notify(manager(context), 
                 id,
                 builder(context)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)

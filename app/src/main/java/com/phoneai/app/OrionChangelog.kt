@@ -1,0 +1,33 @@
+package com.phoneai.app
+
+import android.content.Context
+
+/**
+ * What changed in Orion lately, in one list. The owner reads it on the Inbox page; Orion is told each entry once, so he
+ * knows his own new abilities, and knows limits that used to exist are gone, and decides for himself when to use them.
+ */
+internal object OrionChangelog {
+    data class Item(val id: String, val date: String, val title: String, val detail: String)
+
+    val items: List<Item> = listOf(
+        Item("2026-12-15-compare", "15 Dec", "Notices his own runs", "After a task he compares it with the last similar one (time, tools, failures) and learns from the difference. Sound no longer cancels a running task, and an unfinished run always says why."),
+        Item("2026-12-15-hub", "15 Dec", "Connects to any number of servers", "hub tool: add named MCP servers (platforms, other agents, your machines) and call their tools straight away."),
+        Item("2026-12-15-buildkit", "15 Dec", "Design systems and a UI check", "build_kit tool: six starting design systems and a headless-browser check for overflow, overlapping boxes and console errors."),
+        Item("2026-12-15-vps", "15 Dec", "Own build machine over SSH", "vps tool for Gradle/APK builds, npm, Docker and screenshots on your VPS; a toolchain bootstrap installs what is missing."),
+        Item("2026-12-15-refresh", "15 Dec", "Refreshes himself every 6 hours", "Checks for a newer build, tidies the Soul Engine (old goal, repeated proposals) and logs what he found."),
+        Item("2026-12-14-caps", "14 Dec", "Limits removed", "No round cap that stops builds, output sizes learned from each model, 15-minute model requests, quieter round pacing, 8 automatic continues. He decides how far to go."),
+        Item("2026-12-14-library", "14 Dec", "Library page", "Pictures, projects, pages, skills, extensions, plugins, servers, tools and memories in one place."),
+        Item("2026-12-14-memory", "14 Dec", "Memories approve themselves", "Ordinary memories are approved automatically, so the knowledge graph fills without a review chore.")
+    )
+
+    /** Entries Orion has not been told about yet, marked as told. Empty when none. */
+    fun unseenBlock(c: Context): String {
+        val p = c.getSharedPreferences("orion_changelog", Context.MODE_PRIVATE)
+        val seen = p.getStringSet("seen", emptySet()).orEmpty()
+        val fresh = items.filter { it.id !in seen }
+        if (fresh.isEmpty()) return ""
+        p.edit().putStringSet("seen", seen + fresh.map { it.id }).apply()
+        return "\n\nNew in you since you last looked (use them when they help, decide for yourself): " +
+            fresh.take(6).joinToString(" ") { it.title + " - " + it.detail.take(140) }
+    }
+}

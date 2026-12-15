@@ -228,6 +228,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
     // ---------------------------------------------------------------- lifecycle
 
     override fun onServiceConnected() {
+        OrionInbox.ctx = applicationContext
         super.onServiceConnected()
         instance = this
         OrionOwnLog.attach(this)

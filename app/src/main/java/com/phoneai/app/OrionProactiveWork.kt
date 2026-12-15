@@ -21,6 +21,7 @@ internal class OrionProactiveWorker(
     params: WorkerParameters
 ) : Worker(appContext, params) {
     override fun doWork(): Result {
+        OrionInbox.ctx = applicationContext
         if (!OrionMasterControl.isEnabled(applicationContext)) return Result.success()
         val coreEnabled = runCatching { AgentPolicy.backgroundEnabled(applicationContext, "orion_core") }.getOrDefault(false)
         val proactiveEnabled = runCatching { AgentPolicy.backgroundEnabled(applicationContext, "proactive") }.getOrDefault(false)

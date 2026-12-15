@@ -516,10 +516,11 @@ internal fun ChatBubble(
                                 maxLines = if (collapsible && !openBlock) 3 else Int.MAX_VALUE
                             )
                         } else {
-                            val longMine = mine && !note && (item.text.length > 700 || item.text.count { it == '\n' } > 12)
+                            val (mineBody, mineFiles) = remember(item.text) { if (mine && !note) OrionSentFiles.split(item.text) else item.text to emptyList() }
+                            val longMine = mine && !note && (mineBody.length > 700 || mineBody.count { it == '\n' } > 12)
                             var mineOpen by remember(item.text) { mutableStateOf(false) }
-                            Text(
-                                text = AnnotatedString(item.text),
+                            if (mineBody.isNotBlank()) Text(
+                                text = AnnotatedString(mineBody),
                                 color = if (note) ChatMuted else ChatCopy,
                                 fontSize = if (note) 12.sp else 14.sp,
                                 lineHeight = if (note) 18.sp else 22.sp,
@@ -527,6 +528,24 @@ internal fun ChatBubble(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.clickable { if (longMine) mineOpen = !mineOpen else if (collapsible || note) openBlock = !openBlock else actionsVisible = !actionsVisible }
                             )
+                            mineFiles.forEach { fileName ->
+                                val saved = attachments.firstOrNull { it.name == fileName }
+                                Spacer(Modifier.height(8.dp))
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF26262D))
+                                        .clickable(enabled = saved != null, role = Role.Button) { saved?.let(onOpenAttachment) }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF34343D)), contentAlignment = Alignment.Center) {
+                                        Text(OrionSentFiles.extension(fileName), color = ChatMint, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(fileName, color = ChatCopy, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(listOfNotNull("Attached", saved?.sizeBytes?.let { OrionSentFiles.size(it) }?.takeIf { it.isNotBlank() }).joinToString(" · "), color = ChatMuted, fontSize = 11.sp)
+                                    }
+                                }
+                            }
                             if (longMine) Text(
                                 if (mineOpen) "Show less" else "Show more", color = ChatMint, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                                 modifier = Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { mineOpen = !mineOpen }.padding(top = 10.dp)

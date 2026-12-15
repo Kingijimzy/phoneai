@@ -30,3 +30,30 @@ class OrionRunCompareTest {
         assertTrue(s.startsWith("I was stopped")); assertFalse(s.startsWith("Done."))
     }
 }
+
+class OrionSentFilesTest {
+    @Test fun pullsFileLinesOutOfTheBody() {
+        val (body, files) = OrionSentFiles.split("Summarise this\n\n▤ report.pdf\n▤ data.csv")
+        assertEquals("Summarise this", body); assertEquals(listOf("report.pdf", "data.csv"), files)
+        assertEquals("PDF", OrionSentFiles.extension("report.pdf")); assertEquals("2 KB", OrionSentFiles.size(2048))
+        assertTrue(OrionSentFiles.split("▤ code · 40 lines — saved to your workspace").second.isEmpty())
+    }
+}
+
+class OrionInboxTest {
+    @Test fun chimeOnlyForQuietChannels() {
+        assertTrue(OrionInbox.shouldChime(2, false, true))
+        assertFalse(OrionInbox.shouldChime(3, false, true))
+        assertFalse(OrionInbox.shouldChime(2, true, true))
+        assertFalse(OrionInbox.shouldChime(2, false, false))
+    }
+    @Test fun duplicatesWithinAMinuteAreSkipped() {
+        val last = OrionInbox.Entry(1_000L, "x", "T", "body")
+        assertTrue(OrionInbox.isDuplicate(last, "T", "body", 30_000L))
+        assertFalse(OrionInbox.isDuplicate(last, "T", "body", 90_000L))
+        assertFalse(OrionInbox.isDuplicate(last, "T2", "body", 2_000L))
+    }
+    @Test fun changelogIdsAreUnique() {
+        assertEquals(OrionChangelog.items.size, OrionChangelog.items.map { it.id }.toSet().size)
+    }
+}
