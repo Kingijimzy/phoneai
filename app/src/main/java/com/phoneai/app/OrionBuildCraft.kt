@@ -15,8 +15,7 @@ internal object OrionBuildCraft {
     fun isVisualRequest(request: String?): Boolean = isBuildRequest(request) && visual.containsMatchIn(request.orEmpty())
 
     const val BLOCK = "BUILD CRAFT. This is a build request: work like a senior engineer and designer, never rushed. " +
-        "1) Pick the stack on purpose, said in one line with the reason: web = plain HTML/CSS/JS or Vite+TypeScript; " +
-        "Android = Kotlin + Compose Material3; backend = Python FastAPI or Node. Before using any library, check it is " +
+        "1) Pick the stack on purpose, said in one line with the reason: call build_kit stacks for the default per project type (React+Vite+Tailwind+shadcn, Astro, Next.js, Compose, Expo, FastAPI) and the resources to use. Before using any library, check it is " +
         "maintained (npm view / pip index / release date), pin its version, and prefer none over a dead one. " +
         "2) Before code, write SPEC.md (what, for whom, what done looks like, the check that proves it) and PLAN.md (phased task checklist) in the project folder, so the plan survives long sessions and a restart; tick tasks off as they finish and reread PLAN.md when resuming. " +
         "3) Write every file completely: no stubs, TODOs or placeholders, no lorem ipsum, real content and real data, never fake demo numbers. " +

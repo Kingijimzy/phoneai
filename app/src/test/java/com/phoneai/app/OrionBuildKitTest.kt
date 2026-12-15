@@ -20,3 +20,10 @@ class OrionBuildKitTest {
         assertTrue(ToolRegistry.all.any { it.name == "build_kit" })
     }
 }
+
+class OrionBuildKitStacksTest {
+    @Test fun stacksNameRealChoices() {
+        val s = OrionBuildKit.run(JSONObject().put("action", "stacks"))
+        assertTrue(s.contains("Tailwind")); assertTrue(s.contains("Jetpack Compose")); assertTrue(s.contains("FastAPI")); assertTrue(s.contains("RESOURCES"))
+    }
+}

@@ -45,12 +45,26 @@ internal object OrionBuildKit {
             "Rules: load fonts from Google Fonts with display=swap; use tokens everywhere; layout with grid/flex and gap; tabular-nums for money; check it with ui_check_script."
     }
 
+    /** Default stack per kind of project, so he never has to guess. Verify versions with the registry before pinning. */
+    const val STACKS = """STACK PLAYBOOK (defaults; deviate only with a stated reason)
+- Interactive web app: React 19 + TypeScript + Vite + Tailwind CSS v4 + shadcn/ui (Radix) + lucide-react + Motion (framer-motion) + TanStack Query + Zustand; forms: react-hook-form + zod; charts: Recharts or uPlot; routing: React Router.
+- Content, marketing, docs, portfolio: Astro + Tailwind (+ MDX). Needs server features or auth: Next.js App Router + Tailwind + shadcn/ui + Drizzle ORM + SQLite/Postgres + Auth.js.
+- Native Android: Kotlin + Jetpack Compose Material 3, Navigation Compose, Hilt, Room, Coroutines/Flow, Coil, Ktor client, Gradle version catalog and edge-to-edge insets. Build on the VPS (assembleDebug/assembleRelease), never ship a WebView wrapper as the final app.
+- Cross-platform mobile: React Native + Expo (Expo Router, NativeWind, Reanimated, Zustand); build with EAS or a prebuild plus Gradle on the VPS.
+- Backend API: Python FastAPI + Pydantic + SQLAlchemy/SQLModel + uvicorn, or Node Hono + zod; SQLite for small, Postgres for real; pytest or vitest from the first endpoint.
+- Games: Phaser 3 (2D web), Three.js + react-three-fiber (3D web), Godot (native).
+- CLI and automation: Python + Typer, or Go for a single static binary.
+- Data and analysis: Python with polars or pandas, plotly or matplotlib, notebooks only for exploration.
+HOW TO START: scaffold with the official generator (npm create vite@latest, npx create-next-app, npm create astro, npx create-expo-app, gradle init or the Compose template), never hand-write boilerplate. Commit a lockfile. Add lint, typecheck and a smoke test before features. Check every library on its registry page (last release, downloads, open issues) before use.
+RESOURCES: icons - lucide or Phosphor; fonts - Google Fonts or Fontsource; photos - Unsplash or Pexels with credit; illustration - generate SVG yourself; real examples - search GitHub for the shadcn/ui examples, Vercel templates and Material 3 samples and read how they structure screens; docs - fetch the official docs page instead of guessing an API. If something is missing, search, fetch, install and carry on; do not stop to ask."""
+
     fun run(args: org.json.JSONObject): String = when (args.optString("action", "list").lowercase()) {
         "list" -> list()
+        "stacks" -> STACKS
         "design_system" -> get(args.optString("name"))
         "ui_check_script" -> "Save as ui_check.py, then: pip install playwright && python3 -m playwright install chromium (once), then python3 ui_check.py <url or file.html>. " +
             "Fix every item it lists and rerun until it prints OK for all three widths.\n" + UI_CHECK
-        else -> "error: action must be list, design_system or ui_check_script"
+        else -> "error: action must be list, design_system, ui_check_script or stacks"
     }
 
     const val UI_CHECK = """import json, sys, pathlib

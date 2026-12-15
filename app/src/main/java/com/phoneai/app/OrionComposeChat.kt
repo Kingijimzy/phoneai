@@ -661,7 +661,9 @@ internal fun OrionComposeChatScreen(
     // Scroll only when transcript length changes. Status updates can arrive frequently while
     // a tool/model is running; tying animation to status causes repeated scroll work and fights
     // users who are reading earlier messages.
-    val visibleLines by remember(lines) { androidx.compose.runtime.derivedStateOf { OrionImageGroups.merge(OrionChatFlood.fold(OrionChatFlood.mergeDuplicates(lines).filterNot(::isCompactExecutionNote))) } }
+    // Long conversations are processed in a window: folding and merging thousands of lines on every streamed word is what made the chat lag.
+    var lineWindow by remember { mutableStateOf(400) }
+    val visibleLines by remember(lines) { androidx.compose.runtime.derivedStateOf { OrionImageGroups.merge(OrionChatFlood.fold(OrionChatFlood.mergeDuplicates(lines.takeLast(lineWindow)).filterNot(::isCompactExecutionNote))) } }
     var showJumpToBottom by remember { mutableStateOf(false) }
     val chatScrollScope = rememberCoroutineScope()
     LaunchedEffect(listState) {
@@ -799,6 +801,13 @@ internal fun OrionComposeChatScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 14.dp, bottom = 22.dp)
             ) {
+                if (lines.size > lineWindow) item(key = "orion-earlier-messages") {
+                    Text(
+                        "Show earlier messages (${lines.size - lineWindow})", color = ChatMint, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { lineWindow += 400 }.padding(vertical = 14.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
                 // Pictures come back after you leave and return: the stored copies are shown unless this session already shows them inline.
                 val storedPictures = attachments.filter { OrionChatAttachmentPolicy.isImage(it) }.distinctBy { it.sha256.ifBlank { it.id } }
                 val unseen = OrionPicturePlacement.notInline(lines.filter { it.imageUri != null }.map { it.id }, storedPictures.map { it.createdAt })
