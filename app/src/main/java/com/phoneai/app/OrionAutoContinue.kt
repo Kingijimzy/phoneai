@@ -5,7 +5,7 @@ package com.phoneai.app
  * after real work, nudge him to do the step instead of describing it. Bounded, so it can never loop forever.
  */
 internal object OrionAutoContinue {
-    const val MAX_NUDGES = 3
+    const val MAX_NUDGES = 8
     const val PROMPT = "Continue. Do the next step now with a tool call; do not describe it. If everything is truly finished, give the result in one short message."
 
     private val promise = Regex("""(?i)(i'?ll (now |next |go ahead and )?|i will (now |next )?|let me (now |next )?|next[,:]? (i|we|up)|now (i'?ll|i will|let'?s)|going to |about to |moving on to|continuing with|proceeding to|on to stage|stage \d+[^.]*:?\s*$)""")
