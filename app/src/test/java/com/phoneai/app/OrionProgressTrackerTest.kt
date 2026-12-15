@@ -23,7 +23,7 @@ class OrionProgressTrackerTest {
             t.record("shell", JSONObject().put("command", "ls"), "same output", failed = false, now = now)
         }
         assertEquals(OrionProgressTracker.Verdict.CHANGE_ROUTE, t.verdict(now))
-        repeat(2) {
+        repeat(OrionProgressTracker.NO_PROGRESS_STOP - OrionProgressTracker.NO_PROGRESS_WARN) {
             now += 1000
             t.round(now)
             t.record("shell", JSONObject().put("command", "ls"), "same output", failed = false, now = now)
