@@ -105,7 +105,7 @@ internal object OrionVps {
     fun run(c: Context, a: JSONObject): String = try {
         when (a.optString("action", "status").lowercase()) {
             "status" -> {
-                val cfg = config(c) ?: return "The VPS is not set up yet. Kingi adds it in Account connections > VPS."
+                val cfg = config(c) ?: return "No direct SSH login is saved here. If you already reach the VPS another way (ssh in your shell, an MCP connector, the Instabox terminal in the browser), keep using that route: check your own log, memory and ~/.ssh first. Otherwise Kingi can add the login in Account connections > VPS."
                 if (!Prefs.hasKey(c, SECRET_ID)) return "VPS ${cfg.user}@${cfg.host}:${cfg.port} has no saved password/key."
                 "VPS ${cfg.user}@${cfg.host} reachable.\n" + exec(c, "uname -sr; nproc; free -h | sed -n 2p; df -h ~ | tail -1; for t in java node npm python3 git docker chromium; do command -v \$t >/dev/null && echo \"have \$t\" || echo \"missing \$t\"; done; ls ~/android-sdk >/dev/null 2>&1 && echo 'have android-sdk' || echo 'missing android-sdk'", 60)
             }
