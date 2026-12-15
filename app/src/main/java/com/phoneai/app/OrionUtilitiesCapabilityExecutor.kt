@@ -9,7 +9,7 @@ import org.json.JSONObject
  */
 internal object OrionUtilitiesCapabilityExecutor {
     private val supportedTools = setOf(
-        "settings", "alarm", "timer", "volume", "flashlight", "copy", "clipboard_read", "self_edit", "brain", "mesh", "a2a", "plugin", "web_api", "fact_add", "fact_query", "fact_forget", "show_file", "present_chart", "call_status", "call_place", "call_answer", "call_end", "battery",
+        "settings", "alarm", "timer", "volume", "flashlight", "copy", "clipboard_read", "self_edit", "brain", "mesh", "a2a", "vps", "plugin", "web_api", "fact_add", "fact_query", "fact_forget", "show_file", "present_chart", "call_status", "call_place", "call_answer", "call_end", "battery",
         "time", "wait", "device_info", "device_location", "render_ui", "capture_page"
     )
 
@@ -49,6 +49,7 @@ internal object OrionUtilitiesCapabilityExecutor {
             "brain" -> tools.brain(args)
             "mesh" -> tools.mesh(args)
             "a2a" -> OrionA2A.run(args)
+            "vps" -> tools.vps(args)
             "plugin" -> tools.plugin(args)
             "web_api" -> tools.webApi(args)
             "fact_add", "fact_query", "fact_forget" -> tools.factTool(tool, args)

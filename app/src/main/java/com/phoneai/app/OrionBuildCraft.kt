@@ -20,9 +20,9 @@ internal object OrionBuildCraft {
         "maintained (npm view / pip index / release date), pin its version, and prefer none over a dead one. " +
         "2) Decide the full file list and the finished shape first. " +
         "3) Write every file completely: no stubs, TODOs or placeholders, no lorem ipsum, real content and real data, never fake demo numbers. " +
-        "4) Heavy builds (Gradle, npm, Docker, APK) run on the VPS, not the phone: build there, run the tests, read the log. " +
+        "4) Heavy builds (Gradle, npm, Docker, APK) run on Kingi's VPS with the vps tool (status first, bootstrap if the toolchain is missing), not the phone: upload the project, build there, run the tests, read the log, fetch the result. " +
         "5) Run it for real: execute the code, open the page in headless Chromium, look at screenshots at phone and desktop width, read console errors. " +
-        "6) Fix what you saw, then check each requirement again, one by one. " +
+        "6) Review like a critic: re-read your own code and screenshots, list every flaw, fix them, then check each requirement again, one by one; repeat until a pass finds nothing. " +
         "7) Do not present it until every page and feature works; a partial build is not a result. " +
         "Big builds take many steps; keep going until it is done."
 
@@ -36,8 +36,14 @@ internal object OrionBuildCraft {
         "Motion is short and explains a change. Before shipping, score your own screenshots against these tells and fix the cause: " +
         "default fonts, centered everything, equal feature tiles, accent rails, unearned blur, oversized stats, overlapping or clipped elements."
 
+    const val CSS = "CSS CRAFT. All colour, space, radius and type live as CSS custom properties on :root, with dark and light sets. " +
+        "Layout is grid or flex with gap, never absolute positioning for normal flow; give text children min-width:0 and let rows wrap. " +
+        "Use rem and clamp() for type, minmax() and auto-fit for grids, container queries for components, font-variant-numeric: tabular-nums for money, " +
+        "prefers-reduced-motion, focus-visible rings, and one z-index scale. Badges, toasts and status chips sit in the flow or in a fixed layer with reserved space, never on top of content. " +
+        "Prove it in headless Chromium at 360, 390 and 1280 px: scrollWidth must not exceed the window, and no two sibling boxes may overlap (compare getBoundingClientRect); fix any hit before showing it."
+
     fun block(request: String?): String = when {
-        isVisualRequest(request) -> "\n\n" + BLOCK + "\n\n" + DESIGN
+        isVisualRequest(request) -> "\n\n" + BLOCK + "\n\n" + DESIGN + "\n\n" + CSS
         isBuildRequest(request) -> "\n\n" + BLOCK
         else -> ""
     }
