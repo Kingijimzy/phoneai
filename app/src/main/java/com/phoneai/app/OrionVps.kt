@@ -102,7 +102,7 @@ internal object OrionVps {
         } finally { s.disconnect() }
     }
 
-    fun run(c: Context, a: JSONObject): String = try {
+    fun run(c: Context, a: JSONObject): String { return try {
         when (a.optString("action", "status").lowercase()) {
             "status" -> {
                 val cfg = config(c) ?: return "No direct SSH login is saved here. If you already reach the VPS another way (ssh in your shell, an MCP connector, the Instabox terminal in the browser), keep using that route: check your own log, memory and ~/.ssh first. Otherwise Kingi can add the login in Account connections > VPS."
@@ -134,7 +134,7 @@ internal object OrionVps {
     } catch (e: Exception) {
         "VPS error: " + (e.message ?: e.javaClass.simpleName).take(300) +
             if (e is com.jcraft.jsch.JSchException) "\nThe VPS may be paused (it sleeps after 30 minutes idle): ask Kingi to resume it in the Instabox console, then retry." else ""
-    }
+    } }
 
     /** Idempotent toolchain for APK builds, web builds and headless-browser checks; skips what is already there. */
     const val BOOTSTRAP = """#!/usr/bin/env bash
