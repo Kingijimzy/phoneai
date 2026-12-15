@@ -1486,6 +1486,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
         var failedToolRounds = 0
         var reflections = 0
         var autoNudges = 0
+        var verifyNudges = 0
         var claimNudges = 0
         var pushbackNudges = 0
         var reviewNudges = 0
@@ -1672,6 +1673,14 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                             claimNudges++
                             messages.put(msg("assistant", turn.text))
                             messages.put(msg("user", OrionClaimCheck.prompt(claim)))
+                            turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
+                        }
+                    }
+                    if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && verifyNudges < OrionVerifyGate.MAX_NUDGES) {
+                        OrionVerifyGate.reason(command, turn.text, calledThisCommand.toList())?.let { why ->
+                            verifyNudges++
+                            messages.put(msg("assistant", turn.text))
+                            messages.put(msg("user", why))
                             turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
                         }
                     }
