@@ -1200,7 +1200,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
         val totalTimeoutMs = when {
             fastResponse -> 30000L
             p.noKey -> 600000L
-            else -> 180000L
+            else -> 900000L
         }
         while (queue.isNotEmpty() && attempts < maxAttempts && System.currentTimeMillis() - start < totalTimeoutMs) {
             if (cancelled) throw RuntimeException("Stopped.")
@@ -1303,13 +1303,13 @@ internal class Nim internal constructor(private val ctx: Context, private val co
             val r: Http? = try {
                 // NVIDIA's DeepSeek V4.1 Flash can have a long first-response delay.
                 if (onDelta != null && !vision && supportsStreaming(p)) {
-                    requestStream(p, url, payload, key, if (fastResponse) 30000 else 180000,
+                    requestStream(p, url, payload, key, if (fastResponse) 30000 else 600000,
                         OrionFirstTokenDeadline.deadlineMs(
                             OrionModelRegistry.firstTokenFor(OrionModelRegistry.allProfiles(ctx), p.label, model),
-                            attempts + 1 < maxAttempts, p.noKey, if (fastResponse) 30000 else 180000,
+                            attempts + 1 < maxAttempts, p.noKey, if (fastResponse) 30000 else 600000,
                             OrionReasoningEffort.inFlightLevel(ctx)),
                         onDelta)
-                } else request(p, "POST", url, payload, key, readMs0 = if (fastResponse) 30000 else 180000)
+                } else request(p, "POST", url, payload, key, readMs0 = if (fastResponse) 30000 else 600000)
             } catch (e: java.net.SocketTimeoutException) {
                 null
             } catch (e: java.io.IOException) {

@@ -99,6 +99,11 @@ internal object OrionModelLimits {
             m.contains("nemotron") && (m.contains("-3") || m.contains("3.5") || m.contains("super") || m.contains("ultra")) ->
                 Limit(1_000_000, 65_536)
             m.contains("nemotron") -> Limit(128_000, 32_768)
+            // Frontier families. These are starting points only: the provider's own error text corrects them on the first rejection.
+            m.contains("opus") || m.contains("sonnet") || m.contains("fable") || m.contains("mythos") || m.contains("astra") -> Limit(1_000_000, 64_000)
+            m.startsWith("claude") || m.contains("haiku") -> Limit(200_000, 64_000)
+            m.contains("gpt-5") || m.contains("o3") || m.contains("o4") || m.contains("gpt-4.1") -> Limit(400_000, 64_000)
+            m.contains("grok") || m.contains("kimi") || m.contains("qwen3") || m.contains("glm") || m.contains("minimax") -> Limit(256_000, 32_768)
             else -> null
         }
     }
