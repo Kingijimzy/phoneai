@@ -7,11 +7,11 @@ package com.phoneai.app
  */
 internal object OrionCompletionFlush {
     /** Null when no tool ran (nothing to report). */
-    fun summary(toolsCalled: List<String>, filesWritten: List<String>): String? {
+    fun summary(toolsCalled: List<String>, filesWritten: List<String>, endNote: String? = null): String? {
         val tools = toolsCalled.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         if (tools.isEmpty()) return null
         val files = filesWritten.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        val lead = "Done. The model sent no closing message, so this note is from the app."
+        val lead = if (endNote != null) "$endNote The model sent no closing message, so this note is from the app." else "Done. The model sent no closing message, so this note is from the app."
         return if (files.isNotEmpty()) {
             val shown = files.take(5).joinToString(", ") + if (files.size > 5) " and ${files.size - 5} more" else ""
             "$lead I wrote: $shown. Open it from Code Space under Projects, or ask me to run or preview it."

@@ -35,8 +35,8 @@ internal class OrionProgressTracker {
         @Volatile var interactiveBudgetMs: Long = INTERACTIVE_BUDGET_MS
         @Volatile var hardCeilingFactor: Int = HARD_CEILING_FACTOR
         @Volatile var maxRounds: Int = MAX_ROUNDS
-        const val NO_PROGRESS_WARN = 3
-        const val NO_PROGRESS_STOP = 5
+        const val NO_PROGRESS_WARN = 4
+        const val NO_PROGRESS_STOP = 9
         const val MAX_REPEAT_FAILURES = 2
     }
 

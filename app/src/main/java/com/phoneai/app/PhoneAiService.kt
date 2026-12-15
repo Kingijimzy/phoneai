@@ -2589,8 +2589,8 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             voice.stopSpeaking()
             // Room noise or Orion's own voice can look like barge-in. While a command, fetch or build is really
             // executing, only cut the speech; killing the tool here is what made long jobs "randomly stop".
-            if (running && agent.isToolRunning()) return@post
-            if (running) stopAll()
+            // A running task is never cancelled by sound: only the Stop button or an explicit "stop" does that.
+            if (running) return@post
             startLive()
         }
     }
