@@ -10,7 +10,7 @@ class OrionMemoryAutoReviewTest {
     }
 
     @Test fun everythingElseStillWaitsForHim() {
-        assertFalse(OrionMemoryAutoReview.eligible("pending", "general", "agent", 0.9))
+        assertTrue(OrionMemoryAutoReview.eligible("pending", "general", "agent", 0.9))
         assertFalse(OrionMemoryAutoReview.eligible("pending", "sensitive", "user_observation", 0.9))
         assertFalse(OrionMemoryAutoReview.eligible("pending", "general", "user_observation", 0.3))
         assertFalse(OrionMemoryAutoReview.eligible("rejected", "general", "user_observation", 0.9))

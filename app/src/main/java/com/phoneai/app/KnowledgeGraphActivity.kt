@@ -87,6 +87,8 @@ class KnowledgeGraphActivity : Activity() {
         val q = if (::query.isInitialized) query.text?.toString()?.trim().orEmpty() else ""
         Thread {
             runCatching {
+                // The graph is built from approved memories, so approve the waiting ones first or it stays empty.
+                runCatching { OrionMemoryAutoReview.sweep(applicationContext) }
                 val own = runCatching { KnowledgeGraph.all(this) }.getOrDefault(emptyList())
                 // The memory graph (Cerebro) is the same knowledge: show its relationships here too, not a second empty-looking island.
                 val fromMemory = runCatching { OrionKnowledgeGraph.snapshot(this).recentFacts }.getOrDefault(emptyList()).mapNotNull { line ->

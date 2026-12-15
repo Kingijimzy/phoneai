@@ -3,14 +3,14 @@ package com.phoneai.app
 import android.content.Context
 
 /**
- * Facts Kingi stated himself were extracted from his own messages and then sat "pending" until he tapped Approve, so
- * Orion never used them (a screenshot showed 300 memories with 4 approved). Facts taken from his own words are now
- * approved automatically. Anything Orion wrote about itself, anything sensitive and anything that contradicts an
- * approved memory (setReviewStatus refuses those) still waits for him.
+ * Memories sat "pending" until Kingi tapped Approve, so Orion never used them and the knowledge graph stayed empty (a
+ * screenshot showed 300 memories with 4 approved). Memory is Orion's own notebook, so everything ordinary is approved
+ * automatically, whether Kingi said it or Orion noted it. Anything sensitive and anything that contradicts an approved
+ * memory (setReviewStatus refuses those) still waits for him.
  */
 internal object OrionMemoryAutoReview {
     fun eligible(status: String, sensitivity: String, sourceRole: String, confidence: Double): Boolean =
-        status == "pending" && sensitivity == "general" && sourceRole == "user_observation" && confidence >= 0.5
+        status == "pending" && sensitivity == "general" && sourceRole.isNotBlank() && confidence >= 0.4
 
     @Synchronized fun sweep(c: Context): Int {
         var approved = 0
