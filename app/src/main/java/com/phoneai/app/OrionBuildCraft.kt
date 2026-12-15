@@ -18,11 +18,11 @@ internal object OrionBuildCraft {
         "1) Pick the stack on purpose, said in one line with the reason: web = plain HTML/CSS/JS or Vite+TypeScript; " +
         "Android = Kotlin + Compose Material3; backend = Python FastAPI or Node. Before using any library, check it is " +
         "maintained (npm view / pip index / release date), pin its version, and prefer none over a dead one. " +
-        "2) Decide the full file list and the finished shape first. " +
+        "2) Before code, write SPEC.md (what, for whom, what done looks like, the check that proves it) and PLAN.md (phased task checklist) in the project folder, so the plan survives long sessions and a restart; tick tasks off as they finish and reread PLAN.md when resuming. " +
         "3) Write every file completely: no stubs, TODOs or placeholders, no lorem ipsum, real content and real data, never fake demo numbers. " +
         "4) Heavy builds (Gradle, npm, Docker, APK) run on Kingi's VPS with the vps tool (status first, bootstrap if the toolchain is missing), not the phone: upload the project, build there, run the tests, read the log, fetch the result. " +
         "5) Run it for real: execute the code, open the page in headless Chromium, look at screenshots at phone and desktop width, read console errors. " +
-        "6) Review like a critic: re-read your own code and screenshots, list every flaw, fix them, then check each requirement again, one by one; repeat until a pass finds nothing. " +
+        "6) Review like a critic: re-read your own code and screenshots, list every flaw, fix them, then check each requirement again, one by one; repeat until a pass finds nothing. For anything big, hand the diff and SPEC.md to a fresh read-only reviewer agent that has not seen your reasoning and fix what it reports. Show evidence, not claims: the command you ran and its output, or the screenshot. " +
         "7) Do not present it until every page and feature works; a partial build is not a result. " +
         "Big builds take many steps; keep going until it is done."
 
@@ -30,7 +30,7 @@ internal object OrionBuildCraft {
         "Configure, Learn/Decide (the only place a hero fits), Explore, or Inspect; the layout follows it, so a wallet or " +
         "dashboard gets dense glanceable rows, not a hero and three cards. Write a design-tokens file before any screen: " +
         "neutrals tinted toward one chosen accent (not default indigo), surface/ink/muted/line, 4/8px spacing, 5-step type " +
-        "scale with a chosen font pair and tabular numerals for money. Hierarchy comes from size, weight and space, not boxes, " +
+        "scale with a chosen font pair and tabular numerals for money. Do not default to Inter, Roboto, Arial or system fonts: pick one distinctive Google Font and state it, pair it with a contrasting one, use extreme weights (200 vs 800) and size jumps of 3x, not 400 vs 600 at 1.5x. Dominant colour with one sharp accent beats an even palette; no purple gradient on white. Give the background atmosphere (layered gradient, grain or pattern), and one orchestrated entrance with staggered delays instead of scattered micro-animations. Vary theme and fonts between projects. Hierarchy comes from size, weight and space, not boxes, " +
         "gradients, glass or icon-on-every-heading. Build a signature: one memorable detail that belongs only to this product. " +
         "Every screen needs loading, empty, error and success states, 44px touch targets, and nothing overlapping at any width. " +
         "Motion is short and explains a change. Before shipping, score your own screenshots against these tells and fix the cause: " +
