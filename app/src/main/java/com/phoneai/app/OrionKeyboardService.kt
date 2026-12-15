@@ -1,5 +1,6 @@
 package com.phoneai.app
 
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -53,6 +54,36 @@ class OrionKeyboardService : InputMethodService() {
             // Do not trust a stale InputConnection retained after Android switches to another IME.
             if (service != null && selectedIme == ourIme && service.currentInputConnection != null) {
                 return service.commitAgentText(text, targetPackage)
+            }
+            // Enabled and selected are different settings, and only one of them can be fixed by the
+            // picker this code opens. If the keyboard was never enabled in Android's list it cannot
+            // appear in that picker at all, so waiting 25 seconds for the owner to tap something that
+            // is not there produced "select it and retry" five times in a row. Diagnose first.
+            val enabled = KeyboardStatus.enabled(
+                context.packageName,
+                {
+                    android.provider.Settings.Secure.getString(
+                        context.contentResolver,
+                        android.provider.Settings.Secure.ENABLED_INPUT_METHODS
+                    )?.split(':')
+                }
+            )
+            if (!enabled) {
+                // Open the exact screen instead of describing the path. The owner has been told to find
+                // this switch five times; taking them there is the difference between a diagnosis and a fix.
+                val opened = runCatching {
+                    context.startActivity(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    true
+                }.getOrDefault(false)
+                return "error: Orion Private Keyboard is not enabled in Android's keyboard list yet, so it is not " +
+                    "in the picker at all. " +
+                    if (opened) "I have opened that Android settings screen for you: switch Orion Private Keyboard on " +
+                        "(Android asks you to confirm), then tell me to type again. "
+                    else "Open Android settings, then System, Languages and input, On-screen keyboard, and switch " +
+                        "Orion Private Keyboard on. " +
+                    "Do not ask me to retry the typing action before that switch is on — the picker cannot show a " +
+                    "keyboard that was never enabled."
             }
             val request = TypeRequest(text, targetPackage)
             synchronized(OrionKeyboardService::class.java) {

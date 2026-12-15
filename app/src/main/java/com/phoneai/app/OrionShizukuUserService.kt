@@ -5,8 +5,31 @@ package com.phoneai.app
  * and constructs every process argument locally. It never accepts a command line from the model.
  */
 internal class OrionShizukuUserService : IOrionDeviceService.Stub() {
+    private val side = OrionSideScreenHost { cmd, timeout -> runFixed(*cmd.toTypedArray(), timeoutMs = timeout) }
+
+    private fun sideOp(operation: String, argument: String): String {
+        side.closeIfIdle()
+        return when (operation) {
+            "side_status" -> side.status()
+            "side_start" -> side.start(argument.trim())
+            "side_shot" -> side.shot()
+            "side_tap" -> OrionSideScreenPolicy.ints(argument, 2)?.takeIf { OrionSideScreenPolicy.point(it[0], it[1]) }
+                ?.let { side.tap(it[0], it[1]) } ?: "error: side_screen_tap needs \"x y\" inside ${OrionSideScreenPolicy.WIDTH}x${OrionSideScreenPolicy.HEIGHT}"
+            "side_swipe" -> {
+                val v = OrionSideScreenPolicy.ints(argument, 5) ?: OrionSideScreenPolicy.ints(argument, 4)?.plus(300)
+                if (v == null || !OrionSideScreenPolicy.point(v[0], v[1]) || !OrionSideScreenPolicy.point(v[2], v[3])) "error: side_screen_swipe needs \"x1 y1 x2 y2 [ms]\" inside the side-screen space"
+                else side.swipe(v[0], v[1], v[2], v[3], v[4].coerceIn(50, 2_000))
+            }
+            "side_text" -> OrionSideScreenPolicy.inputText(argument)?.let { side.text(it) } ?: "error: side_screen_text accepts printable ASCII up to ${OrionSideScreenPolicy.MAX_TEXT} characters"
+            "side_key" -> OrionSideScreenPolicy.keyCode(argument)?.let { side.key(it) } ?: "error: unknown key; use back, home, enter, delete, tab, recents, up, down, left, right, search"
+            "side_stop" -> side.close()
+            else -> "error: unsupported side screen operation"
+        }
+    }
+
     override fun execute(operation: String, argument: String): String {
         return try {
+            if (operation.startsWith("side_")) return sideOp(operation, argument)
             when (operation) {
             "read_brightness" -> runFixed("settings", "get", "system", "screen_brightness")
             "read_screen_timeout" -> runFixed("settings", "get", "system", "screen_off_timeout")

@@ -42,7 +42,7 @@ class AgentControlActivity : Activity() {
         setContentView(scroll)
         addText("ORION / AGENTS & CAPABILITIES", 10f, Theme.MUTED, true, 0)
         addText("Agents and capability status", 26f, Theme.TEXT, true, 4)
-        addText("Orion uses one shared tool runtime. There are no per-tool permission scopes or app-level execution approvals. Android OS permissions and external service authentication still apply.", 13f, Theme.MUTED, false, 8)
+        addText("Orion uses one shared tool runtime. Reversible work runs at once. Only five things ask you first: deleting data with no undo, wiping the device, spending money or a real trade, messaging another person, and merging to main. Sensors, microphone and screen are read only for the scopes you grant. Android OS permissions and external service authentication still apply.", 13f, Theme.MUTED, false, 8)
         addButton("‹ Back to settings") { finish() }
 
         section("RUNTIME MODE")

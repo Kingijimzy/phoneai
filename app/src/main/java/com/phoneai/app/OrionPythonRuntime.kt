@@ -19,7 +19,7 @@ internal object OrionPythonRuntime {
     private const val FULL_EXECUTION_TIMEOUT_MS = LinuxRuntimePolicy.MAX_PROCESS_TIMEOUT_MS
 
     @Synchronized
-    fun execute(context: Context, code: String, confirm: (String) -> Boolean = { false }, stopped: () -> Boolean = { false }, onOutput: (String) -> Unit = {}, toolInvoker: ((String, org.json.JSONObject) -> String)? = null, forceFullProfile: Boolean = false): String {
+    fun execute(context: Context, code: String, confirm: (String) -> Boolean = { false }, stopped: () -> Boolean = { false }, onOutput: (String) -> Unit = {}, toolInvoker: ((String, org.json.JSONObject) -> String)? = null, forceFullProfile: Boolean = false, timeoutMs: Long? = null): String {
         val maxChars = if (forceFullProfile) PythonExecutionPolicy.FULL_MAX_CODE_CHARS else PythonExecutionPolicy.maxCodeChars(context)
         if (code.isBlank()) return "error: Python code is required."
         if (code.length > maxChars) return "error: Python code exceeds the active profile limit of $maxChars characters."
@@ -92,7 +92,7 @@ internal object OrionPythonRuntime {
             installer.execute(
                 manifest,
                 "cd /workspace && exec python3 -I -c '$bootstrap'",
-                if (full) FULL_EXECUTION_TIMEOUT_MS else EXECUTION_TIMEOUT_MS,
+                timeoutMs ?: if (full) FULL_EXECUTION_TIMEOUT_MS else EXECUTION_TIMEOUT_MS,
                 onOutput = onOutput,
                 workspaceHostPath = workspaceRoot.absolutePath,
                 androidAppDataPath = app.applicationInfo.dataDir,
@@ -121,6 +121,17 @@ internal object OrionPythonRuntime {
      * Source and input are base64-transported so user code cannot alter the wrapper quoting.
      * The extension receives INPUT and returns RESULT.
      */
+    /** Extension runs are checks, not jobs: a hung one must end in minutes, not the 30-minute shell ceiling. */
+    const val EXTENSION_RUN_TIMEOUT_MS = 150_000L
+
+    private val extensionStop = ThreadLocal<() -> Boolean>()
+
+    /** Makes the owner's stop request reach a running extension; without it a stop could not interrupt one. */
+    fun <T> withStop(stopped: () -> Boolean, block: () -> T): T {
+        extensionStop.set(stopped)
+        try { return block() } finally { extensionStop.remove() }
+    }
+
     @Synchronized
     fun runFullExtension(context: Context, source: String, inputJson: String): String {
         val source64 = android.util.Base64.encodeToString(source.toByteArray(Charsets.UTF_8), android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP)
@@ -138,7 +149,7 @@ except BaseException as __orion_error:
     __orion_reply = {"ok": False, "error": type(__orion_error).__name__ + ": " + str(__orion_error)[:500], "printed": __orion_printed.getvalue()}
 print("__ORION_FULL_EXTENSION__" + json.dumps(__orion_reply, separators=(",", ":")))
 """.trimIndent()
-        val execution = execute(context, wrapper, forceFullProfile = true)
+        val execution = execute(context, wrapper, stopped = extensionStop.get() ?: { false }, forceFullProfile = true, timeoutMs = EXTENSION_RUN_TIMEOUT_MS)
         val marker = "__ORION_FULL_EXTENSION__"
         val resultLine = execution.lineSequence().lastOrNull { it.startsWith(marker) }
         return if (resultLine != null) resultLine.removePrefix(marker)

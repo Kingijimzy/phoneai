@@ -28,11 +28,11 @@ internal object OrionDelegation {
         round: Int, toolsUsed: Collection<String>, workersRunning: Int, workersMax: Int,
         sessionSpawned: Int, sessionAsked: Int
     ): String {
-        if (round < 3) return ""
+        if (round < 2) return ""
         if (toolsUsed.any { it in DELEGATING }) return ""
         if (workersMax <= 0 || workersRunning >= workersMax) return ""
         val distinct = toolsUsed.toSet().size
-        return "\nTEAM (evidence, your call): round $round of this request and you have done every step yourself ($distinct different tools). " +
+        return "\nTEAM (evidence): round $round of this request and you have done every step yourself ($distinct different tools). " +
             "Workers idle: ${workersMax - workersRunning} of $workersMax; this session you have started $sessionSpawned workers and asked $sessionAsked agents. " +
             "You are the brain: independent sub-jobs (research, build, check, a long wait) can go to spawn_worker {objectives: one per line} or ask_agent while you keep the thread; collect with worker_result. Only if it actually helps."
     }

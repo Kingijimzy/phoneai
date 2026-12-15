@@ -7,14 +7,14 @@ import org.junit.Test
 class OrionDelegationTest {
     private val solo = listOf("live_web_search", "fetch_url", "dev_shell")
 
-    @Test fun quietEarly() = assertEquals("", OrionDelegation.note(2, solo, 0, 3, 0, 0))
+    @Test fun quietEarly() = assertEquals("", OrionDelegation.note(1, solo, 0, 3, 0, 0))
 
     @Test fun reportsIdleCapacityAfterWorkingAlone() {
         val n = OrionDelegation.note(4, solo, 0, 3, 0, 0)
         assertTrue(n.contains("round 4"))
         assertTrue(n.contains("3 of 3"))
         assertTrue(n.contains("spawn_worker"))
-        assertTrue(n.contains("your call"))
+        assertTrue(n.contains("TEAM (evidence)"))
     }
 
     @Test fun silentOnceHeHasDelegated() =

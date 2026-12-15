@@ -13,6 +13,17 @@ internal object OrionScenes {
             Regex("""(?i)\b(feel(ing)? like|want to|wanna|let'?s|lets|time to|gonna|going to|mood to)\s+(do some\s+)?(cod(e|ing)|build(ing)?|ship(ping)?|program(ming)?)\b|\bcoding (mode|time|session)\b"""),
             listOf("devspace", "workspace_read", "shell", "github_account_read", "python_exec", "extension_forge", "play_media", "media_control", "show_file"),
             "SCENE coding: he wants to build. Open the code space with devspace, look at the active project and the repo's open PRs and CI, then give two lines on what is waiting and start on the most important item. Start his coding music with play_media (recall his music taste first; otherwise a lofi coding mix) unless he said no, and stop it when he stops. Do not ask what to work on."),
+        Scene("design",
+            Regex("""(?i)\b(design|redesign|build|make|code|create)\b.{0,40}\b(homepage|landing page|website|web ?site|web ?page|ui|interface|dashboard|portfolio|3d|animation|app screen)\b"""),
+            listOf("devspace", "workspace_read", "python_exec", "show_file", "live_web_search", "recall"),
+            "SCENE design: he wants a real, premium page, not a template. Before writing, pick one visual direction (palette, type pairing, motion) and say it in one line. Build in stages: structure first, then styles, then motion, writing each file once and completely. " +
+                "Use real content, real data and working controls; nothing static, placeholder or dummy. Add transitions and scroll or hover motion with easing, a responsive layout at phone width, and good contrast. " +
+                "After writing, open the result in the preview, look for broken layout, console errors and missing assets, fix them yourself, and only then tell him it is ready with the preview link."),
+        Scene("big_job",
+            Regex("""(?i)\b(everything|all of (it|this)|whole (app|project|thing)|full (app|system|build)|end to end|and also|as well as)\b.{0,200}\b(fix|build|finish|implement|check|update)\b"""),
+            listOf("recall", "task_list", "devspace", "shell", "python_exec"),
+            "SCENE big_job: this is more than one step. Write the task list first, split independent parts across your specialists and background workers so they run in parallel, use memory and knowledge for what is already known, and merge the results yourself. " +
+                "Do not stop to ask between parts; change route when one is blocked, and finish with one verified summary."),
         Scene("trading",
             Regex("""(?i)\b(trading (mode|time|session)|check the (market|markets|charts)|let'?s trade|time to trade|market (brief|check|open))\b"""),
             listOf("live_web_search", "recall", "calendar_events", "task_list"),

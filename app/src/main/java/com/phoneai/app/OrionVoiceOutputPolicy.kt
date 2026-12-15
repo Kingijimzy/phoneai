@@ -16,6 +16,13 @@ internal object OrionVoiceOutputPolicy {
     const val SPOKEN_MAX_CHARS = 1500
 
     /**
+     * Said instead of simply stopping when an answer is longer than the ceiling. The old behaviour cut at a
+     * sentence boundary, which is tidy in code and indistinguishable from the end of the answer to someone
+     * listening: they heard a complete thought, then silence, and had no reason to look at the screen.
+     */
+    const val HANDOFF = "The rest is on screen."
+
+    /**
      * The leading sentences that fit within [maxChars] (and [maxSentences]), joined by a space is the caller's job.
      * Always returns at least the first sentence, even if that sentence alone is longer than the ceiling, so a long
      * unpunctuated paragraph is shortened by the caller instead of vanishing.
@@ -72,9 +79,17 @@ internal object OrionVoiceOutputPolicy {
         val sentences = text.split(Regex("(?<=[.!?])\\s+"))
             .map { it.trim() }
             .filter { it.isNotBlank() }
-        val selected = if (sentences.isNotEmpty()) {
+        var selected = if (sentences.isNotEmpty()) {
             fitSentences(sentences, maxChars).joinToString(" ")
         } else text.take(maxChars)
+        // Did the ceiling actually cost the listener something? If so say where the remainder is, rather
+        // than ending on a full stop that sounds like the end of the answer.
+        val dropped = sentences.size > 1 &&
+            fitSentences(sentences, maxChars).size < sentences.size
+        if (dropped) {
+            selected = fitSentences(sentences, maxChars - HANDOFF.length - 1).joinToString(" ")
+            if (selected.isNotBlank()) selected = "$selected $HANDOFF"
+        }
         val result = selected.take(maxChars).trim().trimEnd(',', ';', ':', '-', ' ')
         if (result.length < 3) return null
         if (Regex("(?i)^(?:json|xml|stack trace|error:|exception:)").containsMatchIn(result)) return null

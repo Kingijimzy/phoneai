@@ -18,7 +18,7 @@ internal object OrionCapabilityAdapters {
     data class Route(val backend: Backend, val tool: String)
 
     private val toolsByBackend: Map<Backend, Set<String>> = mapOf(
-        Backend.SHELL to setOf("shell", "termux_command", "execute_system_op", "open_page", "devspace", "studio", "spawn_worker", "worker_list", "worker_result", "worker_cancel", "platform_selftest", "orion_look"),
+        Backend.SHELL to setOf("shell", "termux_command", "execute_system_op", "open_page", "devspace", "studio", "spawn_worker", "worker_list", "worker_result", "worker_cancel", "platform_selftest", "orion_look", "bg_job"),
         Backend.PYTHON to setOf(
             "python_exec", "workspace_list", "extension_list", "extension_policy", "extension_auto_activation", "extension_forge", "extension_create", "extension_update", "extension_test",
             "extension_enable", "extension_run", "extension_disable", "extension_history", "extension_rollback"
@@ -43,17 +43,17 @@ internal object OrionCapabilityAdapters {
         ),
         Backend.SKILLS to setOf("skills_list"),
         Backend.INTEGRATIONS to setOf("integration_status", "service_status", "connect_service",
-            "github_account_read", "gmail_list_messages", "social", "google", "notion", "vault_list", "vault_request", "vault_get", "capability_note"),
+            "github_account_read", "gmail_list_messages", "social", "google", "notion", "vault_list", "vault_request", "vault_get", "vault_send", "capability_note"),
         Backend.COMMUNICATION to setOf("telegram_status", "telegram_inbox", "telegram_send", "dial", "sms", "notification_action"),
         Backend.MEMORY to setOf("remember", "update_memory", "forget", "recall", "discussion_search", "decision_history", "record_decision", "knowledge_search",
             "graph_link", "graph_query", "self_review", "undo_last", "undo_status"),
         Backend.TASKS to setOf("agent_jobs", "agent_cancel", "agent_reassign", "ask_agent", "queue_agent", "specialist_job_status", "create_agent", "task_list", "task_add", "task_update",
             "task_delete", "complete_objective", "ask_user", "morning_brief", "standing_order",
-            "goal_add", "goal_list", "goal_remove", "goal_toggle",
+            "goal_add", "goal_list", "goal_remove", "goal_toggle", "intent", "policy", "app_setting",
             "proactive_check", "proactive_status", "followup_add", "followup_list", "followup_done", "quiet_period_set"),
         Backend.RESEARCH to setOf("web_search", "live_news", "live_web_search", "fetch_url", "research_web",
             "weather", "github_public", "github_search_repositories", "bybit_public_ticker", "live_sports"),
-        Backend.UTILITIES to setOf("settings", "alarm", "timer", "volume", "flashlight", "copy", "clipboard_read", "self_edit", "brain", "mesh", "a2a", "plugin", "web_api", "fact_add", "fact_query", "fact_forget", "show_file", "present_chart", "call_status", "call_place", "call_answer", "call_end",
+        Backend.UTILITIES to setOf("settings", "alarm", "timer", "volume", "flashlight", "copy", "clipboard_read", "self_edit", "brain", "mesh", "a2a", "plugin", "web_api", "fact_add", "fact_query", "fact_forget", "show_file", "present_chart", "render_ui", "capture_page", "call_status", "call_place", "call_answer", "call_end",
             "battery", "time", "wait", "device_info", "device_location"),
         Backend.TRADING_READONLY to setOf("trade_history_summary"),
         Backend.TRADING_DESK to setOf("trading_calendar", "trading_sessions", "trade_risk_check", "setup_scan", "strategy_backtest", "market_forecast", "market_conditions", "strategy_list", "strategy_save", "strategy_record_result", "paper_trade", "trading_kill_switch", "positions_monitor", "bybit_sync", "habit_report", "crypto_derivatives", "memecoin_check", "memecoin_watch", "wallet_check", "wallet_watch", "chain_overview"),

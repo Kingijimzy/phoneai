@@ -89,7 +89,7 @@ internal fun OrionRunSheet(onClose: () -> Unit) {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var timeline by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf<Int?>(null) }   // null = follow the live step
-    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(500L) } }
+    LaunchedEffect(Unit) { while (true) { OrionVisibility.awaitForeground(); now = System.currentTimeMillis(); kotlinx.coroutines.delay(500L) } }
     val liveIndex = steps.indexOfLast { it.status == OrionRunLog.Status.RUNNING }.takeIf { it >= 0 } ?: (steps.size - 1)
     val index = (picked ?: liveIndex).coerceIn(0, (steps.size - 1).coerceAtLeast(0))
     val step = steps.getOrNull(index)

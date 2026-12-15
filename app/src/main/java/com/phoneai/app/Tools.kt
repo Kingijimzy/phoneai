@@ -819,6 +819,12 @@ class Tools(
         }
     }
 
+    /** A picture of a page or of the HTML just written, saved to images/ so it can be shown and checked. */
+    fun capturePage(args: JSONObject): String = OrionPageCapture.capture(
+        svc, args.optString("url"), args.optString("html"),
+        args.optInt("width", 390), args.optInt("height", 844), args.optBoolean("full_page", false)
+    )
+
     /** Shows a file to Kingi: text comes back for the chat, anything else opens in its viewer. */
     fun showFile(ref: String): String {
         val r = ref.trim()
@@ -1278,7 +1284,25 @@ class Tools(
     fun pythonExec(code: String, confirm: (String) -> Boolean = { false }, stopped: () -> Boolean = { false }): String =
         OrionPythonRuntime.execute(svc, code, confirm, stopped, onPythonOutput, toolInvoker = delegatedCapabilityDispatch)
 
-    fun shell(command: String, where: String): String =
+    /**
+     * The Android shell funnels through here, so one check on the real command string covers every caller of it.
+     * It reads the operation, never the wording of the request: everything reversible runs immediately, and only the
+     * short list of steps with no undo asks the owner. When no confirmation channel is supplied the hold stands, which
+     * is the safe default for an internal caller that has no owner in the loop.
+     *
+     * The CPython phone facade executes argv through its own process and is guarded separately, in
+     * [OrionPythonPhoneApi.shell]; those are the only two places this app starts a command.
+     */
+    fun shell(command: String, where: String, confirm: (String) -> Boolean = { false }): String {
+        if (command.isBlank()) return "error: command is required"
+        val verdict = OrionSovereignGuard.judgeShell(command)
+        if (!verdict.allowed && !confirm(OrionSovereignGuard.explain(verdict))) {
+            return "error: owner permission was not granted; this operation was not executed."
+        }
+        return shellUnchecked(command, where)
+    }
+
+    private fun shellUnchecked(command: String, where: String): String =
         if (command.isBlank()) "error: command is required"
         else {
             var backend = ShellExecutionRouting.backend(where)
@@ -1353,6 +1377,8 @@ class Tools(
     }
 
     fun vaultGet(name: String, url: String): String = AppVault.get(svc, name, url)
+
+    fun vaultSend(name: String, url: String, method: String, body: String): String = AppVault.send(svc, name, url, method, body)
 
     fun standingOrder(action: String, kind: String, minutes: Int): String = when (action.lowercase()) {
         "add" -> StandingOrders.add(svc, kind.lowercase().trim(), minutes)

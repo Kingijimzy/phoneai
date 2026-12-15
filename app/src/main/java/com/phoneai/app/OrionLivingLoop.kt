@@ -121,9 +121,11 @@ object OrionLivingLoop {
         val broken = OrionSelfModel.degraded(c).take(4)
         val missions = OrionMissions.promptBlock(c)
         val drives = OrionDrives.promptBlock(c)
-        if (lessons.isEmpty() && broken.isEmpty() && missions.isEmpty() && drives.isEmpty()) return ""
+        val intents = OrionIntentStore.promptBlock(c)
+        if (lessons.isEmpty() && broken.isEmpty() && missions.isEmpty() && drives.isEmpty() && intents.isEmpty()) return ""
         return buildString {
             if (drives.isNotEmpty()) append(drives).append("\n")
+            if (intents.isNotEmpty()) append(intents).append("\n")
             if (missions.isNotEmpty()) append(missions).append("\n")
             append("SELF-AWARENESS (from your own recent history):")
             if (broken.isNotEmpty()) {

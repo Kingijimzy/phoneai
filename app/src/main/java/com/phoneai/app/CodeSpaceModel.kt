@@ -29,6 +29,36 @@ internal object CodeSpaceModel {
             .sortedWith(compareByDescending<Entry> { it.isDir }.thenBy { it.name.lowercase() })
             .take(limit)
 
+    data class Project(val name: String, val modified: Long, val active: Boolean, val runnable: String?)
+
+    private val RUNNERS = mapOf("py" to "python3", "sh" to "bash", "js" to "node", "mjs" to "node")
+
+    /** The newest top-level project folders (dot folders skipped). [active] means touched in the last two minutes, i.e. Orion is likely working there. */
+    fun recentProjects(root: File, now: Long = System.currentTimeMillis(), limit: Int = 8): List<Project> =
+        (root.listFiles()?.toList() ?: emptyList())
+            .filter { it.isDirectory && !it.name.startsWith(".") && it.name !in hidden }
+            .map { d ->
+                val newest = maxOf(d.lastModified(), (d.listFiles()?.maxOfOrNull { it.lastModified() } ?: 0L))
+                Project(d.name, newest, now - newest < 120_000L, null)
+            }
+            .sortedByDescending { it.modified }
+            .take(limit)
+
+    /** The web page to preview for a selected file or folder: an .html file itself, or a folder's index.html. */
+    fun previewPage(sel: File?): File? = when {
+        sel == null -> null
+        sel.isFile && sel.extension.lowercase() in setOf("html", "htm") -> sel
+        sel.isDirectory -> File(sel, "index.html").takeIf { it.isFile }
+        else -> null
+    }
+
+    /** The command that runs [file] (by extension), or null when it is not a runnable script. [guestPath] is the path as the Linux guest sees it. */
+    fun runCommand(file: File, guestPath: String): String? {
+        val runner = RUNNERS[file.extension.lowercase()] ?: return null
+        val q = "'" + guestPath.replace("'", "'\\''") + "'"
+        return "cd " + "'" + guestPath.substringBeforeLast('/', "/workspace").replace("'", "'\\''") + "'" + " && " + runner + " " + q
+    }
+
     fun uniqueName(dir: File, name: String): String {
         if (!File(dir, name).exists()) return name
         val stem = name.substringBeforeLast('.', name)

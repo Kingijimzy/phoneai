@@ -87,7 +87,12 @@ class KnowledgeGraphActivity : Activity() {
         val q = if (::query.isInitialized) query.text?.toString()?.trim().orEmpty() else ""
         Thread {
             runCatching {
-                val facts = runCatching { KnowledgeGraph.all(this) }.getOrDefault(emptyList())
+                val own = runCatching { KnowledgeGraph.all(this) }.getOrDefault(emptyList())
+                // The memory graph (Cerebro) is the same knowledge: show its relationships here too, not a second empty-looking island.
+                val fromMemory = runCatching { OrionKnowledgeGraph.snapshot(this).recentFacts }.getOrDefault(emptyList()).mapNotNull { line ->
+                    Regex("^(.+?) —(.+?)→ (.+)$").matchEntire(line.trim())?.let { m -> GraphFact(m.groupValues[1], m.groupValues[2], m.groupValues[3], 1, 0L) }
+                }
+                val facts = (own + fromMemory).distinctBy { Triple(it.a.lowercase(), it.rel.lowercase(), it.b.lowercase()) }
                 val visible = if (q.isBlank()) facts.sortedByDescending { it.lastAt }.take(40) else GraphPolicy.related(facts, q, 40)
                 runOnUiThread { if (g == gen && !isFinishing) draw(facts.size, visible) }
             }

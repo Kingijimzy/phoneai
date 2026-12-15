@@ -127,7 +127,7 @@ internal fun OrionQuickBar(onEverything: () -> Unit, modifier: Modifier = Modifi
     Row(modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         (OrionQuickAccess.bar + OrionQuickAccess.Tile("all", "Everything", Icons.Rounded.Apps)).forEach { t ->
             Box(
-                Modifier.size(42.dp).clip(CircleShape).background(OrionUiPalette.panel).border(1.dp, OrionUiPalette.border, CircleShape)
+                Modifier.size(42.dp).clip(CircleShape).background(OrionUiPalette.panel.copy(alpha = .92f)).border(1.dp, OrionUiPalette.border, CircleShape)
                     .semantics { contentDescription = t.title; role = Role.Button }
                     .clickable(role = Role.Button) { if (t.page != null) OrionPages.open(c, t.page) else onEverything() },
                 contentAlignment = Alignment.Center
