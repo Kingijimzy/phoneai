@@ -183,6 +183,46 @@ internal object OrionRuntimeNotifier {
     }
 
     /** Routine reminders contain only owner-approved, non-sensitive routine memory text. */
+    /** The background tick picked up an unfinished loop and has actually started it. */
+    fun postResumeStarted(context: Context, objective: String) {
+        if (!allowed(context)) return
+        runCatching {
+            val body = objective.trim().take(140).ifBlank { "an unfinished task" }
+            val id = NOTIFICATION_BASE + 700 + (body.hashCode() and 0xff)
+            manager(context).notify(
+                id,
+                builder(context)
+                    .setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle("Orion is picking up yesterday's work")
+                    .setContentText(body)
+                    .setStyle(android.app.Notification.BigTextStyle().bigText(body))
+                    .setContentIntent(openIntent(context, id))
+                    .setAutoCancel(true)
+                    .build()
+            )
+        }
+    }
+
+    /** The loop is queued but the app process is not attached, so nothing can run yet. */
+    fun postResumeWaiting(context: Context, objective: String) {
+        if (!allowed(context)) return
+        runCatching {
+            val body = objective.trim().take(140).ifBlank { "an unfinished task" }
+            val id = NOTIFICATION_BASE + 900 + (body.hashCode() and 0xff)
+            manager(context).notify(
+                id,
+                builder(context)
+                    .setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle("Orion has work queued")
+                    .setContentText("Open Orion to let it finish: " + body)
+                    .setStyle(android.app.Notification.BigTextStyle().bigText("Open Orion to let it finish: " + body))
+                    .setContentIntent(openIntent(context, id))
+                    .setAutoCancel(true)
+                    .build()
+            )
+        }
+    }
+
     fun postRoutineReminder(context: Context, title: String) {
         if (!allowed(context)) return
         runCatching {

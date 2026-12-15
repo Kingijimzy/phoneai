@@ -32,8 +32,17 @@ internal object OrionSkillsCapabilityExecutor {
 
     fun list(context: Context): List<PhoneAiSkill> = SkillRegistry.list(context)
 
-    fun discover(context: Context, request: String, limit: Int = 4): List<PhoneAiSkill> =
-        SkillRegistry.discover(context, request, limit)
+    /**
+     * Relevant skills, with a track record that is proven bad pushed behind ones that work or are
+     * still unproven. Relevance alone kept offering skills that never complete.
+     */
+    fun discover(context: Context, request: String, limit: Int = 4): List<PhoneAiSkill> {
+        val base = SkillRegistry.discover(context, request, limit * 2)
+        if (base.size <= 1) return base.take(limit)
+        val ranked = base.map { skill -> skill to OrionSkillEvidence.penalty(context, skill.id) }
+            .sortedWith(compareByDescending<Pair<PhoneAiSkill, Double>> { it.second })
+        return ranked.map { it.first }.take(limit)
+    }
 
     fun findEnabled(context: Context, id: String): PhoneAiSkill? =
         SkillRegistry.list(context).firstOrNull { it.id == id && it.enabled }

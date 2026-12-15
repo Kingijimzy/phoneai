@@ -319,12 +319,13 @@ internal fun formatOrionMarkdown(source: String): AnnotatedString {
 internal fun OrionComposeActivityCard(event: OrionActivityEvent) {
     var expanded by rememberSaveable(event.eventId) { mutableStateOf(false) }
     val active = event.status == OrionActivityStatus.ACTIVE
+    // Theme tokens, not a private palette: the card must move with the design system.
     val accent = when (event.status) {
-        OrionActivityStatus.ACTIVE -> Color(0xFFD1D1D1)
-        OrionActivityStatus.WAITING -> Color(0xFFE0C58A)
-        OrionActivityStatus.SUCCEEDED -> Color(0xFFB8CDBD)
-        OrionActivityStatus.FAILED -> Color(0xFFE09B9B)
-        else -> Color(0xFFAAAAAA)
+        OrionActivityStatus.ACTIVE -> Color(Theme.SILVER)
+        OrionActivityStatus.WAITING -> Color(Theme.WARN)
+        OrionActivityStatus.SUCCEEDED -> Color(Theme.OK)
+        OrionActivityStatus.FAILED -> Color(Theme.DANGER)
+        else -> Color(Theme.MUTED)
     }
     val displayTitle = OrionActivityPresentation.title(event)
     val displaySummary = OrionActivityPresentation.summary(event)
@@ -356,7 +357,7 @@ internal fun OrionComposeActivityCard(event: OrionActivityEvent) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(6.dp).clip(CircleShape).background(accent.copy(alpha = if (active) alpha else 1f)))
             Spacer(Modifier.width(7.dp))
-            Text(displayTitle, color = OrionUiPalette.text, fontSize = 11.sp,
+            Text(displayTitle, color = OrionUiPalette.text, fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f))
             Text(
@@ -367,9 +368,9 @@ internal fun OrionComposeActivityCard(event: OrionActivityEvent) {
                     OrionActivityStatus.FAILED -> "FAILED"
                     OrionActivityStatus.CANCELLED -> "STOPPED"
                     OrionActivityStatus.INTERRUPTED -> "PAUSED"
-                }, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold
+                }, color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold
             )
-            Text(if (expanded) "LESS" else "DETAILS", color = OrionUiPalette.muted, fontSize = 8.sp,
+            Text(if (expanded) "LESS" else "DETAILS", color = OrionUiPalette.muted, fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold)
         }
         // Status accent only. This is deliberately not a percentage-complete bar.

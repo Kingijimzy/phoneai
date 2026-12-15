@@ -188,6 +188,19 @@ internal object OrionShizukuBridge {
         }
     }
 
+    /**
+     * The one action that would actually unblock the shell. Reporting "not available" and stopping leaves the
+     * owner to guess which of four separate conditions failed; each one has a different fix, and only the
+     * owner can do any of them.
+     */
+    private fun nextStep(s: State): String = when {
+        !s.installedAndRunning -> "install Shizuku and start it from its own app (it needs to be started again after every reboot)."
+        !s.permissionGranted -> "grant Orion the Shizuku permission from the prompt in Orion's settings."
+        !s.supportedIdentity -> "Shizuku is running under an identity Orion cannot use; restart Shizuku as ADB shell or root."
+        !s.userServiceConnected -> "the Shizuku user service has not connected yet; wait a moment and re-check, or restart Shizuku."
+        else -> "nothing — the shell is usable."
+    }
+
     fun statusText(): String {
         val current = state()
         return buildString {
@@ -197,6 +210,7 @@ internal object OrionShizukuBridge {
                 if (it == 0) "root (UID 0)" else if (it == 2000) "ADB shell (UID 2000)" else "UID $it"
             } ?: "unavailable"))
             appendLine("UserService: " + if (current.userServiceConnected) "connected" else "not connected")
+            appendLine("Next step: " + nextStep(current))
             append(current.detail)
         }
     }
