@@ -93,7 +93,7 @@ internal object OrionHub {
         return if (url.isBlank()) null else Conn(url, Prefs.key(c, secretId(name)))
     }
 
-    fun run(c: Context, a: JSONObject): String = try {
+    fun run(c: Context, a: JSONObject): String { return try {
         val name = cleanName(a.optString("name"))
         when (a.optString("action", "list").lowercase()) {
             "list" -> {
@@ -134,5 +134,5 @@ internal object OrionHub {
             }
             else -> "error: action must be add, list, remove, tools or call"
         }
-    } catch (e: Exception) { "hub error: " + (e.message ?: e.javaClass.simpleName).take(300) }
+    } catch (e: Exception) { "hub error: " + (e.message ?: e.javaClass.simpleName).take(300) } }
 }
