@@ -17,3 +17,14 @@ class OrionBuildCraftTest {
         assertTrue(OrionBuildCraft.block(null).isEmpty())
     }
 }
+
+class OrionBuildCraftDesignTest {
+    @Test fun visualBuildsGetDesignCraft() {
+        val b = OrionBuildCraft.block("build me a crypto wallet app")
+        assertTrue(b.contains("BUILD CRAFT")); assertTrue(b.contains("DESIGN CRAFT"))
+    }
+    @Test fun nonVisualBuildsSkipDesign() {
+        val b = OrionBuildCraft.block("write a python script that renames files")
+        assertTrue(b.contains("BUILD CRAFT")); assertFalse(b.contains("DESIGN CRAFT"))
+    }
+}
