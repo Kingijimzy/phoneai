@@ -22,7 +22,7 @@ internal object OrionPolicy {
         Knob("battery_floor", 15.0, 0.0, 100.0, "battery percent at or under which I do not start work on my own while unplugged"),
         Knob("owner_idle_minutes", 2.0, 0.0, 120.0, "minutes Kingi must have been away from the phone before I start work on my own"),
         Knob("max_rounds", 100_000.0, 100.0, 10_000_000.0, "most tool rounds in one task"),
-        Knob("idle_budget_minutes", 30.0, 1.0, 1440.0, "minutes a task may go with nothing new before I end it"),
+        Knob("idle_budget_minutes", 60.0, 1.0, 1440.0, "minutes a task may go with nothing new before I end it"),
         Knob("hard_ceiling_factor", 48.0, 1.0, 1000.0, "how many idle budgets a task may run in total, even while progressing"),
         Knob("parallel_calls", 128.0, 1.0, 1000.0, "tool calls I run in one turn"),
         Knob("max_jobs", 32.0, 1.0, 256.0, "background jobs at once"),

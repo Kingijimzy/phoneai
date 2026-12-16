@@ -25,7 +25,7 @@ internal class OrionProgressTracker {
          * Idle allowance: how long a run may go without anything new before it is ended. Real progress restarts it, so a
          * slow model (minutes per step) that keeps producing is never cut off; only a stalled run is.
          */
-        const val INTERACTIVE_BUDGET_MS = 30L * 60 * 1000
+        const val INTERACTIVE_BUDGET_MS = 60L * 60 * 1000
         const val BACKGROUND_BUDGET_MS = 60L * 60 * 1000
         /** Absolute ceiling as a multiple of the idle allowance, so a run that "progresses" forever still ends. */
         const val HARD_CEILING_FACTOR = 48
@@ -36,7 +36,7 @@ internal class OrionProgressTracker {
         @Volatile var hardCeilingFactor: Int = HARD_CEILING_FACTOR
         @Volatile var maxRounds: Int = MAX_ROUNDS
         const val NO_PROGRESS_WARN = 4
-        const val NO_PROGRESS_STOP = 9
+        const val NO_PROGRESS_STOP = 14
         const val MAX_REPEAT_FAILURES = 2
     }
 

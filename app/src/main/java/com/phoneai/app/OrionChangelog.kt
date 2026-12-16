@@ -10,6 +10,8 @@ internal object OrionChangelog {
     data class Item(val id: String, val date: String, val title: String, val detail: String)
 
     val items: List<Item> = listOf(
+        Item("2026-12-16-free", "16 Dec", "More room to think and finish", "He may think up to 64k characters or 5 minutes before a nudge, a task may sit 60 minutes with nothing new before he judges it, and 14 unchanged steps pass before it is called stuck. He is the author and the finisher: he writes, builds, installs, runs and tests his own work, adjusts his own settings and limits (policy knobs), and keeps going until it works. Only irreversible things need you: deleting your data, spending money, messaging people as you, merging to main. On the phone he keeps tests short and kills what he starts; heavy work goes to the VPS."),
+        Item("2026-12-16-perf", "16 Dec", "Builds light and watches heat", "battery now reports temperature and thermal state; build_kit perf lists the frame-rate, resolution and draw-call rules for games and apps."),
         Item("2026-12-15-compare", "15 Dec", "Notices his own runs", "After a task he compares it with the last similar one (time, tools, failures) and learns from the difference. Sound no longer cancels a running task, and an unfinished run always says why."),
         Item("2026-12-15-hub", "15 Dec", "Connects to any number of servers", "hub tool: add named MCP servers (platforms, other agents, your machines) and call their tools straight away."),
         Item("2026-12-15-buildkit", "15 Dec", "Design systems and a UI check", "build_kit tool: six starting design systems and a headless-browser check for overflow, overlapping boxes and console errors."),

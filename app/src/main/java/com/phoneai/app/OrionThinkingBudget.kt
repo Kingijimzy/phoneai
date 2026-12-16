@@ -6,8 +6,8 @@ package com.phoneai.app
  * reasons past a budget is cut, and the one retry carries an instruction to act now instead of deliberating again.
  */
 internal object OrionThinkingBudget {
-    const val MAX_REASONING_CHARS = 24_000
-    const val MAX_REASONING_MS = 120_000L
+    const val MAX_REASONING_CHARS = 64_000
+    const val MAX_REASONING_MS = 300_000L
     /** A slow provider (a few tokens a second) is slow, not looping: time alone only counts once this much has been thought. */
     const val MIN_CHARS_FOR_TIME_CUT = 6_000
 
