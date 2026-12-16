@@ -22,7 +22,8 @@ internal object OrionBuildCraft {
         "4) Heavy builds (Gradle, npm, Docker, APK) run on Kingi's VPS with the vps tool (status first, bootstrap if the toolchain is missing), not the phone: upload the project, build there, run the tests, read the log, fetch the result. " +
         "5) Run it for real: execute the code, open the page in headless Chromium, look at screenshots at phone and desktop width, read console errors. " +
         "6) Review like a critic: re-read your own code and screenshots, list every flaw, fix them, then check each requirement again, one by one; repeat until a pass finds nothing. For anything big, hand the diff and SPEC.md to a fresh read-only reviewer agent that has not seen your reasoning and fix what it reports. Show evidence, not claims: the command you ran and its output, or the screenshot. " +
-        "7) Do not present it until every page and feature works; a partial build is not a result. " +
+        "7) Build it light: call build_kit perf for the performance rules, do heavy work on the VPS, test on the phone briefly after checking battery (it reports thermal state), then kill what you started. " +
+        "8) Do not present it until every page and feature works; a partial build is not a result. " +
         "Big builds take many steps; keep going until it is done."
 
     const val DESIGN = "DESIGN CRAFT. Name the one surface first: Monitor (watching data), Operate (taking actions), Compare, " +

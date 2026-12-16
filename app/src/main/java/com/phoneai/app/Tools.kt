@@ -1078,7 +1078,18 @@ class Tools(
         val status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
         val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
         val pct = if (scale > 0) level * 100 / scale else level
-        return "battery $pct%" + if (charging) ", charging" else ", not charging"
+        val temp = i.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE).let { if (it == Int.MIN_VALUE) "" else ", battery ${it / 10.0}C" }
+        val thermal = if (android.os.Build.VERSION.SDK_INT >= 29) {
+            val s = runCatching { (svc.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager).currentThermalStatus }.getOrDefault(-1)
+            when {
+                s >= android.os.PowerManager.THERMAL_STATUS_SEVERE -> ", thermal SEVERE: stop heavy work now"
+                s >= android.os.PowerManager.THERMAL_STATUS_MODERATE -> ", thermal MODERATE: lower the load"
+                s >= android.os.PowerManager.THERMAL_STATUS_LIGHT -> ", thermal light"
+                s >= 0 -> ", thermal normal"
+                else -> ""
+            }
+        } else ""
+        return "battery $pct%" + (if (charging) ", charging" else ", not charging") + temp + thermal
     }
 
     /**

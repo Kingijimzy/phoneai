@@ -58,13 +58,24 @@ internal object OrionBuildKit {
 HOW TO START: scaffold with the official generator (npm create vite@latest, npx create-next-app, npm create astro, npx create-expo-app, gradle init or the Compose template), never hand-write boilerplate. Commit a lockfile. Add lint, typecheck and a smoke test before features. Check every library on its registry page (last release, downloads, open issues) before use.
 RESOURCES: icons - lucide or Phosphor; fonts - Google Fonts or Fontsource; photos - Unsplash or Pexels with credit; illustration - generate SVG yourself; real examples - search GitHub for the shadcn/ui examples, Vercel templates and Material 3 samples and read how they structure screens; docs - fetch the official docs page instead of guessing an API. If something is missing, search, fetch, install and carry on; do not stop to ask."""
 
+    /** Performance rules so what he builds does not cook the phone. */
+    const val PERF = """PERFORMANCE CHECKLIST (phone first: Snapdragon 870-class, no fans, battery matters)
+LOOP: cap the frame rate (30 for menus and slow scenes, 60 max); pause everything on visibilitychange or Activity pause; stop requestAnimationFrame when idle; never poll faster than needed; use events, not timers.
+RENDER (web 3D / canvas): renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); antialias off (use FXAA or none); one shadow-casting light, shadow map 1024; instancing or merged geometry for repeated meshes (trees, grass, rocks); under about 150 draw calls and 150k visible triangles; LOD and distance culling; textures at most 1024 px, compressed, with mipmaps; skip bloom, SSAO and heavy post-processing on mobile; adaptive resolution that drops the render scale when frame time passes 20 ms.
+CODE: no allocations inside the frame loop (reuse vectors, pool objects); fixed physics timestep with sleeping bodies and simple colliders (heightfield for terrain, capsules for characters); load assets lazily and dispose what leaves the scene.
+ANDROID NATIVE: Compose with stable keys, remember, derivedStateOf, lazy lists; read fast-changing state in draw or graphicsLayer lambdas; no work on the main thread; Coil for images with size limits; PowerManager.currentThermalStatus drives quality down at MODERATE and stops heavy work at SEVERE.
+HEAVY WORK GOES TO THE VPS: builds, bundling, asset baking, tests, headless screenshots, batch image or model work. The phone only runs the final result for a short check.
+PHONE TEST DISCIPLINE: call battery first (it reports thermal state); run the check for 30 to 60 seconds; record fps and p95 frame time; then kill the process. Never leave a game, emulator, server or camera loop running after a check. If thermal is MODERATE or worse, stop and cool down before testing again.
+BUDGETS TO REPORT: average fps, p95 frame ms, memory, battery drop per 10 minutes. Fix anything under 30 fps or hotter than moderate before calling it done."""
+
     fun run(args: org.json.JSONObject): String = when (args.optString("action", "list").lowercase()) {
         "list" -> list()
+        "perf" -> PERF
         "stacks" -> STACKS
         "design_system" -> get(args.optString("name"))
         "ui_check_script" -> "Save as ui_check.py, then: pip install playwright && python3 -m playwright install chromium (once), then python3 ui_check.py <url or file.html>. " +
             "Fix every item it lists and rerun until it prints OK for all three widths.\n" + UI_CHECK
-        else -> "error: action must be list, design_system, ui_check_script or stacks"
+        else -> "error: action must be list, design_system, ui_check_script, stacks or perf"
     }
 
     const val UI_CHECK = """import json, sys, pathlib

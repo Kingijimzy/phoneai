@@ -27,3 +27,11 @@ class OrionBuildKitStacksTest {
         assertTrue(s.contains("Tailwind")); assertTrue(s.contains("Jetpack Compose")); assertTrue(s.contains("FastAPI")); assertTrue(s.contains("RESOURCES"))
     }
 }
+
+class OrionBuildKitPerfTest {
+    @Test fun perfChecklistCoversTheBasics() {
+        val s = OrionBuildKit.run(JSONObject().put("action", "perf"))
+        assertTrue(s.contains("setPixelRatio")); assertTrue(s.contains("VPS")); assertTrue(s.contains("kill the process")); assertTrue(s.contains("thermal"))
+        assertTrue(OrionBuildCraft.block("build a 3d game").contains("build_kit perf"))
+    }
+}
