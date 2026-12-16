@@ -57,3 +57,9 @@ class OrionInboxTest {
         assertEquals(OrionChangelog.items.size, OrionChangelog.items.map { it.id }.toSet().size)
     }
 }
+
+class OrionEnterSeenTest {
+    @Test fun entranceIsFirstTimeOnlyPerKey() {
+        assertTrue(OrionEnterSeen.first("line-1")); assertFalse(OrionEnterSeen.first("line-1")); assertTrue(OrionEnterSeen.first("line-2"))
+    }
+}

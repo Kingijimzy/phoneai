@@ -7,6 +7,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -164,19 +166,8 @@ private fun HomePage(
         animationSpec = tween(320),
         label = "home-presence-color"
     )
-    val presenceTransition = rememberInfiniteTransition(label = "home-presence")
-    val presenceAlpha by presenceTransition.animateFloat(
-        initialValue = if (activePresence) 0.18f else 0f,
-        targetValue = if (activePresence) 0.68f else 0f,
-        animationSpec = infiniteRepeatable(tween(1100), repeatMode = RepeatMode.Reverse),
-        label = "home-presence-alpha"
-    )
-    val presenceScale by presenceTransition.animateFloat(
-        initialValue = 0.8f,
-        targetValue = 1.2f,
-        animationSpec = infiniteRepeatable(tween(1100), repeatMode = RepeatMode.Reverse),
-        label = "home-presence-scale"
-    )
+    val presenceAlpha by rememberPulse(activePresence, 0.18f, 0.68f, 1100, "home-presence-alpha")
+    val presenceScale by rememberPulse(activePresence, 0.8f, 1.2f, 1100, "home-presence-scale")
     Column(
         Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState())
             .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 20.dp),
@@ -217,8 +208,8 @@ private fun HomePage(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Box(Modifier.size(12.dp), contentAlignment = Alignment.Center) {
                     if (activePresence) {
-                        Box(Modifier.size(12.dp).scale(presenceScale).clip(CircleShape)
-                            .background(presenceColor.copy(alpha = presenceAlpha)))
+                        Box(Modifier.size(12.dp).graphicsLayer { scaleX = presenceScale; scaleY = presenceScale }
+                            .drawBehind { drawCircle(presenceColor.copy(alpha = presenceAlpha)) })
                     }
                     Box(Modifier.size(6.dp).clip(CircleShape).background(presenceColor))
                 }

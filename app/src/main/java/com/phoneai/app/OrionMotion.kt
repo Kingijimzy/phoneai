@@ -136,10 +136,14 @@ internal object OrionMotion {
  * Kept as an extension rather than replaced by AnimatedVisibility because the call sites attach it
  * to a single Box inside an existing lazy item, where an enter transition would never replay.
  */
-fun Modifier.orionEnter(distancePx: Float = 36f): Modifier = composed {
-    val progress = remember { Animatable(0f) }
+fun Modifier.orionEnter(distancePx: Float = 36f, key: Any? = OrionEnterSeen.ALWAYS): Modifier = if (key == null) this else composed {
+    // Items in a scrolling list lose their remembered state when they leave the screen. Without [key], every message
+    // replayed its entrance (fade, slide, spring) each time it scrolled back into view, which is what made scrolling choppy.
+    // With a key the entrance plays once per item for the life of the process, and never for items scrolled back to.
+    val play = remember { key === OrionEnterSeen.ALWAYS || OrionEnterSeen.first(key) }
+    val progress = remember { Animatable(if (play) 0f else 1f) }
     LaunchedEffect(Unit) {
-        progress.animateTo(
+        if (play) progress.animateTo(
             1f,
             spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
         )
@@ -182,4 +186,11 @@ fun Modifier.pressScale(pressed: Float = 0.92f): Modifier = composed {
             }
         }
         .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+}
+
+/** Remembers which list items already played their entrance. Bounded so a long session cannot grow it without limit. */
+internal object OrionEnterSeen {
+    val ALWAYS = Any()
+    private val seen = HashSet<Any>()
+    @Synchronized fun first(key: Any): Boolean { if (seen.size > 4000) seen.clear(); return seen.add(key) }
 }

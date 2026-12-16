@@ -15,6 +15,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -358,13 +360,7 @@ internal fun OrionComposeActivityCard(event: OrionActivityEvent) {
     val safeEvidence = OrionActivityPresentation.evidence(event.evidence)
     val terminalOutput = safeEvidence.lastOrNull { it.contains("Python terminal", true) || it.contains("TASK:OUTPUT", true) }
         ?: displaySummary
-    val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "activity-pulse").animateFloat(
-        initialValue = 0.35f, targetValue = 1f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            tween(OrionMotion.SHIMMER_PERIOD_MS), androidx.compose.animation.core.RepeatMode.Reverse
-        ),
-        label = "activity-pulse-alpha"
-    )
+    val pulse by rememberPulse(active, 0.35f, 1f, OrionMotion.SHIMMER_PERIOD_MS, "activity-pulse-alpha")
     val statusWord = when (event.status) {
         OrionActivityStatus.ACTIVE -> "Working"
         OrionActivityStatus.WAITING -> if (event.kind == OrionActivityKind.CODING) "Verifying" else "Waiting"
@@ -635,19 +631,8 @@ internal fun OrionComposeChatScreen(
     // speaking or acting. Idle stays still so the interface never feels artificially busy.
     val presenceActive = listOf("listen", "think", "speak", "work", "act", "brows", "build", "draw", "run", "delegat")
         .any { displayStatus.contains(it, true) }
-    val presenceTransition = rememberInfiniteTransition(label = "orion-presence")
-    val presenceAlpha by presenceTransition.animateFloat(
-        initialValue = if (presenceActive) 0.22f else 0f,
-        targetValue = if (presenceActive) 0.72f else 0f,
-        animationSpec = infiniteRepeatable(tween(OrionMotion.SHIMMER_PERIOD_MS), repeatMode = RepeatMode.Reverse),
-        label = "orion-presence-alpha"
-    )
-    val presenceScale by presenceTransition.animateFloat(
-        initialValue = 0.78f,
-        targetValue = 1.18f,
-        animationSpec = infiniteRepeatable(tween(OrionMotion.SHIMMER_PERIOD_MS), repeatMode = RepeatMode.Reverse),
-        label = "orion-presence-scale"
-    )
+    // Only runs while Orion is active, and is read at draw time below, so the chat does not recompose 60 times a second.
+    val presenceAlpha by rememberPulse(presenceActive, 0.22f, 0.72f, OrionMotion.SHIMMER_PERIOD_MS, "orion-presence-alpha")
     val modeChipFill by animateColorAsState(
         targetValue = if (commandMode) OrionUiPalette.border else OrionUiPalette.panel,
         animationSpec = OrionMotion.resize(),
@@ -744,7 +729,7 @@ internal fun OrionComposeChatScreen(
                     .padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(Modifier.size(7.dp).clip(CircleShape).background(statusDotColor.copy(alpha = if (presenceActive) .5f + presenceAlpha * .5f else .9f)))
+                Box(Modifier.size(7.dp).drawBehind { drawCircle(statusDotColor.copy(alpha = if (presenceActive) .5f + presenceAlpha * .5f else .9f)) })
                 Spacer(Modifier.width(6.dp))
                 Text("LIVE", color = OrionUiPalette.secondaryText, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             }
@@ -823,10 +808,10 @@ internal fun OrionComposeChatScreen(
                 val filesByLine = listedFiles.indices.groupBy({ fileAnchors[it] }, { listedFiles[it] })
                 itemsIndexed(visibleLines, key = { _, item -> item.id }) { index, item ->
                     val previousUserMessage = if (item.kind == "ai") {
-                        visibleLines.take(index).lastOrNull { it.kind == "me" }?.text
+                        (index - 1 downTo 0).firstOrNull { visibleLines[it].kind == "me" }?.let { visibleLines[it].text }
                     } else null
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.foundation.layout.Box(Modifier.orionEnter()) { ChatBubble(
+                    androidx.compose.foundation.layout.Box(Modifier.orionEnter(key = if (index == visibleLines.lastIndex) item.id else null)) { ChatBubble(
                         item = item,
                         onOpenBrowser = { url -> val target = url ?: "https://duckduckgo.com/"; OrionPopup.show(OrionPopup.Content(target.removePrefix("https://").removePrefix("http://").take(40), url = target)) },
                         attachments = attachments,
