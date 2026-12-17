@@ -39,6 +39,7 @@ internal class OrionProactiveWorker(
         runCatching { OrionWorldPulse.refresh(applicationContext) }
         runCatching { OrionSpontaneity.run(applicationContext) }
         runCatching { OrionMemoryAutoReview.sweep(applicationContext) }
+        runCatching { OrionDrainLog.record(applicationContext) }
         runCatching { OrionSelfRefresh.run(applicationContext) }
         runCatching {
             OrionOwnLog.attach(applicationContext)

@@ -101,7 +101,7 @@ class TelegramListenerService : Service() {
                             // Keep listening; a later poll can recover from transient network/provider errors.
                         }
                         if (wakeLock.isHeld) wakeLock.release()
-                        val pause = (3000L + idleRounds * 2000L).coerceAtMost(20_000L)
+                        val pause = (3000L + idleRounds * 3000L).coerceAtMost(45_000L)
                         try { Thread.sleep(pause) } catch (_: InterruptedException) { break }
                         if (!wakeLock.isHeld) wakeLock.acquire(60 * 1000L)
                     }

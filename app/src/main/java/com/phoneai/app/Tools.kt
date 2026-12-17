@@ -1089,7 +1089,7 @@ class Tools(
                 else -> ""
             }
         } else ""
-        return "battery $pct%" + (if (charging) ", charging" else ", not charging") + temp + thermal
+        return "battery $pct%" + (if (charging) ", charging" else ", not charging") + temp + thermal + runCatching { OrionDrainLog.summary(svc) }.getOrDefault("")
     }
 
     /**
