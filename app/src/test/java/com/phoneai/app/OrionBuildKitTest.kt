@@ -35,3 +35,10 @@ class OrionBuildKitPerfTest {
         assertTrue(OrionBuildCraft.block("build a 3d game").contains("build_kit perf"))
     }
 }
+
+class OrionBuildKitReferenceTest {
+    @Test fun referenceCheckGivesTheLoopAndTheScript() {
+        val s = OrionBuildKit.run(JSONObject().put("action", "reference_check"))
+        assertTrue(s.contains("REFERENCE LOOP")); assertTrue(s.contains("layout_similarity")); assertTrue(s.contains("sys.argv"))
+    }
+}

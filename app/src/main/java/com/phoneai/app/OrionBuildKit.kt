@@ -68,14 +68,69 @@ HEAVY WORK GOES TO THE VPS: builds, bundling, asset baking, tests, headless scre
 PHONE TEST DISCIPLINE: call battery first (it reports thermal state); run the check for 30 to 60 seconds; record fps and p95 frame time; then kill the process. Never leave a game, emulator, server or camera loop running after a check. If thermal is MODERATE or worse, stop and cool down before testing again.
 BUDGETS TO REPORT: average fps, p95 frame ms, memory, battery drop per 10 minutes. Fix anything under 30 fps or hotter than moderate before calling it done."""
 
+    const val REFERENCE_CHECK = """import sys, json, re, colorsys
+from PIL import Image
+import numpy as np
+
+def load(p, size=(160, 280)):
+    return Image.open(p).convert("RGB").resize(size)
+
+def palette(img, k=6):
+    q = np.asarray(img.quantize(colors=k, method=Image.Quantize.MEDIANCUT).convert("RGB")).reshape(-1, 3)
+    vals, counts = np.unique(q, axis=0, return_counts=True)
+    order = counts.argsort()[::-1]
+    return [(tuple(int(x) for x in vals[i]), counts[i] / counts.sum()) for i in order]
+
+def hue_dist(a, b):
+    ha = colorsys.rgb_to_hsv(*[x / 255 for x in a])[0]
+    hb = colorsys.rgb_to_hsv(*[x / 255 for x in b])[0]
+    d = abs(ha - hb)
+    return min(d, 1 - d)
+
+def layout_similarity(a, b):
+    ga = np.asarray(a.convert("L"), dtype=float)
+    gb = np.asarray(b.convert("L"), dtype=float)
+    ga = (ga - ga.mean()) / (ga.std() + 1e-6)
+    gb = (gb - gb.mean()) / (gb.std() + 1e-6)
+    return float((ga * gb).mean())
+
+def slop_flags(img):
+    flags = []
+    pal = palette(img, 8)
+    hues = [colorsys.rgb_to_hsv(*[x / 255 for x in c])[0] for c, share in pal if share > 0.04]
+    sats = [colorsys.rgb_to_hsv(*[x / 255 for x in c])[1] for c, share in pal if share > 0.04]
+    if any(0.68 < h < 0.80 and s > 0.35 for h, s in zip(hues, sats)):
+        flags.append("purple/indigo accent as a main colour (the default AI-UI look)")
+    if len([1 for c, s in pal if s > 0.05]) <= 2:
+        flags.append("almost no colour variety: one flat background and one fill")
+    arr = np.asarray(img.convert("L"), dtype=float)
+    if arr.std() < 25:
+        flags.append("very low contrast overall: everything is the same tone")
+    return flags
+
+ref, mine = load(sys.argv[1]), load(sys.argv[2])
+sim = layout_similarity(ref, mine)
+rp, mp = palette(ref), palette(mine)
+hd = float(np.mean([min(hue_dist(c, d) for d, _ in mp) for c, share in rp[:3]]))
+problems = []
+if sim < 0.35:
+    problems.append(f"layout differs from the reference (similarity {sim:.2f}, aim for 0.35 or more)")
+if hd > 0.08:
+    problems.append(f"palette drifts from the reference (hue gap {hd:.2f}, aim below 0.08)")
+problems += slop_flags(mine)
+print(json.dumps({"layout_similarity": round(sim, 3), "palette_hue_gap": round(hd, 3), "problems": problems}, indent=1))
+print("OK" if not problems else "FIX THESE, rebuild, screenshot again, rerun")
+"""
+
     fun run(args: org.json.JSONObject): String = when (args.optString("action", "list").lowercase()) {
         "list" -> list()
         "perf" -> PERF
         "stacks" -> STACKS
+        "reference_check" -> "REFERENCE LOOP: 1) get a reference screenshot (the user's, or a real app or site in this style opened in headless Chromium on the VPS). 2) build. 3) screenshot your result at the same size. 4) on the VPS: pip install pillow numpy, save as refcheck.py, run python3 refcheck.py reference.png mine.png. 5) fix every problem it prints, rebuild, rerun until it prints OK, then also look at both images yourself with look and name two differences you fixed.\n" + REFERENCE_CHECK
         "design_system" -> get(args.optString("name"))
         "ui_check_script" -> "Save as ui_check.py, then: pip install playwright && python3 -m playwright install chromium (once), then python3 ui_check.py <url or file.html>. " +
             "Fix every item it lists and rerun until it prints OK for all three widths.\n" + UI_CHECK
-        else -> "error: action must be list, design_system, ui_check_script, stacks or perf"
+        else -> "error: action must be list, design_system, ui_check_script, stacks, perf or reference_check"
     }
 
     const val UI_CHECK = """import json, sys, pathlib
