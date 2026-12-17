@@ -14,11 +14,14 @@ internal object OrionReflexion {
     )
 
     fun looksFailed(result: String): Boolean {
-        val t = result.take(600).lowercase()
+        val t = result.take(600).lowercase().let { benign.replace(it, " ") }
         if (t.isBlank()) return false
-        if (t.startsWith("exit 0") || t.contains("success")) return false
+        if (t.startsWith("exit 0") || t.startsWith("exit=0") || t.contains("success")) return false
         return failureMarkers.any { it in t }
     }
+
+    /** Phrases that name a failure word only to say there was none ("0 errors", "no failed tests", "build passed, 0 failed"). */
+    private val benign = Regex("""(\b0|\bno|\bzero|\bwithout)\s+(errors?|failures?|failed|exceptions?|warnings?)|(errors?|failed|failures?)\s*[:=]\s*0\b""")
 
     /** True when the round produced results and every one of them failed. */
     fun roundFailed(results: List<String>): Boolean = results.isNotEmpty() && results.all(::looksFailed)
