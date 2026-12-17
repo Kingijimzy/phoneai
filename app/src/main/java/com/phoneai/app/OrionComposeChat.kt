@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -592,7 +593,7 @@ internal fun OrionComposeChatScreen(
     fun submitDraft() {
         if (listOf("think", "work", "act", "brows", "build", "draw", "run", "delegat").any { displayStatus.contains(it, true) }) {
             // Orion is mid-task: a typed message waits in line and goes out the moment he is free. Only an empty send stops him.
-            val waiting = OrionPaste.compose(pastedBlocks, draft)
+            val waiting = OrionPaste.composeMarked(pastedBlocks, draft)
             if (waiting.isNotBlank() && selectedImages.isEmpty()) {
                 queued += waiting
                 draft = ""
@@ -601,7 +602,7 @@ internal fun OrionComposeChatScreen(
             return
         }
         if (draft.isBlank() && selectedImages.isEmpty() && pastedBlocks.isEmpty()) return
-        val value = OrionPaste.compose(pastedBlocks, draft)
+        val value = OrionPaste.composeMarked(pastedBlocks, draft)
         val original = editingOriginal
         if (original != null && selectedImages.isEmpty()) {
             if (value.isNotBlank()) onEditSend(original, value)
@@ -681,7 +682,28 @@ internal fun OrionComposeChatScreen(
         if (visibleLines.lastOrNull()?.kind == "me" || nearBottom) {
             kotlinx.coroutines.yield()
             val lastItem = layout.totalItemsCount - 1
-            if (lastItem >= 0) listState.animateScrollToItem(lastItem)
+            if (lastItem >= 0) {
+                listState.animateScrollToItem(lastItem)
+                // animateScrollToItem puts the START of the last row at the top; a tall row then hides its own end. Settle on the true bottom.
+                runCatching { listState.scrollBy(1_000_000f) }
+            }
+        }
+    }
+    // The keyboard shrinks the viewport: if the reader was at the end, keep the end in view instead of letting the keyboard cover it.
+    val imeDensity = androidx.compose.ui.platform.LocalDensity.current
+    LaunchedEffect(Unit) {
+        var wasOpen = false
+        androidx.compose.runtime.snapshotFlow { androidx.compose.foundation.layout.WindowInsets.ime.getBottom(imeDensity) > 0 }.collect { open ->
+            if (open != wasOpen) {
+                wasOpen = open
+                val layout = listState.layoutInfo
+                val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index
+                val near = lastVisible == null || layout.totalItemsCount - 1 - lastVisible <= 2
+                if (near && layout.totalItemsCount > 0) {
+                    kotlinx.coroutines.delay(60)
+                    runCatching { listState.scrollToItem(listState.layoutInfo.totalItemsCount - 1); listState.scrollBy(1_000_000f) }
+                }
+            }
         }
     }
     val busy = listOf("think", "work", "act", "brows", "build", "draw", "run", "delegat")

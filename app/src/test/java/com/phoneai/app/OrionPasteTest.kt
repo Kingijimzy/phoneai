@@ -49,4 +49,16 @@ class OrionCaptionTextTest {
     @Test fun thinkTagsAreRemoved() {
         assertEquals("On it.", OrionCaptionText.clean("<think>plan</think>On it."))
     }
+
+    @Test fun markedPasteRoundTripsToCardsAndPlainText() {
+        val sent = OrionPaste.composeMarked(listOf(" big\nblock "), " fix it ")
+        val (typed, blocks) = OrionPaste.extract(sent)
+        assertEquals("fix it", typed)
+        assertEquals(listOf("big\nblock"), blocks)
+        assertEquals("big\nblock\n\nfix it", OrionPaste.plain(sent))
+    }
+    @Test fun ordinaryMessagesAreUntouchedByExtract() {
+        assertEquals("hello" to emptyList<String>(), OrionPaste.extract("hello"))
+        assertEquals("hello", OrionPaste.plain("hello"))
+    }
 }

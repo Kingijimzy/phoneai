@@ -47,6 +47,10 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -516,17 +520,23 @@ internal fun ChatBubble(
                                 maxLines = if (collapsible && !openBlock) 3 else Int.MAX_VALUE
                             )
                         } else {
-                            val (mineBody, mineFiles) = remember(item.text) { if (mine && !note) OrionSentFiles.split(item.text) else item.text to emptyList() }
-                            val longMine = mine && !note && (mineBody.length > 700 || mineBody.count { it == '\n' } > 12)
+                            val (mineBody, mineFiles, minePasted) = remember(item.text) {
+                                if (mine && !note) {
+                                    val (afterPaste, pasted) = OrionPaste.extract(item.text)
+                                    val (body, files) = OrionSentFiles.split(afterPaste)
+                                    Triple(body, files, pasted)
+                                } else Triple(item.text, emptyList<String>(), emptyList<String>())
+                            }
+                            val longMine = mine && !note && (mineBody.length > 1400 || mineBody.count { it == '\n' } > 24)
                             var mineOpen by remember(item.text) { mutableStateOf(false) }
                             if (mineBody.isNotBlank()) Text(
                                 text = AnnotatedString(mineBody),
                                 color = if (note) ChatMuted else ChatCopy,
                                 fontSize = if (note) 12.sp else 14.sp,
                                 lineHeight = if (note) 18.sp else 22.sp,
-                                maxLines = if (longMine && !mineOpen) 8 else if ((collapsible || note) && !openBlock) (if (note) 2 else 3) else Int.MAX_VALUE,
+                                maxLines = if (longMine && !mineOpen) 10 else if ((collapsible || note) && !openBlock) (if (note) 2 else 3) else Int.MAX_VALUE,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.clickable { if (longMine) mineOpen = !mineOpen else if (collapsible || note) openBlock = !openBlock else actionsVisible = !actionsVisible }
+                                modifier = Modifier.animateContentSize(OrionMotion.resize()).clickable { if (longMine) mineOpen = !mineOpen else if (collapsible || note) openBlock = !openBlock else actionsVisible = !actionsVisible }
                             )
                             mineFiles.forEach { fileName ->
                                 val saved = attachments.firstOrNull { it.name == fileName }
@@ -546,10 +556,15 @@ internal fun ChatBubble(
                                     }
                                 }
                             }
-                            if (longMine) Text(
-                                if (mineOpen) "Show less" else "Show more", color = ChatMint, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                                modifier = Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { mineOpen = !mineOpen }.padding(top = 10.dp)
-                            )
+                            minePasted.forEachIndexed { i, block ->
+                                Spacer(Modifier.height(8.dp))
+                                PastedContentCard(block, key = item.id + ":" + i)
+                            }
+                            if (longMine) androidx.compose.foundation.layout.Box(
+                                Modifier.heightIn(min = 44.dp).fillMaxWidth().clickable(role = Role.Button) { mineOpen = !mineOpen }
+                                    .semantics { contentDescription = if (mineOpen) "Collapse message" else "Expand message" },
+                                contentAlignment = Alignment.CenterEnd
+                            ) { Icon(if (mineOpen) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = ChatMint, modifier = Modifier.size(22.dp)) }
                         }
                     }
                 }
@@ -571,22 +586,10 @@ internal fun ChatBubble(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Copy", color = ChatMuted, fontSize = 11.sp, modifier = Modifier.heightIn(min = 44.dp).clickable { clipboard.setText(AnnotatedString(item.text)); actionsVisible = false }
-                            .semantics { role = Role.Button; contentDescription = "Copy message" }
-                            .padding(horizontal = 8.dp, vertical = 10.dp))
-                        if (mine && onEdit != null) {
-                            Text("Edit & resend", color = ChatCopy, fontSize = 11.sp, modifier = Modifier.heightIn(min = 44.dp).clickable { actionsVisible = false; onEdit(item.text) }
-                                .semantics { role = Role.Button; contentDescription = "Edit and resend message" }
-                                .padding(horizontal = 8.dp, vertical = 10.dp))
-                        }
-                        if (!mine && onRetry != null) {
-                            Text("Retry response", color = ChatCopy, fontSize = 11.sp, modifier = Modifier.heightIn(min = 44.dp).clickable { actionsVisible = false; onRetry() }
-                                .semantics { role = Role.Button; contentDescription = "Retry response" }
-                                .padding(horizontal = 8.dp, vertical = 10.dp))
-                        }
-                        Text("Hide", color = ChatMuted, fontSize = 11.sp, modifier = Modifier.heightIn(min = 44.dp).clickable { actionsVisible = false }
-                            .semantics { role = Role.Button; contentDescription = "Hide message actions" }
-                            .padding(horizontal = 8.dp, vertical = 10.dp))
+                        ChatActionIcon(Icons.Rounded.ContentCopy, "Copy message", ChatMuted) { clipboard.setText(AnnotatedString(OrionPaste.plain(item.text))); actionsVisible = false }
+                        if (mine && onEdit != null) ChatActionIcon(Icons.Rounded.Edit, "Edit and resend message", ChatCopy) { actionsVisible = false; onEdit(OrionPaste.plain(item.text)) }
+                        if (!mine && onRetry != null) ChatActionIcon(Icons.Rounded.Refresh, "Retry response", ChatCopy) { actionsVisible = false; onRetry() }
+                        ChatActionIcon(Icons.Rounded.VisibilityOff, "Hide message actions", ChatMuted) { actionsVisible = false }
                     }
                 }
             }
@@ -1446,6 +1449,43 @@ internal fun OrionLiveMetricsBar() {
                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                 letterSpacing = .2.sp
             )
+        }
+    }
+}
+
+@Composable
+private fun ChatActionIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tint: Color, onClick: () -> Unit) {
+    androidx.compose.foundation.layout.Box(
+        Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center
+    ) { Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp)) }
+}
+
+/** A long paste the owner sent: a file-style card with a preview that opens in place, instead of a wall of text. */
+@Composable
+private fun PastedContentCard(block: String, key: String) {
+    var open by remember(key) { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
+    val preview = remember(block) { block.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().trim().take(90) }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF26262D)).animateContentSize(OrionMotion.resize())
+            .clickable(role = Role.Button) { open = !open }.padding(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            androidx.compose.foundation.layout.Box(Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF34343D)), contentAlignment = Alignment.Center) {
+                Text("TXT", color = ChatMint, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(preview.ifBlank { "Pasted content" }, color = ChatCopy, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Pasted · " + OrionPaste.label(block), color = ChatMuted, fontSize = 11.sp)
+            }
+            ChatActionIcon(Icons.Rounded.ContentCopy, "Copy pasted content", ChatMuted) { clipboard.setText(AnnotatedString(block)) }
+            Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = ChatMuted, modifier = Modifier.size(20.dp))
+        }
+        if (open) {
+            Spacer(Modifier.height(8.dp))
+            Text(block.take(6000) + if (block.length > 6000) "\n…" else "", color = ChatCopy, fontSize = 12.sp, lineHeight = 18.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
         }
     }
 }
