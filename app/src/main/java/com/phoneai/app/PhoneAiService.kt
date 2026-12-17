@@ -3538,6 +3538,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         if (!withinDisplay(x, y)) return "error: tap coordinates are outside the current display"
         val path = Path()
         path.moveTo(x, y)
+        runCatching { OrionCharacterBus.pointAtPx(this, x, y) }
         return gesture(path, 60L)
     }
 

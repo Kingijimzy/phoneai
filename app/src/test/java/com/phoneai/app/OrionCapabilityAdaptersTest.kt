@@ -181,7 +181,7 @@ class OrionCapabilityAdaptersTest {
         assertEquals(
             setOf("settings", "alarm", "timer", "volume", "flashlight", "copy", "clipboard_read", "self_edit", "brain", "mesh", "a2a", "plugin", "web_api", "fact_add", "fact_query", "fact_forget", "show_file", "present_chart", "render_ui", "capture_page", "call_status", "call_place", "call_answer", "call_end", "battery",
                 "time", "wait", "device_info", "device_location",
-                "build_kit", "build_state", "hub", "vps"),
+                "build_kit", "build_state", "character", "hub", "vps"),
             utilities.map { it.tool }.toSet()
         )
         utilities.forEach {

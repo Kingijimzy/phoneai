@@ -734,6 +734,7 @@ internal fun OrionComposeChatScreen(
     val lastUserText = lines.lastOrNull { it.kind == "me" }?.text.orEmpty()
     if (showEverything) OrionEverythingSheet(onDismiss = { showEverything = false }, onAction = { if (it == "history") onHistory() else onMenuAction(it) })
     if (showRunSheet) OrionRunSheet(onDismiss = { showRunSheet = false }, onResume = { onSend(it) }, events = activityEvents)
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Color(0xFF000000)).imePadding()) {
         // Top bar: back, title + live link count, LIVE (model) pill, Activity toggle, overflow.
         Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -783,7 +784,7 @@ internal fun OrionComposeChatScreen(
                     item("Rename", Icons.Rounded.Edit) { onMenuAction("rename_chat") }
                     item("Model", Icons.Rounded.Tune) { onMenuAction("model") }
                     item("Theme", Icons.Rounded.Bolt) { onMenuAction("theme") }
-                    item(if (OrionAppearance.anime) "Show the orb" else "Show the character", Icons.Rounded.Bolt) { OrionAppearance.toggle(ctx) }
+                    item(if (OrionAppearance.character) "Show the orb" else "Show the character", Icons.Rounded.Bolt) { OrionAppearance.toggle(ctx) }
                     item("Everything", Icons.Rounded.Apps) { showEverything = true }
                     item("Clear chat", Icons.Rounded.Delete, danger = true) { onMenuAction("clear_chat") }
                 }
@@ -1016,6 +1017,9 @@ internal fun OrionComposeChatScreen(
                 }
             }
         }
+    }
+        OrionSketchOverlay()
+        OrionCharacterOverlay(mode = effectiveOrbMode, speech = orbSpeechAmplitude)
     }
     inlineBrowserUrl?.let { url ->
         ChatInlineBrowserDialog(

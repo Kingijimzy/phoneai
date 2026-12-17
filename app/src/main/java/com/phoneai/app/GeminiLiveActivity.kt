@@ -174,6 +174,7 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
         root.addView(label("Ask Orion to do things out loud · calls reconnect up to 40 min · daily Live budget applies", 10f, 0xFF787878.toInt()),
             LinearLayout.LayoutParams(-1, dp(30)))
         setContentView(root)
+        runCatching { OrionCharacterDock.attach(this) }
 
         val key = Prefs.key(this, "gemini")
         if (key.isBlank()) {
