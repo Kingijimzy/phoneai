@@ -558,7 +558,7 @@ internal fun ChatBubble(
                             }
                             minePasted.forEachIndexed { i, block ->
                                 Spacer(Modifier.height(8.dp))
-                                PastedContentCard(block, key = item.id + ":" + i)
+                                PastedContentCard(block, key = "${item.id}:$i")
                             }
                             if (longMine) androidx.compose.foundation.layout.Box(
                                 Modifier.heightIn(min = 44.dp).fillMaxWidth().clickable(role = Role.Button) { mineOpen = !mineOpen }

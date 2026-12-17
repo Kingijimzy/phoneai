@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -693,7 +695,7 @@ internal fun OrionComposeChatScreen(
     val imeDensity = androidx.compose.ui.platform.LocalDensity.current
     LaunchedEffect(Unit) {
         var wasOpen = false
-        androidx.compose.runtime.snapshotFlow { androidx.compose.foundation.layout.WindowInsets.ime.getBottom(imeDensity) > 0 }.collect { open ->
+        androidx.compose.runtime.snapshotFlow { WindowInsets.ime.getBottom(imeDensity) > 0 }.collect { open ->
             if (open != wasOpen) {
                 wasOpen = open
                 val layout = listState.layoutInfo
