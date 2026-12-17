@@ -693,9 +693,10 @@ internal fun OrionComposeChatScreen(
     }
     // The keyboard shrinks the viewport: if the reader was at the end, keep the end in view instead of letting the keyboard cover it.
     val imeDensity = androidx.compose.ui.platform.LocalDensity.current
+    val imeInsets = WindowInsets.ime
     LaunchedEffect(Unit) {
         var wasOpen = false
-        androidx.compose.runtime.snapshotFlow { WindowInsets.ime.getBottom(imeDensity) > 0 }.collect { open ->
+        androidx.compose.runtime.snapshotFlow { imeInsets.getBottom(imeDensity) > 0 }.collect { open ->
             if (open != wasOpen) {
                 wasOpen = open
                 val layout = listState.layoutInfo
