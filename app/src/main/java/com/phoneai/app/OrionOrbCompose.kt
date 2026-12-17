@@ -24,6 +24,12 @@ fun OrionOrb(
     speechAmplitude: Float = 0f,
     wordPulse: Float = 0f
 ) {
+    val orbCtx = LocalContext.current
+    remember { OrionAppearance.ensure(orbCtx) }
+    if (OrionAppearance.anime) {
+        OrionAnimeAvatar(modifier, level, mode, speechAmplitude, wordPulse)
+        return
+    }
     val painter = remember { OrionOrbPainter() }
     var t by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {

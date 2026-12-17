@@ -782,6 +782,7 @@ internal fun OrionComposeChatScreen(
                     item("Rename", Icons.Rounded.Edit) { onMenuAction("rename_chat") }
                     item("Model", Icons.Rounded.Tune) { onMenuAction("model") }
                     item("Theme", Icons.Rounded.Bolt) { onMenuAction("theme") }
+                    item(if (OrionAppearance.anime) "Show the orb" else "Show the character", Icons.Rounded.Bolt) { OrionAppearance.toggle(ctx) }
                     item("Everything", Icons.Rounded.Apps) { showEverything = true }
                     item("Clear chat", Icons.Rounded.Delete, danger = true) { onMenuAction("clear_chat") }
                 }
