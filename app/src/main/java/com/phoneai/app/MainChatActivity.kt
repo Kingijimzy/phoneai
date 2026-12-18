@@ -85,6 +85,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
     private val composeOrbWordPulse = mutableStateOf(0f)
     private val composeActivityEvents = mutableStateOf<List<OrionActivityEvent>>(emptyList())
     private val composeAttachments = mutableStateOf<List<OrionChatAttachmentStore.Attachment>>(emptyList())
+    private val composeConversationKey = mutableStateOf(0)
     private val composeSelectedImages get() = chatUiState.selectedImages
     private var composeChatActive = false
     private var streamingMessageId: Long? = null
@@ -625,40 +626,26 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
         when (action) {
             "palette" -> showCommandPalette()
             "live_call" -> startActivity(Intent(this, LiveConversationActivity::class.java))
-            "new_chat" -> {
-                PhoneAiService.instance?.startNewChat() ?: run {
-                    ChatHistoryStore.archiveAndClearStructured(this, composeLines.toList())
-                    composeLines.clear()
-                    composeAttachments.value = emptyList()
-                }
-                composeChatTitle.value = "Orion"
-                getSharedPreferences("orion_chat_history", MODE_PRIVATE).edit().remove("active_title").apply()
-            }
+            "new_chat" -> startFreshChat()
+            "share_chat" -> shareActiveTranscript()
             "rename_chat" -> showRenameChatDialog()
             "model" -> showChatModelPicker()
             "clear_chat" -> AlertDialog.Builder(this)
                 .setTitle("Clear this chat?")
                 .setMessage("The current conversation will be archived and a fresh chat will open. Other saved chats and memories remain.")
                 .setNegativeButton("CANCEL", null)
-                .setPositiveButton("CLEAR CHAT") { _, _ ->
-                    PhoneAiService.instance?.startNewChat() ?: run {
-                        ChatHistoryStore.archiveAndClearStructured(this, composeLines.toList())
-                        composeLines.clear()
-                        composeAttachments.value = emptyList()
-                    }
-                    composeChatTitle.value = "Orion"
-                    getSharedPreferences("orion_chat_history", MODE_PRIVATE).edit().remove("active_title").apply()
-                }.show()
+                .setPositiveButton("CLEAR CHAT") { _, _ -> startFreshChat() }.show()
             "terminal" -> startActivity(Intent(this, CodeSpaceActivity::class.java).putExtra("page", "terminal"))
             "browser" -> startActivity(Intent(this, BrowserActivity::class.java))
             "chat_files" -> {
+                // Same picker as the composer + button: photos and documents both go to this chat.
                 val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                    type = "image/*"
+                    type = "*/*"
                     addCategory(Intent.CATEGORY_OPENABLE)
                     putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
                 }
-                startActivityForResult(Intent.createChooser(picker, "Attach images to this chat"), 44)
+                startActivityForResult(Intent.createChooser(picker, "Attach files or images to this chat"), 44)
             }
             "attach_text" -> {
                 val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -689,11 +676,87 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
             "alerts" -> startActivity(Intent(this, ProactiveActivity::class.java))
             "mcps" -> showMcpSessionDialog()
             "memories" -> startActivity(Intent(this, MemoryActivity::class.java))
-            "token_usage" -> AlertDialog.Builder(this)
-                .setTitle("Token usage")
-                .setMessage("Per-session token accounting is not yet exposed by Orion's chat provider layer. The app does not have reliable token totals to show here yet.")
-                .setPositiveButton("OK", null).show()
+            "token_usage" -> showUsageDialog()
         }
+    }
+
+    /** Local, honest usage summary: real message counts and a simple text-length token estimate. */
+    private fun showUsageDialog() {
+        val turns = composeLines.filter { it.kind == "me" || it.kind == "ai" }
+        val userTurns = turns.count { it.kind == "me" }
+        val replyTurns = turns.count { it.kind == "ai" }
+        val chars = turns.sumOf { it.text.length }
+        val estimate = (chars + 3) / 4
+        val live = OrionLiveMetrics.state
+        val lastRun = if (live.startedAt == 0L) "No live run recorded yet."
+            else "Last run: " + OrionLiveMetrics.seconds(OrionLiveMetrics.elapsedMs(live, System.currentTimeMillis())) +
+                (live.model.takeIf { it.isNotBlank() }?.let { " · " + it } ?: "") +
+                (live.tools.takeIf { it > 0 }?.let { " · " + it + " tool" + (if (it == 1) "" else "s") } ?: "")
+        val message = buildString {
+            appendLine("This conversation")
+            appendLine("• " + turns.size + " messages (" + userTurns + " from you, " + replyTurns + " from Orion)")
+            appendLine("• " + chars + " characters")
+            appendLine("• about " + estimate + " tokens, estimated from text length")
+            appendLine()
+            appendLine(lastRun)
+            appendLine()
+            append("The app does not receive exact billed token counts from every provider, so this is an estimate from the saved transcript on this device.")
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Usage this chat")
+            .setMessage(message)
+            .setPositiveButton("OK", null).show()
+    }
+
+    /** Share the visible conversation text through Android's share sheet. Nothing is uploaded by Orion. */
+    private fun shareActiveTranscript() {
+        val body = composeLines.filter { it.kind == "me" || it.kind == "ai" }
+            .joinToString("\n\n") { line -> (if (line.kind == "me") "YOU" else "ORION") + "\n" + line.text }
+        if (body.isBlank()) {
+            Toast.makeText(this, "This chat has no messages to share yet.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, composeChatTitle.value.ifBlank { "Orion conversation" })
+            putExtra(Intent.EXTRA_TEXT, body.take(100_000))
+        }
+        try {
+            startActivity(Intent.createChooser(send, "Share conversation"))
+        } catch (_: Exception) {
+            Toast.makeText(this, "No compatible app is available to share this conversation.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /**
+     * Starts a new chat with instant feedback: the screen clears at once, then the service archives
+     * the old transcript. A running task is never interrupted or mixed into the new conversation.
+     */
+    private fun startFreshChat() {
+        val service = PhoneAiService.instance
+        if (service != null && service.isTaskRunning()) {
+            Toast.makeText(this, "Let Orion finish or stop the current task first.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        // Keep the outgoing transcript so the offline path still archives it instead of deleting it.
+        val outgoing = composeLines.toList().ifEmpty { ChatHistoryStore.loadStructured(this) }
+        composeLines.clear()
+        composeAttachments.value = emptyList()
+        composeActivityEvents.value = emptyList()
+        composeChatTitle.value = "Orion"
+        composeConversationKey.value = composeConversationKey.value + 1
+        selectedImageUris.clear()
+        composeSelectedImages.value = emptyList()
+        selectedDocumentName = null
+        selectedDocumentText = null
+        refreshImagePreview(null)
+        getSharedPreferences("orion_chat_history", MODE_PRIVATE).edit().remove("active_title").apply()
+        if (service != null) {
+            service.startNewChat()
+        } else {
+            ChatHistoryStore.archiveAndClearStructured(this, outgoing)
+        }
+        Toast.makeText(this, "New chat ready", Toast.LENGTH_SHORT).show()
     }
 
     /** Shows the actual registered tool contracts so chat capabilities are discoverable, not implied. */
@@ -1625,21 +1688,20 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                     onModelClick = { showChatModelPicker() },
                     onBack = { finish() },
                     onHistory = { showChatHistory() },
-                    onNewChat = {
+                    onNewChat = { startFreshChat() },
+                    onModeChange = { enabled -> commandMode = enabled; composeCommandMode.value = enabled },
+                    onSend = { message -> sendMessage(message) },
+                    onPickImage = { val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type = "*/*"; addCategory(Intent.CATEGORY_OPENABLE); putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) }; startActivityForResult(Intent.createChooser(picker, "Attach images or files"), 44) }, onRemoveImage = { index -> if (index in selectedImageUris.indices) selectedImageUris.removeAt(index); composeSelectedImages.value = selectedImageUris.toList(); refreshImagePreview(selectedImageUris.firstOrNull()) }, onVoice = { toggleInChatVoice() }, onBrowser = { url -> showChatBrowserPopup(url) }, onTasks = { startActivity(Intent(this@MainChatActivity, TaskCenterActivity::class.java)) }, onMenuAction = { action -> handleChatMenuAction(action) },
+                    onStop = {
                         val service = PhoneAiService.instance
-                        if (service != null) service.startNewChat()
-                        else {
-                            ChatHistoryStore.archiveAndClearStructured(this@MainChatActivity, composeLines.toList())
-                            composeLines.clear()
-                            composeAttachments.value = emptyList()
-                            Toast.makeText(this@MainChatActivity, "New chat ready", Toast.LENGTH_SHORT).show()
+                        if (service != null) {
+                            service.stopCurrentTask()
+                            Toast.makeText(this@MainChatActivity, "Asked Orion to stop.", Toast.LENGTH_SHORT).show()
                         }
                     },
-                    onModeChange = { enabled -> commandMode = enabled; composeCommandMode.value = enabled },
-                    onSend = { message -> input.setText(message); sendMessage() },
-                    onPickImage = { val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type = "*/*"; addCategory(Intent.CATEGORY_OPENABLE); putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) }; startActivityForResult(Intent.createChooser(picker, "Attach images or files"), 44) }, onRemoveImage = { index -> if (index in selectedImageUris.indices) selectedImageUris.removeAt(index); composeSelectedImages.value = selectedImageUris.toList(); refreshImagePreview(selectedImageUris.firstOrNull()) }, onVoice = { toggleInChatVoice() }, onBrowser = { url -> showChatBrowserPopup(url) }, onTasks = { startActivity(Intent(this@MainChatActivity, TaskCenterActivity::class.java)) }, onMenuAction = { action -> handleChatMenuAction(action) }, onStop = { if (::stop.isInitialized) stop.performClick() },
                     onRetry = { prompt -> PhoneAiService.instance?.retryLastResponse(prompt) },
-                    onEditSend = { original, edited -> PhoneAiService.instance?.editAndResend(original, edited) }
+                    onEditSend = { original, edited -> PhoneAiService.instance?.editAndResend(original, edited) },
+                    conversationKey = composeConversationKey.value
                 )
             }
         }
@@ -1865,6 +1927,8 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
             status.setOnClickListener {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
+            // Without the accessibility service the chat can still show the saved transcript.
+            if (composeLines.isEmpty()) onTranscriptRestored(ChatHistoryStore.load(this))
         } else if (attachedService !== service) {
             attachedService?.detachMainChat(this)
             attachedService = service
@@ -1946,7 +2010,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
             val picked = ArrayList<Uri>()
             data?.clipData?.let { clip -> for (index in 0 until minOf(clip.itemCount, 4)) picked.add(clip.getItemAt(index).uri) }
             data?.data?.let { if (picked.isEmpty()) picked.add(it) }
-            val files = picked.filter { contentResolver.getType(it)?.startsWith("image/") != true }
+            val files = picked.filterNot { isImageUri(it) }
             if (files.isNotEmpty()) {
                 // Any non-image file (PDF, doc, code, archive...) is copied into Orion's workspace so tools can use it.
                 Thread {
@@ -1981,7 +2045,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                 }.start()
             }
             if (picked.size == files.size) return
-            val chosen = picked.filter { contentResolver.getType(it)?.startsWith("image/") == true }
+            val chosen = picked.filter { isImageUri(it) }
                 .distinct().take(4)
             val flags = data?.flags ?: 0
             chosen.distinct().take(4).forEach { uri ->
@@ -2006,6 +2070,20 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                 }.start()
             }
         }
+    }
+
+    /** Some document providers return a null or generic MIME type for photos; fall back to the file extension. */
+    private fun isImageUri(uri: Uri): Boolean {
+        val type = runCatching { contentResolver.getType(uri) }.getOrNull()
+        if (type?.startsWith("image/") == true) return true
+        if (type != null && type != "application/octet-stream") return false
+        val name = runCatching {
+            contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull() ?: uri.lastPathSegment
+        val ext = name?.substringAfterLast('.', "")?.lowercase().orEmpty()
+        return ext in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif")
     }
 
     private fun decodeThumbnail(uri: Uri, maxPixels: Int): Bitmap? {
@@ -2094,7 +2172,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
     }
 
     private fun addImageBubble(uri: Uri) {
-        if (composeChatActive) { composeLines.add(OrionChatLine(System.nanoTime(), "me", "", uri)); return }
+        if (composeChatActive) { composeLines.add(OrionChatLine(System.nanoTime(), "me", "", uri, createdAt = System.currentTimeMillis())); return }
         val image = ImageView(this).apply {
             setImageBitmap(decodeThumbnail(uri, dp(280)))
             scaleType = ImageView.ScaleType.CENTER_CROP
@@ -2160,8 +2238,8 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
     }
 
 
-    private fun sendMessage() {
-        val value = input.text.toString().trim()
+    private fun sendMessage(overrideText: String? = null) {
+        val value = (overrideText ?: input.text.toString()).trim()
         val imageUris = selectedImageUris.toList()
         val documentText = selectedDocumentText
         val documentName = selectedDocumentName
@@ -2183,7 +2261,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                 Toast.makeText(this, "Possible memory found. Review it in Watcher → Memory nudges.", Toast.LENGTH_LONG).show()
             }
         }
-        input.setText("")
+        if (::input.isInitialized) input.setText("")
         if (imageUris.isNotEmpty()) {
             val question = value.ifBlank { "Describe these images and explain anything important I should notice. Compare them when useful." }
             addMessage("me", question)
@@ -2214,6 +2292,8 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
             selectedDocumentText = null
             selectedDocumentName = null
             refreshDocumentPreview(null)
+            // Show the user's own line at once; the service callback dedups the same last line.
+            if (documentText.isNullOrBlank()) addMessage("me", value)
             service.sendFromMainChat(
                 prompt,
                 conversationOnly = !commandMode,
@@ -2238,8 +2318,9 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
             val draftId = streamingMessageId
             if (kind == "ai" && draftId != null) {
                 val index = composeLines.indexOfFirst { it.id == draftId }
-                if (index >= 0) composeLines[index] = OrionChatLine(draftId, "ai", text)
-                else composeLines.add(OrionChatLine(draftId, "ai", text))
+                val existingTime = composeLines.getOrNull(index)?.createdAt ?: System.currentTimeMillis()
+                if (index >= 0) composeLines[index] = OrionChatLine(draftId, "ai", text, createdAt = existingTime)
+                else composeLines.add(OrionChatLine(draftId, "ai", text, createdAt = existingTime))
                 streamingMessageId = null
                 streamingBuffer.setLength(0)
             } else if (kind == "ai") {
@@ -2249,15 +2330,15 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                 val last = composeLines.lastOrNull()
                 if (last?.kind == "ai" && last.text.isNotBlank() && OrionChatDedup.sameAnswer(last.text, text)) {
                     val index = composeLines.lastIndex
-                    composeLines[index] = OrionChatLine(last.id, "ai", text)
+                    composeLines[index] = OrionChatLine(last.id, "ai", text, createdAt = last.createdAt)
                 } else if (last?.kind != "ai" || last.text != text) {
-                    composeLines.add(OrionChatLine(System.nanoTime(), kind, text))
+                    composeLines.add(OrionChatLine(System.nanoTime(), kind, text, createdAt = System.currentTimeMillis()))
                 }
                 streamingMessageId = null
                 streamingBuffer.setLength(0)
             } else {
                 val last = composeLines.lastOrNull()
-                if (last?.kind != kind || last.text != text) composeLines.add(OrionChatLine(System.nanoTime(), kind, text))
+                if (last?.kind != kind || last.text != text) composeLines.add(OrionChatLine(System.nanoTime(), kind, text, createdAt = System.currentTimeMillis()))
             }
             return
         }
@@ -2348,38 +2429,62 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
             if (id == null) {
                 val freshId = System.nanoTime()
                 streamingMessageId = freshId
-                composeLines.add(OrionChatLine(freshId, "ai", OrionChatText.tidy(streamingBuffer.toString())))
+                composeLines.add(OrionChatLine(freshId, "ai", OrionChatText.tidy(streamingBuffer.toString()), createdAt = System.currentTimeMillis()))
             } else {
                 val index = composeLines.indexOfFirst { it.id == id }
-                if (index >= 0) composeLines[index] = OrionChatLine(id, "ai", OrionChatText.tidy(streamingBuffer.toString()))
-                else composeLines.add(OrionChatLine(id, "ai", OrionChatText.tidy(streamingBuffer.toString())))
+                val existingTime = composeLines.getOrNull(index)?.createdAt ?: System.currentTimeMillis()
+                if (index >= 0) composeLines[index] = OrionChatLine(id, "ai", OrionChatText.tidy(streamingBuffer.toString()), createdAt = existingTime)
+                else composeLines.add(OrionChatLine(id, "ai", OrionChatText.tidy(streamingBuffer.toString()), createdAt = existingTime))
             }
         }
     }
 
+    override fun onChatAttached(messages: List<Pair<String, String>>): Boolean {
+        // Returning to chat must not replay the transcript into the lines already on screen:
+        // that duplicated every message. Rebuild only when the screen is behind or out of sync.
+        val visibleTurns = composeLines.count { it.kind == "me" || it.kind == "ai" }
+        if (messages.isEmpty() && composeLines.isEmpty()) return true
+        if (messages.isNotEmpty() && visibleTurns >= messages.size) return true
+        runOnUiThread { restoreTranscript(messages) }
+        return true
+    }
+
     override fun onTranscriptRestored(messages: List<Pair<String, String>>) {
-        runOnUiThread {
-            // Rebuild the entire visible timeline on session switches: never leave activity
-            // cards from the previous session attached to the newly restored transcript.
-            composeLines.clear()
-            composeAttachments.value = emptyList()
+        runOnUiThread { restoreTranscript(messages) }
+    }
+
+    private fun restoreTranscript(messages: List<Pair<String, String>>) {
+        // Rebuild the entire visible timeline on session switches: never leave activity
+        // cards from the previous session attached to the newly restored transcript.
+        composeLines.clear()
+        composeAttachments.value = emptyList()
+        composeActivityEvents.value = emptyList()
+        streamingMessageId = null
+        streamingBuffer.setLength(0)
+        composeConversationKey.value = composeConversationKey.value + 1
+        if (messages.isNotEmpty()) {
             val structured = runCatching { ChatHistoryStore.loadStructured(this@MainChatActivity) }.getOrDefault(emptyList())
             if (structured.isNotEmpty()) {
                 composeLines.addAll(structured)
             } else {
+                val now = System.currentTimeMillis()
                 messages.forEachIndexed { index, pair ->
                     val (kind, text) = pair
-                    composeLines.add(OrionChatLine(System.nanoTime() + index, kind, text))
+                    composeLines.add(OrionChatLine(System.nanoTime() + index, kind, text, createdAt = now + index))
                 }
             }
-            // Lifecycle events are stored separately from transcript messages. Reload them
-            // after the active-session pointer changes so restored chats show only their own events.
+        }
+        // Lifecycle events are stored separately from transcript messages. Reload them
+        // after the active-session pointer changes so restored chats show only their own events.
+        if (messages.isNotEmpty()) {
             val activeEvents = runCatching {
                 OrionConversationRepository.get(this@MainChatActivity).eventsForActive(this@MainChatActivity)
             }.getOrDefault(emptyList())
             onChatEvents(activeEvents)
+        } else {
             refreshChatAttachments()
         }
+        if (messages.isEmpty()) composeAttachments.value = emptyList()
     }
 
     override fun onChatEvents(events: List<OrionConversationRepository.ChatEvent>) {

@@ -127,7 +127,8 @@ internal fun OrionQuickBar(onEverything: () -> Unit, modifier: Modifier = Modifi
     Row(modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         (OrionQuickAccess.bar + OrionQuickAccess.Tile("all", "Everything", Icons.Rounded.Apps)).forEach { t ->
             Box(
-                Modifier.size(42.dp).clip(CircleShape).background(OrionUiPalette.panel).border(1.dp, OrionUiPalette.border, CircleShape)
+                Modifier.size(44.dp).clip(CircleShape).background(OrionUiPalette.panel)
+                    .border(1.dp, OrionUiPalette.border, CircleShape)
                     .semantics { contentDescription = t.title; role = Role.Button }
                     .clickable(role = Role.Button) { if (t.page != null) OrionPages.open(c, t.page) else onEverything() },
                 contentAlignment = Alignment.Center
@@ -141,24 +142,37 @@ internal fun OrionQuickBar(onEverything: () -> Unit, modifier: Modifier = Modifi
 internal fun OrionEverythingSheet(onDismiss: () -> Unit, onAction: (String) -> Unit) {
     val c = LocalContext.current
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).clip(RoundedCornerShape(18.dp)).background(OrionUiPalette.panel)
-            .border(1.dp, OrionUiPalette.border, RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState()).padding(14.dp),
+        Column(Modifier.fillMaxWidth().heightIn(max = 580.dp).clip(RoundedCornerShape(22.dp)).background(OrionUiPalette.panel)
+            .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(22.dp)).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("EVERYTHING", color = OrionUiPalette.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                    Text("Every Orion place and chat action", color = OrionUiPalette.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Text("Close", color = OrionUiPalette.muted, fontSize = 11.sp, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp))
+                        .clickable(role = Role.Button, onClick = onDismiss)
+                        .padding(horizontal = 10.dp, vertical = 11.dp))
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(OrionUiPalette.border))
             OrionQuickAccess.groups.forEach { g ->
-                Text(g.title, color = OrionUiPalette.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text(g.title, color = OrionUiPalette.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp,
+                    modifier = Modifier.padding(top = 2.dp))
                 g.tiles.chunked(4).forEach { rowTiles ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         rowTiles.forEach { t ->
                             Column(
-                                Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(OrionUiPalette.raised)
+                                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(OrionUiPalette.raised)
+                                    .border(1.dp, OrionUiPalette.border, RoundedCornerShape(14.dp))
                                     .semantics { contentDescription = t.title; role = Role.Button }
                                     .clickable(role = Role.Button) {
                                         onDismiss()
                                         if (t.page != null) OrionPages.open(c, t.page) else t.action?.let(onAction)
-                                    }.padding(vertical = 10.dp, horizontal = 4.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)
+                                    }.padding(vertical = 11.dp, horizontal = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(t.icon, null, tint = OrionUiPalette.text, modifier = Modifier.size(22.dp))
+                                Icon(t.icon, null, tint = OrionUiPalette.accent, modifier = Modifier.size(21.dp))
                                 Text(t.title, color = OrionUiPalette.secondaryText, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }

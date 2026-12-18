@@ -68,8 +68,8 @@ internal fun OrionPresenceStrip(line: String, busy: Boolean, onOpenWorld: () -> 
     }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(14.dp)).background(OrionUiPalette.raised)
-            .border(1.dp, OrionUiPalette.border, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp)).background(OrionUiPalette.panel)
+            .border(1.dp, OrionUiPalette.border, RoundedCornerShape(16.dp))
             .clickable(onClick = onOpenWorld).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {

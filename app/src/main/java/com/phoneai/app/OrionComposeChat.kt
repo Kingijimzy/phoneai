@@ -56,6 +56,10 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.TaskAlt
@@ -265,7 +269,15 @@ internal fun formatOrionMarkdown(source: String): AnnotatedString {
                 }
                 match.groups[5] != null -> {
                     out.append(match.groupValues[5])
-                    out.addStyle(androidx.compose.ui.text.SpanStyle(color = OrionUiPalette.secondaryText, fontWeight = FontWeight.Medium), start, out.length)
+                    out.addStyle(
+                        androidx.compose.ui.text.SpanStyle(
+                            color = OrionUiPalette.text,
+                            fontWeight = FontWeight.Medium,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            background = Color(0x1FFFFFFF)
+                        ),
+                        start, out.length
+                    )
                 }
                 match.groups[6] != null -> {
                     out.append(match.groupValues[6])
@@ -495,7 +507,9 @@ data class OrionChatLine(
     val text: String,
     val imageUri: Uri? = null,
     /** Typed at the message boundary; legacy rows are adapted once when restored. */
-    val content: OrionMessageContent = OrionMessageContent.fromLegacy(kind, text)
+    val content: OrionMessageContent = OrionMessageContent.fromLegacy(kind, text),
+    /** Epoch milliseconds for the small message time under a bubble. Zero means unknown (old saved rows). */
+    val createdAt: Long = 0L
 )
 
 @Composable
@@ -533,10 +547,13 @@ internal fun OrionComposeChatScreen(
     onMenuAction: (String) -> Unit,
     onStop: () -> Unit,
     onRetry: (String) -> Unit,
-    onEditSend: (String, String) -> Unit
+    onEditSend: (String, String) -> Unit,
+    conversationKey: Int = 0
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     var editingOriginal by rememberSaveable { mutableStateOf<String?>(null) }
+    var showSearch by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     val latestActivityEvent = activityEvents.maxByOrNull { it.timestampMs }
     val activeActivityEvent = activityEvents
         .filter { it.status == OrionActivityStatus.ACTIVE || it.status == OrionActivityStatus.WAITING }
@@ -554,6 +571,14 @@ internal fun OrionComposeChatScreen(
     val composerFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
+    // A new chat or a restored conversation starts from a clean composer, search bar and scroll position.
+    LaunchedEffect(conversationKey) {
+        draft = ""
+        editingOriginal = null
+        showSearch = false
+        searchQuery = ""
+        runCatching { listState.scrollToItem(0) }
+    }
     fun submitDraft() {
         if (listOf("think", "work", "act", "brows", "build", "draw", "run", "delegat").any { displayStatus.contains(it, true) }) {
             onStop()
@@ -626,7 +651,7 @@ internal fun OrionComposeChatScreen(
     // Opening a conversation must land on its end, not its start. The transcript can populate before the
     // LazyColumn has measured anything, so totalItemsCount is briefly 0 and a single attempt lands nowhere;
     // wait for a real layout before jumping, once, the first time this screen has lines to show.
-    var openedAtBottom by rememberSaveable { mutableStateOf(false) }
+    var openedAtBottom by rememberSaveable(conversationKey) { mutableStateOf(false) }
     LaunchedEffect(lines.isNotEmpty()) {
         if (openedAtBottom || lines.isEmpty()) return@LaunchedEffect
         openedAtBottom = true
@@ -663,24 +688,26 @@ internal fun OrionComposeChatScreen(
     val runningTitle = runSteps.lastOrNull { it.status == OrionRunLog.Status.RUNNING }?.title
     val pillText = OrionPanelText.statusLine(effectiveOrbMode, busy, runningTitle)
     val lastUserText = lines.lastOrNull { it.kind == "me" }?.text.orEmpty()
+    val modelShort = modelLabel.substringAfterLast('/').take(16).ifBlank { shownProvider }
+    val modelPillLabel = if (busy) "LIVE" else modelShort.ifBlank { "LIVE" }
     if (showEverything) OrionEverythingSheet(onDismiss = { showEverything = false }, onAction = { if (it == "history") onHistory() else onMenuAction(it) })
     if (showRunSheet) OrionRunSheet(onDismiss = { showRunSheet = false }, onResume = { onSend(it) }, events = activityEvents)
-    Column(Modifier.fillMaxSize().background(Color(0xFF000000)).imePadding()) {
-        // Top bar: back, title + live link count, LIVE (model) pill, Activity toggle, overflow.
-        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize().background(OrionUiPalette.background).imePadding()) {
+        // Top bar: back, title + live link count, model/status pill, Chat/Live toggle, overflow.
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(38.dp).clip(CircleShape)
+                Modifier.size(44.dp).clip(CircleShape)
                     .semantics { contentDescription = "Back"; role = Role.Button }.clickable(role = Role.Button, onClick = onBack),
                 contentAlignment = Alignment.Center
-            ) { Icon(Icons.Rounded.ArrowBack, null, tint = ChatCopy, modifier = Modifier.size(19.dp)) }
-            Spacer(Modifier.width(6.dp))
+            ) { Icon(Icons.Rounded.ArrowBack, null, tint = ChatCopy, modifier = Modifier.size(20.dp)) }
+            Spacer(Modifier.width(4.dp))
             Column(Modifier.weight(1f)) {
                 Text(chatTitle.ifBlank { "Orion" }, color = ChatCopy, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(OrionNodes.headline(linked), color = ChatMuted, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(
-                Modifier.clip(RoundedCornerShape(50)).background(Color(0x0FFFFFFF))
-                    .border(1.dp, if (providerReady) Color.Transparent else OrionUiPalette.warning, RoundedCornerShape(50))
+                Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(50)).background(OrionUiPalette.panel)
+                    .border(1.dp, if (providerReady) OrionUiPalette.border else OrionUiPalette.warning, RoundedCornerShape(50))
                     .clickable(role = Role.Button) { showModelSheet = true }
                     .semantics { contentDescription = "Choose model; $shownProvider $modelLabel"; role = Role.Button }
                     .padding(horizontal = 10.dp, vertical = 7.dp),
@@ -688,36 +715,73 @@ internal fun OrionComposeChatScreen(
             ) {
                 Box(Modifier.size(7.dp).clip(CircleShape).background(statusDotColor.copy(alpha = if (presenceActive) .5f + presenceAlpha * .5f else .9f)))
                 Spacer(Modifier.width(6.dp))
-                Text("LIVE", color = OrionUiPalette.secondaryText, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(modelPillLabel, color = OrionUiPalette.secondaryText, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp, maxLines = 1)
             }
             Spacer(Modifier.width(8.dp))
-            Text("Chat", color = ChatCopy, fontSize = 12.5.sp, fontWeight = FontWeight.Medium,
-                modifier = Modifier.pressScale(0.94f).clip(RoundedCornerShape(50))
-                    .clickable(role = Role.Button) { showTranscript = true }.padding(horizontal = 13.dp, vertical = 8.dp))
+            Row(
+                Modifier.clip(RoundedCornerShape(50)).background(OrionUiPalette.panel)
+                    .border(1.dp, OrionUiPalette.border, RoundedCornerShape(50)).padding(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TopBarTab("Chat", showTranscript) { showTranscript = true }
+                TopBarTab("Live", !showTranscript) { showTranscript = false }
+            }
             Box {
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape).semantics { contentDescription = "More options"; role = Role.Button }.clickable { menuExpanded = true },
+                    Modifier.size(44.dp).clip(CircleShape).semantics { contentDescription = "More options"; role = Role.Button }.clickable { menuExpanded = true },
                     contentAlignment = Alignment.Center
                 ) { Icon(Icons.Rounded.MoreVert, "More options", tint = ChatCopy, modifier = Modifier.size(19.dp)) }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }, modifier = Modifier.background(OrionUiPalette.panel)) {
-                    fun choose(action: String) {
-                        menuExpanded = false
-                        onMenuAction(action)
-                    }
+                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }, modifier = Modifier.background(OrionUiPalette.elevated)) {
                     @Composable fun item(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, danger: Boolean = false, onClick: () -> Unit) =
                         DropdownMenuItem(
                             text = { Text(label, color = if (danger) OrionUiPalette.danger else ChatCopy) },
                             leadingIcon = { Icon(icon, null, tint = if (danger) OrionUiPalette.danger else ChatMuted, modifier = Modifier.size(18.dp)) },
                             onClick = { menuExpanded = false; onClick() })
+                    item("Search chat", Icons.Rounded.Search) { showSearch = !showSearch; if (!showSearch) searchQuery = "" }
                     item(if (commandMode) "Talk mode" else "Command mode", Icons.Rounded.Bolt) { onModeChange(!commandMode) }
                     item("New chat", Icons.Rounded.Add) { onNewChat() }
                     item("History", Icons.Rounded.History) { onHistory() }
                     item("Rename", Icons.Rounded.Edit) { onMenuAction("rename_chat") }
+                    item("Share transcript", Icons.Rounded.Share) { onMenuAction("share_chat") }
                     item("Model", Icons.Rounded.Tune) { onMenuAction("model") }
+                    item("Command palette", Icons.Rounded.AutoAwesome) { onMenuAction("palette") }
+                    item("Keyboard", Icons.Rounded.Keyboard) { onMenuAction("keyboard") }
                     item("Live stage", Icons.Rounded.Waves) { showTranscript = false }
                     item("Everything", Icons.Rounded.Apps) { showEverything = true }
                     item("Clear chat", Icons.Rounded.Delete, danger = true) { onMenuAction("clear_chat") }
                 }
+            }
+        }
+        if (showTranscript && showSearch) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(14.dp)).background(OrionUiPalette.panel)
+                    .border(1.dp, OrionUiPalette.border, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Rounded.Search, null, tint = ChatMuted, modifier = Modifier.size(17.dp))
+                Box(Modifier.weight(1f).padding(vertical = 7.dp)) {
+                    if (searchQuery.isEmpty()) Text("Search this conversation", color = ChatMuted, fontSize = 13.sp)
+                    BasicTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = ChatCopy, fontSize = 13.sp),
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search messages in this chat" }
+                    )
+                }
+                if (searchQuery.isNotEmpty()) {
+                    Text("Clear", color = OrionUiPalette.secondaryText, fontSize = 11.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button) { searchQuery = "" }
+                            .padding(horizontal = 8.dp, vertical = 9.dp))
+                }
+                Text("Close", color = ChatMuted, fontSize = 11.sp,
+                    modifier = Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button) { showSearch = false; searchQuery = "" }
+                        .padding(horizontal = 8.dp, vertical = 9.dp))
             }
         }
 
@@ -736,14 +800,27 @@ internal fun OrionComposeChatScreen(
         } else {
             OrionPresenceStrip(line = pillText, busy = busy, onOpenWorld = { showWorld = true })
             OrionLiveMetricsBar()
-            val visibleLines = OrionChatFlood.fold(lines.filterNot(::isCompactExecutionNote))
+            val allVisibleLines = OrionChatFlood.fold(lines.filterNot(::isCompactExecutionNote))
+            val searchNeedle = searchQuery.trim().lowercase()
+            val searching = showSearch && searchNeedle.isNotEmpty()
+            val visibleLines = if (searching) allVisibleLines.filter { it.text.lowercase().contains(searchNeedle) } else allVisibleLines
             Box(Modifier.weight(1f).fillMaxWidth()) {
-            LazyColumn(
+            if (allVisibleLines.isEmpty() && !searching && !busy) {
+                // Empty conversation: offer a calm welcome and one-tap starters instead of a blank screen.
+                OrionWelcomeState(onPrompt = { prompt -> onSend(prompt) })
+            } else LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
                 state = listState,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 14.dp, bottom = 22.dp)
             ) {
+                if (visibleLines.isEmpty()) {
+                    item(key = "orion-empty-search") {
+                        Box(Modifier.fillMaxWidth().padding(vertical = 44.dp), contentAlignment = Alignment.Center) {
+                            Text(if (searching) "No messages match \"" + searchQuery.trim() + "\"" else "No messages yet", color = ChatMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
+                        }
+                    }
+                }
                 // Pictures come back after you leave and return: the stored copies are shown unless this session already shows them inline.
                 val pictures = if (lines.any { it.imageUri != null }) emptyList() else attachments.filter { OrionChatAttachmentPolicy.isImage(it) }.distinctBy { it.sha256.ifBlank { it.id } }
                 val pictureAnchors = OrionPicturePlacement.anchors(visibleLines.map { it.id }, visibleLines.map { it.kind == "me" }, pictures.map { it.createdAt })
@@ -753,7 +830,7 @@ internal fun OrionComposeChatScreen(
                         visibleLines.take(index).lastOrNull { it.kind == "me" }?.text
                     } else null
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.foundation.layout.Box(Modifier.orionEnter()) { ChatBubble(
+                    ChatBubble(
                         item = item,
                         onOpenBrowser = { url -> inlineBrowserUrl = url ?: "https://duckduckgo.com/" },
                         attachments = attachments,
@@ -768,7 +845,7 @@ internal fun OrionComposeChatScreen(
                             composerFocusRequester.requestFocus()
                             keyboardController?.show()
                         } else null
-                    ) }
+                    )
                     picturesByLine[index]?.let { OrionPictureStrip(it, onOpenAttachment) }
                     }
                 }
@@ -880,8 +957,8 @@ internal fun OrionComposeChatScreen(
             if (draft.isEmpty() && editingOriginal == null) OrionQuickBar(onEverything = { showEverything = true }, modifier = Modifier.padding(bottom = 8.dp))
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
-                    .background(Color(0xFF17171B))
-                    .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(26.dp)).padding(start = 7.dp, end = 7.dp, top = 7.dp, bottom = 7.dp),
+                    .background(OrionUiPalette.panel)
+                    .border(1.dp, OrionUiPalette.border, RoundedCornerShape(26.dp)).padding(start = 7.dp, end = 7.dp, top = 7.dp, bottom = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -1238,10 +1315,16 @@ internal fun OrionChatHistoryScreen(
                                 fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f))
-                            Text("Rename", color = OrionUiPalette.secondaryText, fontSize = 10.sp,
-                                modifier = Modifier.clickable { onRename(chat) }.padding(horizontal = 7.dp, vertical = 7.dp))
-                            Text("Delete", color = OrionUiPalette.muted, fontSize = 10.sp,
-                                modifier = Modifier.clickable { onDelete(chat) }.padding(start = 5.dp, end = 2.dp, top = 7.dp, bottom = 7.dp))
+                            Text("Rename", color = OrionUiPalette.secondaryText, fontSize = 10.sp, fontWeight = FontWeight.Medium,
+                                modifier = Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp))
+                                    .clickable(role = Role.Button) { onRename(chat) }
+                                    .semantics { contentDescription = "Rename conversation"; role = Role.Button }
+                                    .padding(horizontal = 8.dp, vertical = 12.dp))
+                            Text("Delete", color = OrionUiPalette.danger.copy(alpha = .85f), fontSize = 10.sp,
+                                modifier = Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp))
+                                    .clickable(role = Role.Button) { onDelete(chat) }
+                                    .semantics { contentDescription = "Delete conversation"; role = Role.Button }
+                                    .padding(horizontal = 8.dp, vertical = 12.dp))
                         }
                         Text(dateFormat.format(java.util.Date(chat.timestamp)) + "  ·  " +
                             chat.messages.size + " messages", color = OrionUiPalette.muted, fontSize = 10.sp)
@@ -1270,10 +1353,88 @@ private fun OrionPictureStrip(pictures: List<OrionChatAttachmentStore.Attachment
                 ImageThumbnail(
                     Uri.fromFile(OrionChatAttachmentStore.file(ctx, a)),
                     Modifier.size(width = 172.dp, height = 172.dp).clip(RoundedCornerShape(16.dp))
-                        .border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(16.dp))
+                        .border(1.dp, OrionUiPalette.border, RoundedCornerShape(16.dp))
                         .clickable { onOpenAttachment(a) }
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun TopBarTab(label: String, active: Boolean, onClick: () -> Unit) {
+    val fill by animateColorAsState(
+        targetValue = if (active) OrionUiPalette.elevated else Color.Transparent,
+        animationSpec = tween(180),
+        label = "topbar-tab-fill-" + label
+    )
+    val tint by animateColorAsState(
+        targetValue = if (active) OrionUiPalette.text else OrionUiPalette.muted,
+        animationSpec = tween(180),
+        label = "topbar-tab-tint-" + label
+    )
+    Box(
+        Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(50)).background(fill)
+            .clickable(role = Role.Button) { onClick() }
+            .semantics { contentDescription = label + " view"; role = Role.Button }
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = tint, fontSize = 10.5.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium)
+    }
+}
+
+private data class OrionStarter(val title: String, val detail: String, val prompt: String)
+
+/** Calm first-run state for an empty conversation: one clear welcome and a few one-tap starters. */
+@Composable
+private fun OrionWelcomeState(onPrompt: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val entityName = remember { Prefs.orionEntityName(ctx) }
+    val starters = remember {
+        listOf(
+            OrionStarter("Research", "Investigate a topic with sources", "Help me research a topic. Ask what topic I want to investigate."),
+            OrionStarter("Plan", "Turn a goal into clear steps", "Help me create a practical step-by-step plan. Ask what I want to achieve."),
+            OrionStarter("Explain", "Make a hard idea simple", "Explain a difficult idea with a practical example."),
+            OrionStarter("Phone action", "Open apps and run tasks on this phone", "Help me open an app or perform a phone action. Ask which app or action I want."),
+            OrionStarter("Memory", "Recall what you saved before", "Recall my saved memories and summarize the relevant entries."),
+            OrionStarter("Skills", "See what Orion can do", "List my registered Orion skills, show which are enabled, their purpose and allowed tools. Do not run a skill.")
+        )
+    }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(108.dp).clip(CircleShape).background(Brush.radialGradient(listOf(ChatMint.copy(alpha = .16f), Color.Transparent))))
+            OrionOrb(Modifier.size(78.dp), busy = false)
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(entityName.uppercase(), color = ChatMint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.2.sp)
+        Spacer(Modifier.height(8.dp))
+        Text("What shall we do today?", color = ChatCopy, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, lineHeight = 30.sp)
+        Spacer(Modifier.height(8.dp))
+        Text("Ask once. Orion can plan, use tools and bring the result back here.", color = ChatMuted, fontSize = 13.sp, lineHeight = 19.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(22.dp))
+        starters.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { starter ->
+                    Column(
+                        Modifier.weight(1f).heightIn(min = 82.dp).clip(RoundedCornerShape(16.dp))
+                            .background(OrionUiPalette.panel).border(1.dp, OrionUiPalette.border, RoundedCornerShape(16.dp))
+                            .clickable(role = Role.Button) { onPrompt(starter.prompt) }
+                            .semantics { contentDescription = "Start with " + starter.title; role = Role.Button }
+                            .padding(horizontal = 13.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(starter.title, color = ChatCopy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(starter.detail, color = ChatMuted, fontSize = 10.5.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
         }
     }
 }

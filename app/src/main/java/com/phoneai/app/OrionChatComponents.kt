@@ -112,31 +112,63 @@ private val ChatCopy = OrionUiPalette.text
 private val ChatMuted = OrionUiPalette.muted
 private val ChatHairline = OrionUiPalette.border
 
+/** Small LRU cache so scrolling or recomposing a picture does not decode the same bitmap again. */
+private object OrionImageThumbCache {
+    private val cache = object : android.util.LruCache<String, Bitmap>(24) {
+        override fun sizeOf(key: String, value: Bitmap): Int = 1
+    }
+    fun get(key: String): Bitmap? = cache.get(key)
+    fun put(key: String, bitmap: Bitmap) { if (bitmap.width > 0 && bitmap.height > 0) cache.put(key, bitmap) }
+}
+
+/**
+ * Decodes an image from a content URI, a file URI or a plain path, with a power-of-two sample
+ * so large photos never allocate a full-size bitmap. File paths are decoded directly so the
+ * stored chat attachment copies always render even after the original picker permission is gone.
+ */
+private fun loadOrionImageBitmap(context: android.content.Context, uri: Uri, maxDimension: Int = 1200): Bitmap? {
+    return try {
+        val path = if (uri.scheme == "file" || uri.scheme == null) uri.path else null
+        if (path != null) {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            BitmapFactory.decodeFile(path, BitmapFactory.Options().apply {
+                inSampleSize = orionImageSampleSize(bounds.outWidth, bounds.outHeight, maxDimension)
+            })
+        } else {
+            val resolver = context.contentResolver
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = orionImageSampleSize(bounds.outWidth, bounds.outHeight, maxDimension)
+            }
+            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        }
+    } catch (_: Exception) { null }
+}
+
 @Composable
-internal fun ImageThumbnail(uri: Uri, modifier: Modifier = Modifier) {
+internal fun ImageThumbnail(uri: Uri, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
     val context = LocalContext.current
-    val bitmap by produceState<Bitmap?>(initialValue = null, uri) {
-        value = withContext(Dispatchers.IO) {
-            try {
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                    val options = BitmapFactory.Options().apply {
-                        inSampleSize = orionImageSampleSize(bounds.outWidth, bounds.outHeight)
-                    }
-                    BitmapFactory.decodeStream(input, null, options)
-                }
-            } catch (_: Exception) { null }
+    val key = uri.toString()
+    val bitmap by produceState<Bitmap?>(initialValue = OrionImageThumbCache.get(key), key) {
+        if (value == null) {
+            val loaded = withContext(Dispatchers.IO) { loadOrionImageBitmap(context, uri) }
+            if (loaded != null) OrionImageThumbCache.put(key, loaded)
+            value = loaded
         }
     }
     Box(
-        modifier.clip(RoundedCornerShape(12.dp)).background(ChatPanelRaised)
-            .border(1.dp, ChatHairline, RoundedCornerShape(12.dp)),
+        modifier.clip(RoundedCornerShape(14.dp)).background(ChatPanelRaised)
+            .border(1.dp, ChatHairline, RoundedCornerShape(14.dp)),
         contentAlignment = Alignment.Center
     ) {
-        if (bitmap != null) {
-            Image(bitmap!!.asImageBitmap(), contentDescription = "Selected image preview",
-                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        val shown = bitmap
+        if (shown != null) {
+            Image(shown.asImageBitmap(), contentDescription = "Image preview",
+                modifier = Modifier.fillMaxSize(), contentScale = contentScale)
         } else {
             Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = "Image preview unavailable",
                 tint = ChatMuted, modifier = Modifier.size(24.dp))
@@ -382,29 +414,27 @@ internal fun ChatBubble(
     val replyType = if (mine) OrionReplyType.NORMAL else classifyOrionReply(item)
     val primaryBlock = item.content.blocks.firstOrNull()
     val clipboard = LocalClipboardManager.current
-    var actionsVisible by remember(item.id) { mutableStateOf(false) }
     var openBlock by remember(item.id) { mutableStateOf(false) }
-    // Only things that need attention stay boxed (approvals, files, images, diagrams, notes); ordinary replies flow as plain text.
-    val framed = !mine && replyType != OrionReplyType.NORMAL && (replyType == OrionReplyType.DIAGRAM ||
-        primaryBlock is OrionMessageBlock.Approval || primaryBlock is OrionMessageBlock.GeneratedFile || primaryBlock is OrionMessageBlock.Image || primaryBlock is OrionMessageBlock.Preview || primaryBlock is OrionMessageBlock.Chart)
+    // Only things that need attention stay boxed (approvals, files, diagrams, notes); ordinary replies,
+    // images, charts and page previews render their own card and never get a second outer frame.
+    val selfFramed = primaryBlock is OrionMessageBlock.Image || primaryBlock is OrionMessageBlock.Preview || primaryBlock is OrionMessageBlock.Chart
+    val framed = !mine && !selfFramed && replyType != OrionReplyType.NORMAL && (replyType == OrionReplyType.DIAGRAM ||
+        primaryBlock is OrionMessageBlock.Approval || primaryBlock is OrionMessageBlock.GeneratedFile)
     // Terminal runs are already a one-line chip; they get no second frame, header or ORION tag.
     val bare = note && item.content.blocks.isNotEmpty() && item.content.blocks.all { it is OrionMessageBlock.Terminal }
-    val collapsible = !mine && (framed || (note && !bare && !item.text.startsWith("[")))
-    AnimatedVisibility(
-        visible = true,
-        enter = fadeIn(animationSpec = tween(260)) +
-            slideInVertically(animationSpec = tween(260)) { it / 10 }
-    ) {
-        Column(
+    // Image, chart and page-preview notes carry their own card, so they need no outer box or header.
+    val boxedNote = note && !bare && !selfFramed
+    val collapsible = !mine && (framed || (boxedNote && !item.text.startsWith("[")))
+                    Column(
             Modifier.fillMaxWidth().animateContentSize(animationSpec = tween(180)),
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start
         ) {
             Column(
                 (if (mine) Modifier.widthIn(max = 320.dp) else Modifier.fillMaxWidth(if (note) 1f else .98f))
                     .then(
-                        if (mine || (note && !bare)) Modifier.clip(RoundedCornerShape(if (mine) 22.dp else 17.dp))
-                            .background(if (note) OrionUiPalette.panel else Color(0xFF1A1A1F))
-                            .border(1.dp, if (mine) Color(0x00000000) else Color(0x1FFFFFFF), RoundedCornerShape(17.dp))
+                        if (mine || boxedNote) Modifier.clip(RoundedCornerShape(if (mine) 22.dp else 17.dp))
+                            .background(if (note) OrionUiPalette.panel else OrionUiPalette.elevated)
+                            .border(1.dp, if (mine) Color(0x00000000) else OrionUiPalette.border, RoundedCornerShape(17.dp))
                         else if (framed) Modifier
                             .clip(RoundedCornerShape(16.dp))
                             .background(when (replyType) {
@@ -426,11 +456,11 @@ internal fun ChatBubble(
                         else Modifier
                     )
                     .padding(
-                        horizontal = if (mine || (note && !bare) || framed) 15.dp else 0.dp,
-                        vertical = if (mine || (note && !bare) || framed) 13.dp else 0.dp
+                        horizontal = if (mine || boxedNote || framed) 15.dp else 0.dp,
+                        vertical = if (mine || boxedNote || framed) 13.dp else 0.dp
                     )
             ) {
-                if ((note && !bare) || framed) {
+                if (boxedNote || framed) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(enabled = collapsible) { openBlock = !openBlock }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         if ((primaryBlock as? OrionMessageBlock.Terminal)?.state == "running") TaskGlyph(OrionTaskMotion.Kind.CODE)
                         Text(
@@ -484,7 +514,6 @@ internal fun ChatBubble(
                                             val url = formattedBlock.getStringAnnotations("URL", offset,
                                                 (offset + 1).coerceAtMost(formattedBlock.length)).firstOrNull()?.item
                                             if (url != null && (url.startsWith("https://") || url.startsWith("http://"))) onOpenBrowser(url)
-                                            else actionsVisible = !actionsVisible
                                         }
                                     )
                                 }
@@ -513,56 +542,71 @@ internal fun ChatBubble(
                                     val url = formatted.getStringAnnotations("URL", offset, (offset + 1).coerceAtMost(formatted.length)).firstOrNull()?.item
                                     if (url != null && (url.startsWith("https://") || url.startsWith("http://"))) {
                                         onOpenBrowser(url)
-                                    } else {
-                                        actionsVisible = !actionsVisible
                                     }
                                 }
                             )
-                        } else {
+                        } else if (item.text.isNotBlank() || item.imageUri == null) {
                             Text(
                                 text = AnnotatedString(item.text),
                                 color = if (note) ChatMuted else ChatCopy,
                                 fontSize = 14.sp,
                                 lineHeight = 22.sp,
                                 maxLines = if (collapsible && !openBlock) 3 else Int.MAX_VALUE,
-                                modifier = Modifier.clickable { if (collapsible) openBlock = !openBlock else actionsVisible = !actionsVisible }
+                                modifier = Modifier.clickable { if (collapsible) openBlock = !openBlock }
                             )
                         }
                     }
                 }
                 if (item.imageUri != null) {
-                    Spacer(Modifier.height(9.dp))
-                    ImageThumbnail(item.imageUri, Modifier.fillMaxWidth().height(190.dp))
+                    if (item.text.isNotBlank()) Spacer(Modifier.height(9.dp))
+                    ImageThumbnail(item.imageUri, Modifier.fillMaxWidth().height(if (item.text.isBlank()) 200.dp else 210.dp))
                 }
                 if (!mine && !note) OrionSourcesRow(item.text, onOpenBrowser)
                 if (!mine && !note) OrionArtifactCardRow(item.text)
-                AnimatedVisibility(visible = actionsVisible && !note, enter = fadeIn(tween(140)) + slideInVertically(tween(140)) { it / 3 }) {
+                if (!note) {
+                    // Always visible, quiet actions: users no longer have to discover that tapping text reveals them.
                     Row(
-                        Modifier.padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        Modifier.fillMaxWidth().padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Copy", color = ChatMuted, fontSize = 11.sp, modifier = Modifier.heightIn(min = 44.dp).clickable { clipboard.setText(AnnotatedString(item.text)); actionsVisible = false }
-                            .semantics { role = Role.Button; contentDescription = "Copy message" }
-                            .padding(horizontal = 8.dp, vertical = 10.dp))
-                        if (mine && onEdit != null) {
-                            Text("Edit & resend", color = ChatCopy, fontSize = 11.sp, modifier = Modifier.heightIn(min = 44.dp).clickable { actionsVisible = false; onEdit(item.text) }
-                                .semantics { role = Role.Button; contentDescription = "Edit and resend message" }
-                                .padding(horizontal = 8.dp, vertical = 10.dp))
+                        if (item.createdAt > 0L) {
+                            val time = remember(item.createdAt) {
+                                java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(item.createdAt))
+                            }
+                            Text(time, color = ChatMuted.copy(alpha = .7f), fontSize = 10.sp,
+                                modifier = Modifier.padding(start = if (mine) 0.dp else 2.dp, end = 6.dp))
+                        }
+                        Spacer(Modifier.weight(1f))
+                        if (item.text.isNotBlank()) {
+                            MessageAction("Copy", "Copy message") { clipboard.setText(AnnotatedString(item.text)) }
+                        }
+                        if (mine && onEdit != null && item.text.isNotBlank()) {
+                            MessageAction("Edit", "Edit and resend message") { onEdit(item.text) }
                         }
                         if (!mine && onRetry != null) {
-                            Text("Retry response", color = ChatCopy, fontSize = 11.sp, modifier = Modifier.heightIn(min = 44.dp).clickable { actionsVisible = false; onRetry() }
-                                .semantics { role = Role.Button; contentDescription = "Retry response" }
-                                .padding(horizontal = 8.dp, vertical = 10.dp))
+                            MessageAction("Retry", "Retry response") { onRetry() }
                         }
-                        Text("Hide", color = ChatMuted, fontSize = 11.sp, modifier = Modifier.heightIn(min = 44.dp).clickable { actionsVisible = false }
-                            .semantics { role = Role.Button; contentDescription = "Hide message actions" }
-                            .padding(horizontal = 8.dp, vertical = 10.dp))
                     }
                 }
             }
         }
-    }
+}
+
+@Composable
+private fun MessageAction(label: String, description: String, onClick: () -> Unit) {
+    Text(
+        label,
+        color = ChatMuted,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier
+            .heightIn(min = 40.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { role = Role.Button; contentDescription = description }
+            .padding(horizontal = 9.dp, vertical = 10.dp)
+    )
 }
 
 @Composable
@@ -1036,26 +1080,33 @@ private fun highlightCode(line: String): AnnotatedString = buildAnnotatedString 
 @Composable
 internal fun ImageResultCard(raw: String) {
     val lines = raw.lines()
-    val path = lines.getOrNull(1).orEmpty()
+    val path = lines.getOrNull(1).orEmpty().trim()
     val caption = lines.getOrNull(2).orEmpty()
     val context = LocalContext.current
-    val bitmap by produceState<Bitmap?>(initialValue = null, path) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(path, bounds)
-                BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = orionImageSampleSize(bounds.outWidth, bounds.outHeight) })
-            }.getOrNull()
+    val uri = remember(path) {
+        if (path.startsWith("file://") || path.startsWith("content://")) Uri.parse(path) else Uri.fromFile(java.io.File(path))
+    }
+    val bitmap by produceState<Bitmap?>(initialValue = OrionImageThumbCache.get(uri.toString()), path) {
+        if (value == null) {
+            val loaded = withContext(Dispatchers.IO) { loadOrionImageBitmap(context, uri, maxDimension = 1600) }
+            if (loaded != null) OrionImageThumbCache.put(uri.toString(), loaded)
+            value = loaded
         }
     }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(OrionUiPalette.panel).border(1.dp, OrionUiPalette.border, RoundedCornerShape(18.dp))) {
         val bmp = bitmap
         if (bmp != null) {
-            Image(bmp.asImageBitmap(), contentDescription = caption.ifBlank { "Image from Orion" }, modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+            Image(bmp.asImageBitmap(), contentDescription = caption.ifBlank { "Image from Orion" },
+                modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp), contentScale = ContentScale.Fit)
         } else {
-            Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) { Text(if (java.io.File(path).exists()) "Loading image…" else "Image file not found: ${path.substringAfterLast('/')}", color = ChatMuted, fontSize = 12.sp) }
+            Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
+                Text(if (java.io.File(path).exists() || path.startsWith("content://")) "Loading image…" else "Image file not found: ${path.substringAfterLast('/')}", color = ChatMuted, fontSize = 12.sp)
+            }
         }
-        if (caption.isNotBlank()) Text(caption, color = ChatMuted, fontSize = 11.sp, modifier = Modifier.padding(10.dp))
+        if (caption.isNotBlank()) {
+            Text(caption, color = ChatMuted, fontSize = 11.sp, lineHeight = 16.sp,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp))
+        }
     }
 }
 
@@ -1299,50 +1350,65 @@ internal fun OrionChatAttachmentCard(
         attachment.sizeBytes >= 1024L -> String.format(java.util.Locale.ROOT, "%.0f KB", attachment.sizeBytes / 1024f)
         else -> attachment.sizeBytes.toString() + " B"
     }
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+    val kindLabel = when (extension) {
+        "PDF" -> "PDF"
+        "DOCX", "DOC" -> "DOC"
+        "XLSX", "XLS", "CSV" -> "SHEET"
+        "PPTX", "PPT" -> "SLIDES"
+        "PNG", "JPG", "JPEG", "WEBP", "GIF" -> "IMAGE"
+        "TXT", "MD" -> "TEXT"
+        "JSON", "XML", "YAML", "YML" -> "DATA"
+        "KT", "JAVA", "PY", "JS", "TS", "SH" -> "CODE"
+        "ZIP", "TAR", "GZ" -> "ARCHIVE"
+        else -> "FILE"
+    }
+    val accent = when (kindLabel) {
+        "PDF", "DOC" -> Color(0xFFE6A8A8)
+        "SHEET" -> Color(0xFF9FC9AB)
+        "SLIDES" -> Color(0xFFE8C27A)
+        "IMAGE" -> Color(0xFFA9C3E6)
+        "CODE" -> Color(0xFFC7B3E8)
+        else -> ChatMint
+    }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
             .background(OrionUiPalette.panel)
-            .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(13.dp))
-            .padding(horizontal = 10.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .border(1.dp, OrionUiPalette.border, RoundedCornerShape(16.dp))
+            .padding(11.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        Box(
-            Modifier.size(42.dp).clip(RoundedCornerShape(10.dp))
-                .background(OrionUiPalette.raised)
-                .border(1.dp, OrionUiPalette.border, RoundedCornerShape(10.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                when (extension) {
-                    "PDF" -> "PDF"
-                    "DOCX", "DOC" -> "DOC"
-                    "XLSX", "XLS", "CSV" -> "XLS"
-                    "PPTX", "PPT" -> "PPT"
-                    "PNG", "JPG", "JPEG", "WEBP" -> "IMG"
-                    else -> "FILE"
-                },
-                color = OrionUiPalette.accent, fontSize = 9.sp, fontWeight = FontWeight.Bold
-            )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+            Box(
+                Modifier.size(46.dp).clip(RoundedCornerShape(12.dp))
+                    .background(OrionUiPalette.raised)
+                    .border(1.dp, accent.copy(alpha = .35f), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(kindLabel, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .4.sp, maxLines = 1)
+            }
+            Column(Modifier.weight(1f).heightIn(min = 44.dp).clickable(role = Role.Button) { onOpen(attachment) }
+                .semantics { contentDescription = "Open ${attachment.name}"; role = Role.Button }, verticalArrangement = Arrangement.Center) {
+                Text(attachment.name, color = OrionUiPalette.text, fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(extension + "  ·  " + sizeLabel, color = OrionUiPalette.muted, fontSize = 10.sp)
+            }
         }
-        Column(
-            Modifier.weight(1f).heightIn(min = 44.dp)
-                .clickable(role = Role.Button) { onOpen(attachment) }
-                .semantics { contentDescription = "Open ${attachment.name}"; role = Role.Button },
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(attachment.name, color = OrionUiPalette.text, fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(extension + " · " + sizeLabel, color = OrionUiPalette.muted, fontSize = 10.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp))
+                    .background(OrionUiPalette.raised).border(1.dp, OrionUiPalette.border, RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button) { onOpen(attachment) }
+                    .semantics { contentDescription = "Open ${attachment.name}"; role = Role.Button },
+                contentAlignment = Alignment.Center
+            ) { Text("OPEN", color = OrionUiPalette.text, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp) }
+            Box(
+                Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp))
+                    .background(OrionUiPalette.raised).border(1.dp, OrionUiPalette.border, RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button) { onShare(attachment) }
+                    .semantics { contentDescription = "Share ${attachment.name}"; role = Role.Button },
+                contentAlignment = Alignment.Center
+            ) { Text("SHARE", color = ChatMint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp) }
         }
-        Text("OPEN", color = OrionUiPalette.secondaryText, fontSize = 9.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { onOpen(attachment) }
-                .semantics { contentDescription = "Open ${attachment.name}"; role = Role.Button }
-                .padding(horizontal = 5.dp, vertical = 12.dp))
-        Text("SHARE", color = OrionUiPalette.accent, fontSize = 9.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { onShare(attachment) }
-                .semantics { contentDescription = "Share ${attachment.name}"; role = Role.Button }
-                .padding(horizontal = 5.dp, vertical = 12.dp))
     }
 }
 

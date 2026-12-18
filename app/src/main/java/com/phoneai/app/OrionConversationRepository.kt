@@ -761,7 +761,8 @@ class OrionConversationRepository private constructor(context: Context) :
                 val json = cursor.getString(2)
                 val content = json?.let { runCatching { OrionMessageContent.fromJson(it) }.getOrNull() }
                     ?: OrionMessageContent.fromLegacy(role, text)
-                result += OrionChatLine(cursor.getLong(3), role, text, content = content)
+                val created = cursor.getLong(3)
+                result += OrionChatLine(created, role, text, content = content, createdAt = created)
             }
         }
         return result

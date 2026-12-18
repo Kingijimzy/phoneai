@@ -163,6 +163,11 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         fun onAudioAmplitude(amplitude: Float) {}
         fun onSpeechWord() {}
         fun onTranscriptRestored(messages: List<Pair<String, String>>) {}
+        /**
+         * Called when a surface attaches. Return true when the listener rendered the current
+         * transcript itself; return false to receive the legacy one-message-at-a-time replay.
+         */
+        fun onChatAttached(messages: List<Pair<String, String>>): Boolean = false
         fun onChatEvents(events: List<OrionConversationRepository.ChatEvent>) {}
         /** Orion decided the request needs (or no longer needs) the tool agent; the UI should follow. */
         fun onModeSwitch(commandMode: Boolean) {}
@@ -931,10 +936,13 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             if (panel != null) closePanel(false)
             hideBubble()
             listener.onStatus(if (running) "Orion is working…" else "Ready when you are", currentMode())
-            if (transcript.isEmpty()) {
-                listener.onMessage("ai", "Hi. I’m Orion. What are we working on today?")
-            } else {
-                transcript.forEach { listener.onMessage(it.first, it.second) }
+            val handled = listener.onChatAttached(transcript.toList())
+            if (!handled) {
+                if (transcript.isEmpty()) {
+                    listener.onMessage("ai", "Hi. I’m Orion. What are we working on today?")
+                } else {
+                    transcript.forEach { listener.onMessage(it.first, it.second) }
+                }
             }
             listener.onChatEvents(activeChatEvents())
         }
@@ -956,13 +964,13 @@ class PhoneAiService : AccessibilityService(), AgentUi {
     /** Clears the active transcript and the in-memory agent chat context. */
     fun clearActiveConversation(): Boolean {
         if (running || imageAnalysisRunning) return false
-        val persisted = try {
-            getSharedPreferences("orion_chat_history", MODE_PRIVATE)
-                .edit().remove("active_transcript").commit()
-        } catch (_: Exception) { false }
-        if (!persisted) return false
         transcript.clear()
-        try { agent.resetConversationContext() } catch (_: Exception) { }
+        try {
+            ChatHistoryStore.clear(this)
+            agent.reset()
+        } catch (_: Exception) {
+            try { agent.resetConversationContext() } catch (_: Exception) { }
+        }
         main.post {
             mainChatListener?.onTranscriptRestored(emptyList())
             mainChatListener?.onStatus("Conversation cleared", currentMode())
@@ -1324,7 +1332,10 @@ class PhoneAiService : AccessibilityService(), AgentUi {
                 mainChatListener?.onMessage("ai", "Stop or finish the current task before starting a new chat.")
                 return@post
             }
-            ChatHistoryStore.archiveAndClearStructured(this, asStructuredLines(transcript))
+            ChatHistoryStore.archiveAndClearStructured(
+                this,
+                ChatHistoryStore.loadStructured(this).ifEmpty { asStructuredLines(transcript) }
+            )
             transcript.clear()
             agent.reset()
             mainChatListener?.onTranscriptRestored(emptyList())
@@ -1360,10 +1371,11 @@ class PhoneAiService : AccessibilityService(), AgentUi {
     fun resetMainChat() {
         main.post {
             if (!running) {
-                agent.reset()
                 ChatHistoryStore.archiveAndClearStructured(this, asStructuredLines(transcript))
                 transcript.clear()
-                mainChatListener?.onMessage("ai", "New conversation. What are we working on?")
+                agent.reset()
+                mainChatListener?.onTranscriptRestored(emptyList())
+                mainChatListener?.onStatus("New chat ready", OrbView.Mode.IDLE)
             }
         }
     }
