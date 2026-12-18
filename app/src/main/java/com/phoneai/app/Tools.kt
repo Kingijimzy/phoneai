@@ -1017,7 +1017,6 @@ class Tools(
     fun hub(a: org.json.JSONObject): String = OrionHub.run(svc, a)
     fun buildState(a: org.json.JSONObject): String = OrionBuildState.run(svc, a)
     fun character(a: org.json.JSONObject): String = OrionCharacterBus.tool(svc, a)
-    fun character(a: org.json.JSONObject): String = OrionCharacterBus.tool(svc, a)
     fun brain(a: org.json.JSONObject): String = OrionBrain.run(svc, a)
     fun mesh(a: org.json.JSONObject): String = OrionMeshLink.run(svc, a)
     fun plugin(a: org.json.JSONObject): String = OrionPlugins.execute(svc, a)
