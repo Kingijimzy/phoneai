@@ -1512,6 +1512,10 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                 if (content.isBlank()) {
                     throw AiException("${p.label}: model reached its output-token limit without producing readable text.")
                 }
+                if (continuationDepth >= 2 && vision) {
+                    // A reading of a picture that ran long is still a reading; losing it costs the whole image.
+                    return content + "\n\n(The vision model ran out of output space, so this reading may stop short.)"
+                }
                 if (continuationDepth >= 2) {
                     throw AiException("${p.label}: response still reached its output-token limit after two continuations. The partial answer was not accepted as complete.")
                 }

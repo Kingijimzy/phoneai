@@ -25,4 +25,10 @@ class OrionChatDedupTest {
         assertFalse(OrionChatDedup.sameAnswer("Yes.", "No."))
         assertFalse(OrionChatDedup.sameAnswer("", answer))
     }
+
+    @Test fun twoDifferentMessagesThatOnlyStartAlikeStaySeparate() {
+        val a = "Checked the workspace and the build folder. The APK is there and the install step passed on the first try."
+        val b = "Checked the workspace and the build folder. The save file is corrupt, so the game cannot load it at all."
+        assertFalse(OrionChatDedup.sameAnswer(a, b))
+    }
 }

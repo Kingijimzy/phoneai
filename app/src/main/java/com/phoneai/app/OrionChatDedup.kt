@@ -17,7 +17,7 @@ internal object OrionChatDedup {
         if (shorter < 40) return false
         var common = 0
         while (common < shorter && a[common] == b[common]) common++
-        if (common * 10 >= shorter * 6) return true
+        if (common * 10 >= shorter * 8) return true
         return shorter >= 60 && tokenSimilar(a, b)
     }
 

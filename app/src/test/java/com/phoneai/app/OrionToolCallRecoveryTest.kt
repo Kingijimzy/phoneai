@@ -55,4 +55,22 @@ class OrionToolCallRecoveryTest {
         assertEquals("python_exec", r.getString("tool"))
         assertTrue(r.getJSONObject("args").getString("code").contains("import os"))
     }
+
+    private val leak = "I'll inspect the workspace to find where the DLL stubs live.\n<|close|>think<|sep|><|open|>response<|sep|><|close|>response<|sep|><|open|>tools<|sep|><|open|>call tool="workspace_list" index="1"<|sep|><|open|>argument key="path" type="string"<|sep|>/workspace<|close|>argument<|close|>call<|sep|><|close|>tools<|sep|>"
+
+    @Test fun openCloseControlTokensBecomeARealToolCall() {
+        val step = OrionToolCallRecovery.recover(leak) { it == "workspace_list" }
+        assertNotNull(step)
+        assertEquals("workspace_list", step!!.getString("tool"))
+        assertEquals("/workspace", step.getJSONObject("args").getString("path"))
+        assertEquals("I'll inspect the workspace to find where the DLL stubs live.", step.getString("say"))
+    }
+
+    @Test fun controlTokensNeverReachTheChat() {
+        val parsed = AgentJson.parse(leak.replace("workspace_list", "no_such_tool_xyz"))
+        assertFalse(parsed.damaged)
+        assertEquals("I'll inspect the workspace to find where the DLL stubs live.", parsed.obj.getString("say"))
+        assertTrue(AgentJson.parse("<|close|>think<|sep|>").damaged)
+        assertTrue(OrionToolCallRecovery.shouldHoldFromChat("working <|open|>call", { false }))
+    }
 }
