@@ -75,6 +75,10 @@ internal object OrionAppearance {
     var fx by mutableStateOf(0.84f); private set
     var fy by mutableStateOf(0.74f); private set
     var frame by mutableStateOf("bust"); private set
+    /** Keep her on screen over other apps when Orion's own screens are closed. */
+    var floating by mutableStateOf(true); private set
+    /** Bumped when the model file changes so every view reloads it. */
+    var modelVersion by mutableStateOf(0); private set
 
     val frames = listOf("bust", "full", "face", "wide")
 
@@ -102,10 +106,38 @@ internal object OrionAppearance {
             fx = clampFraction(p.getFloat("fx", 0.84f))
             fy = clampFraction(p.getFloat("fy", 0.74f))
             frame = p.getString("frame", "bust")?.takeIf { it in frames } ?: "bust"
+            floating = p.getBoolean("float", true)
         }
     }
 
-    fun setCharacter(c: Context, on: Boolean) { ensure(c); character = on; prefs(c).edit().putBoolean("on", on).apply() }
+    fun setCharacter(c: Context, on: Boolean) { ensure(c); character = on; prefs(c).edit().putBoolean("on", on).apply(); OrionSystemOverlay.refresh() }
+    fun setFloating(c: Context, on: Boolean) { ensure(c); floating = on; prefs(c).edit().putBoolean("float", on).apply(); OrionSystemOverlay.refresh() }
+
+    private fun userModel(c: Context) = java.io.File(c.applicationContext.filesDir, "orion_character/user.vrm")
+    fun hasOwnModel(c: Context): Boolean = userModel(c).let { it.isFile && it.length() > 1024 }
+
+    /** Pure: null when the bytes look like a binary glTF/VRM file small enough to use, else why not. */
+    fun modelError(head: ByteArray, size: Long): String? = when {
+        size < 1024 -> "that file is too small to be a character model"
+        size > 60L * 1024 * 1024 -> "that model is over 60 MB; export it with smaller textures"
+        head.size < 12 || String(head, 0, 4, Charsets.ISO_8859_1) != "glTF" -> "that is not a .vrm file (it must be a binary glTF)"
+        else -> null
+    }
+
+    /** Copies a picked .vrm in as her body. Returns an error text or null. Runs off the main thread. */
+    fun importModel(c: Context, uri: android.net.Uri): String? = runCatching {
+        val app = c.applicationContext
+        val dir = java.io.File(app.filesDir, "orion_character").apply { mkdirs() }
+        val tmp = java.io.File(dir, "incoming.vrm")
+        app.contentResolver.openInputStream(uri)?.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } } ?: return@runCatching "could not open that file"
+        val head = ByteArray(12).also { b -> tmp.inputStream().use { it.read(b) } }
+        modelError(head, tmp.length())?.let { tmp.delete(); return@runCatching it }
+        if (!tmp.renameTo(userModel(app))) { userModel(app).delete(); tmp.renameTo(userModel(app)) }
+        modelVersion++; OrionSystemOverlay.rebuild()
+        null
+    }.getOrElse { "import failed: ${(it.message ?: it.javaClass.simpleName).take(100)}" }
+
+    fun useDefaultModel(c: Context) { userModel(c).delete(); modelVersion++; OrionSystemOverlay.rebuild() }
     fun toggle(c: Context) = setCharacter(c, !character.also { ensure(c) })
     fun setWidthLive(dp: Int) { widthDp = clampWidth(dp) }
     fun setPlaceLive(x: Float, y: Float) { fx = clampFraction(x); fy = clampFraction(y) }
@@ -221,6 +253,39 @@ internal object OrionCharacterBus {
     }
 
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    @Volatile private var lastHeardAt = 0L
+
+    /** While the person is talking she leans in and listens; partial words only keep that pose alive. */
+    fun hearing() {
+        if (!OrionAppearance.character || sinks.isEmpty()) return
+        val now = System.currentTimeMillis()
+        if (now - lastHeardAt < 2500L) return
+        lastHeardAt = now
+        play("listen", 3f)
+    }
+
+    /** What the person said: she reacts to their words the way a person listening would (a nod, then the feeling). */
+    fun heard(text: String) {
+        if (!OrionAppearance.character || sinks.isEmpty() || text.isBlank()) return
+        val f = OrionCharacterMind.read(text)
+        handler.post {
+            if (f.motion == null) { play("nod", 1.3f) }
+            else {
+                emit(JSONObject().put("a", "mood").put("v", f.mood).put("ttl", 8_000)); lastMood = f.mood
+                play(if (f.motion in setOf("laugh", "celebrate", "wave", "shy", "surprised", "worry", "sad", "shrug", "think", "nod")) f.motion else "nod", minOf(f.seconds, 3f))
+            }
+        }
+    }
+
+    /** What Orion is doing with his eyes: she glances at the screen when he looks at it, or toward the person for the camera. */
+    fun seeing(tool: String) {
+        if (!OrionAppearance.character || sinks.isEmpty()) return
+        val t = tool.lowercase()
+        when {
+            t.contains("camera") || t.contains("photo") || t.contains("selfie") -> { look(0f, 0.1f); mood("surprised", 2500) }
+            t.contains("screenshot") || t.contains("screen_read") || t.contains("read_screen") || t.contains("ocr") || t.contains("vision") || t.contains("look") -> { look(0f, -0.3f); mood("focused", 4000) }
+        }
+    }
 
     /** A choreography: [{play, seconds, mood, point:{x,y}, look:{x,y}, frame, say, sketch:[...], after:seconds}] run in order. */
     fun perform(c: Context, steps: JSONArray): String {
@@ -297,6 +362,9 @@ internal object OrionCharacterBus {
             "size" -> { OrionAppearance.setWidthLive(a.optInt("value", 150)); OrionAppearance.persist(c); "width ${OrionAppearance.widthDp} dp" }
             "move" -> { OrionAppearance.setPlaceLive(a.optDouble("x", 0.84).toFloat(), a.optDouble("y", 0.74).toFloat()); OrionAppearance.persist(c); "moved to (${OrionAppearance.fx}, ${OrionAppearance.fy}) of the screen" }
             "reset" -> { OrionAppearance.reset(c); "size and place reset" }
+            "float" -> { val on = a.optString("value", "on").lowercase() !in setOf("off", "false", "no", "0"); OrionAppearance.setFloating(c, on); if (on) "she floats over other apps while Orion's own screens are closed (needs the accessibility service on)" else "she stays inside Orion's screens" }
+            "model" -> if (a.optString("value") == "default") { OrionAppearance.useDefaultModel(c); "back to the default model" } else "the person picks their own .vrm from the chat menu (Use my own model); value=default returns to the bundled one. Now: ${if (OrionAppearance.hasOwnModel(c)) "their own model" else "default model"}"
+            "hear" -> { heard(a.optString("text", a.optString("value"))); "she listened and reacted" }
             "feel" -> { feel(a.optString("text", a.optString("value"))); "she read the words and reacted" }
             "perform" -> perform(c, a.optJSONArray("steps") ?: JSONArray())
             "sketch" -> {
@@ -316,7 +384,7 @@ internal object OrionCharacterBus {
             "list" -> "character ${if (OrionAppearance.character) "shown" else "hidden"}; frame ${OrionAppearance.frame}; width ${OrionAppearance.widthDp} dp at (${"%.2f".format(OrionAppearance.fx)}, ${"%.2f".format(OrionAppearance.fy)}). " +
                 "Motions: ${builtin.joinToString()}; authored: ${customNames(c).joinToString().ifBlank { "none" }}. Moods: ${moods.joinToString()}. Frames: ${OrionAppearance.frames.joinToString()}. " +
                 "Bones for animate: hips spine chest upperChest neck head leftShoulder rightShoulder leftUpperArm rightUpperArm leftLowerArm rightLowerArm leftHand rightHand leftUpperLeg rightUpperLeg leftLowerLeg rightLowerLeg leftFoot rightFoot; arms hang at -68/+68 on z; expressions: happy sad angry surprised relaxed."
-            else -> "error: action must be show, hide, mood, play, stop, react, feel, perform, sketch, look, point, frame, size, move, reset, animate or list"
+            else -> "error: action must be show, hide, mood, play, stop, react, feel, hear, perform, sketch, look, point, frame, size, move, reset, float, model, animate or list"
         }
     }
 }
@@ -426,10 +494,12 @@ internal fun OrionCharacterOverlay(mode: OrbView.Mode, speech: Float) {
                 .size(with(density) { w.toDp() }, with(density) { h.toDp() })
         ) {
             val holder = remember { arrayOfNulls<OrionCharacterView>(1) }
-            AndroidView(
-                factory = { c -> OrionCharacterView(c).also { holder[0] = it } },
-                modifier = Modifier.fillMaxSize()
-            )
+            androidx.compose.runtime.key(OrionAppearance.modelVersion) {
+                AndroidView(
+                    factory = { c -> OrionCharacterView(c).also { holder[0]?.release(); holder[0] = it } },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
             DisposableEffect(Unit) { onDispose { holder[0]?.release(); holder[0] = null } }
             Box(
                 Modifier.fillMaxSize()

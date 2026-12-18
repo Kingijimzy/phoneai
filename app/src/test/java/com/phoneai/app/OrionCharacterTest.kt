@@ -57,4 +57,25 @@ class OrionCharacterTest {
         assertEquals(1f, OrionSketch.alpha(r, 2000L), 0.001f)
         assertEquals(0f, OrionSketch.alpha(r, 90_000L), 0.001f)
     }
+
+    @Test fun modelFileChecks() {
+        val glb = "glTF".toByteArray(Charsets.ISO_8859_1) + ByteArray(8)
+        assertEquals(null, OrionAppearance.modelError(glb, 5_000_000L))
+        assertTrue(OrionAppearance.modelError(glb, 100L)!!.contains("too small"))
+        assertTrue(OrionAppearance.modelError(glb, 80L * 1024 * 1024)!!.contains("60 MB"))
+        assertTrue(OrionAppearance.modelError("PK\u0003\u0004".toByteArray(Charsets.ISO_8859_1) + ByteArray(8), 5_000_000L)!!.contains("not a .vrm"))
+    }
+
+    @Test fun systemOverlayShowsOnlyWhenOrionIsClosed() {
+        assertTrue(OrionSystemOverlay.shouldShow(true, true, false))
+        assertTrue(!OrionSystemOverlay.shouldShow(true, true, true))
+        assertTrue(!OrionSystemOverlay.shouldShow(false, true, false))
+        assertTrue(!OrionSystemOverlay.shouldShow(true, false, false))
+    }
+
+    @Test fun overlayWindowStaysOnScreen() {
+        assertEquals(0 to 0, OrionSystemOverlay.topLeft(0.05f, 0.05f, 400, 500, 1080, 2400))
+        assertEquals(680 to 1900, OrionSystemOverlay.topLeft(0.95f, 0.95f, 400, 500, 1080, 2400))
+        assertEquals(340 to 950, OrionSystemOverlay.topLeft(0.5f, 0.5f, 400, 500, 1080, 2400))
+    }
 }

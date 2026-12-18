@@ -54,6 +54,7 @@ internal object OrionSpeechTextPolicy {
             .take(12_000)
     }
 
+    private val emoji = Regex("[\\p{So}\\p{Sk}\\u200D\\uFE0F]+")
     private val hash = Regex("(?i)\\b(?:sha-?\\d*[: ]*)?[0-9a-f]{12,}(?:\u2026|\\.\\.\\.)?")
     private val path = Regex("(?<![\\w])/?(?:[\\w.-]+/){2,}[\\w.-]*")
     private val clock = Regex("\\b\\d{1,2}:\\d{2}:\\d{2}\\b")
@@ -63,6 +64,7 @@ internal object OrionSpeechTextPolicy {
     fun spoken(input: String, maxSentences: Int = 400, maxChars: Int = OrionVoiceOutputPolicy.SPOKEN_MAX_CHARS): String {
         val withoutTables = input.lineSequence().filterNot { it.trim().startsWith("|") }.joinToString("\n")
         var t = prepare(withoutTables)
+        t = emoji.replace(t, " ")
         t = hash.replace(t, " "); t = path.replace(t, "the file"); t = clock.replace(t, " "); t = numberRun.replace(t, " ")
         t = t.replace(Regex("\\s+"), " ").replace(Regex("\\s+([,.;:!?])"), "$1").trim()
         val sentences = Regex("(?<=[.!?])\\s+").split(t).filter { it.isNotBlank() }

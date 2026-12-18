@@ -585,6 +585,15 @@ internal fun OrionComposeChatScreen(
     var showModelSheet by remember { mutableStateOf(false) }
     var sheetTick by remember { mutableStateOf(0) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    val modelPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) Thread {
+            val err = OrionAppearance.importModel(ctx, uri)
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                if (err == null) OrionAppearance.setCharacter(ctx, true)
+                android.widget.Toast.makeText(ctx, err ?: "Your character model is loaded", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }.start()
+    }
     val shownProvider = remember(sheetTick, providerLabel) { if (sheetTick == 0) providerLabel else Prefs.provider(ctx, false).label }
     if (showModelSheet) OrionModelSheet(onDismiss = { showModelSheet = false }, onNeedKey = onProviderClick, onChanged = { sheetTick++ })
     var inlineBrowserUrl by rememberSaveable { mutableStateOf<String?>(null) }
@@ -785,6 +794,9 @@ internal fun OrionComposeChatScreen(
                     item("Model", Icons.Rounded.Tune) { onMenuAction("model") }
                     item("Theme", Icons.Rounded.Bolt) { onMenuAction("theme") }
                     item(if (OrionAppearance.character) "Show the orb" else "Show the character", Icons.Rounded.Bolt) { OrionAppearance.toggle(ctx) }
+                    item(if (OrionAppearance.floating) "Keep her inside Orion" else "Let her float over apps", Icons.Rounded.Bolt) { OrionAppearance.setFloating(ctx, !OrionAppearance.floating) }
+                    item("Use my own model (.vrm)", Icons.Rounded.Bolt) { modelPicker.launch(arrayOf("*/*")) }
+                    if (OrionAppearance.hasOwnModel(ctx)) item("Back to the default model", Icons.Rounded.Bolt) { OrionAppearance.useDefaultModel(ctx) }
                     item("Everything", Icons.Rounded.Apps) { showEverything = true }
                     item("Clear chat", Icons.Rounded.Delete, danger = true) { onMenuAction("clear_chat") }
                 }

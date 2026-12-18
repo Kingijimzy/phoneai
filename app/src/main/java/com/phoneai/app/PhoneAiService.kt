@@ -231,6 +231,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         OrionInbox.ctx = applicationContext
         super.onServiceConnected()
         instance = this
+        runCatching { OrionSystemOverlay.install(this) }
         OrionOwnLog.attach(this)
         TelegramListenerService.ensureRunning(this)
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
@@ -339,6 +340,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         closePanel(false)
         hideBubble()
         hideStrip()
+        runCatching { OrionSystemOverlay.uninstall() }
         if (instance === this) instance = null
         super.onDestroy()
     }

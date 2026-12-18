@@ -856,13 +856,14 @@ class Voice(private val ctx: Context) {
                 val t = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                 cleanup()
                 onLevel?.invoke(0f)
+                if (!t.isNullOrBlank()) runCatching { OrionCharacterBus.heard(t) }
                 onText(t)
             }
 
             override fun onPartialResults(partialResults: Bundle?) {
                 if (my != gen) return
                 val t = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (t != null) onPartial(t)
+                if (t != null) { runCatching { OrionCharacterBus.hearing() }; onPartial(t) }
             }
         })
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)

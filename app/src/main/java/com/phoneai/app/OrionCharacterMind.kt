@@ -47,7 +47,7 @@ internal object OrionSketch {
     data class Result(val strokes: List<Stroke>, val labels: List<Label>, val startedAt: Long, val holdMs: Long)
     val current: Result get() = state.value
 
-    fun clear() { state.value = Result(emptyList(), emptyList(), 0L, 0L) }
+    fun clear() { state.value = Result(emptyList(), emptyList(), 0L, 0L); runCatching { OrionSystemOverlay.sketchChanged() } }
 
     private fun f(v: Double) = v.toFloat().coerceIn(0f, 1f)
     private fun color(s: String, fallback: Long): Long =
@@ -85,6 +85,7 @@ internal object OrionSketch {
             }
         }
         state.value = Result(strokes, labels, now, holdMs.coerceIn(2000L, 60_000L))
+        runCatching { OrionSystemOverlay.sketchChanged() }
         return null
     }
 
