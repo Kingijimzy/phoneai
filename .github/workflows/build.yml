@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main, feature/phoneai-integrated-character-agent, freebuff/0e7dc651ac2bd5b9a40e6bb0]
+    branches: [main, feature/phoneai-integrated-character-agent]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
