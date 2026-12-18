@@ -56,7 +56,8 @@ class OrionToolCallRecoveryTest {
         assertTrue(r.getJSONObject("args").getString("code").contains("import os"))
     }
 
-    private val leak = "I'll inspect the workspace to find where the DLL stubs live.\n<|close|>think<|sep|><|open|>response<|sep|><|close|>response<|sep|><|open|>tools<|sep|><|open|>call tool="workspace_list" index="1"<|sep|><|open|>argument key="path" type="string"<|sep|>/workspace<|close|>argument<|close|>call<|sep|><|close|>tools<|sep|>"
+    private val leak = """I'll inspect the workspace to find where the DLL stubs live.
+<|close|>think<|sep|><|open|>response<|sep|><|close|>response<|sep|><|open|>tools<|sep|><|open|>call tool="workspace_list" index="1"<|sep|><|open|>argument key="path" type="string"<|sep|>/workspace<|close|>argument<|close|>call<|sep|><|close|>tools<|sep|>"""
 
     @Test fun openCloseControlTokensBecomeARealToolCall() {
         val step = OrionToolCallRecovery.recover(leak) { it == "workspace_list" }
