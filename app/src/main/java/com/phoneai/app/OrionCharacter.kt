@@ -252,7 +252,7 @@ internal object OrionCharacterBus {
         play(f.motion, f.seconds)
     }
 
-    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val handler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
     @Volatile private var lastHeardAt = 0L
 
     /** While the person is talking she leans in and listens; partial words only keep that pose alive. */
