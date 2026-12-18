@@ -254,6 +254,8 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             mainChatListener?.onAudioLevel(l)
         }
         voice.onAudioAmplitude = { amplitude ->
+            // Straight from the voice to her mouth, so she speaks with Orion even when none of his screens is open.
+            runCatching { OrionCharacterBus.mouth(amplitude) }
             for (o in orbs()) o.speechAmplitude = amplitude
             mainChatListener?.onAudioAmplitude(amplitude)
         }
@@ -817,9 +819,15 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         l.await(2, TimeUnit.SECONDS)
     }
 
+    /** While the character floats over other apps she is the floating orb, so the orb steps aside. */
+    @Volatile private var characterCoversBubble = false
+    internal fun characterFloating(on: Boolean) { main.post { characterCoversBubble = on; bubble?.visibility = if (on) View.GONE else View.VISIBLE } }
+    internal fun openPanelFromCharacter() { main.post { openPanel() } }
+    internal fun listenFromCharacter() { main.post { quickListen() } }
+
     private fun setOverlaysVisible(visible: Boolean) {
         val vis = if (visible) View.VISIBLE else View.INVISIBLE
-        bubble?.visibility = vis
+        bubble?.visibility = if (characterCoversBubble) View.GONE else vis
         panel?.visibility = vis
         strip?.visibility = vis
         confirmView?.visibility = vis
@@ -841,6 +849,8 @@ class PhoneAiService : AccessibilityService(), AgentUi {
                 else -> OrbView.Mode.IDLE
             }
             for (o in orbs()) o.mode = m
+            // The character follows what Orion is doing even when none of his own screens is open.
+            runCatching { OrionCharacterBus.state(m) }
             mainChatListener?.onStatus(
                 when (m) {
                     OrbView.Mode.IDLE -> "Ready when you are"
@@ -884,6 +894,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         makeDraggable(b, lp, { openPanel() }, { quickListen() })
         wm.addView(b, lp)
         bubble = b
+        if (characterCoversBubble) b.visibility = View.GONE
         refreshMode()
     }
 

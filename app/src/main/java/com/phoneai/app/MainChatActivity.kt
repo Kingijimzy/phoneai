@@ -2268,6 +2268,8 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
     private fun addMessage(kind: String, rawText: String) {
         val text = if (kind == "ai") OrionChatText.tidy(rawText) else rawText
         if (composeChatActive) {
+            // She reacts to every message in the chat, spoken or not (the bus ignores a repeat of the same words).
+            runCatching { if (kind == "ai") OrionCharacterBus.feel(text.take(600)) else if (kind == "me") OrionCharacterBus.heard(text.take(300)) }
             val draftId = streamingMessageId
             if (kind == "ai" && draftId != null) {
                 val index = composeLines.indexOfFirst { it.id == draftId }

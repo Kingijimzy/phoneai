@@ -27,7 +27,7 @@ class OrionCharacterTest {
     }
 
     @Test fun sizeAndPlaceStayOnScreen() {
-        assertEquals(90, OrionAppearance.clampWidth(10)); assertEquals(340, OrionAppearance.clampWidth(900))
+        assertEquals(48, OrionAppearance.clampWidth(10)); assertEquals(800, OrionAppearance.clampWidth(9000))
         assertEquals(0.05f, OrionAppearance.clampFraction(-2f), 0.0001f)
     }
 
@@ -77,5 +77,24 @@ class OrionCharacterTest {
         assertEquals(0 to 0, OrionSystemOverlay.topLeft(0.05f, 0.05f, 400, 500, 1080, 2400))
         assertEquals(680 to 1900, OrionSystemOverlay.topLeft(0.95f, 0.95f, 400, 500, 1080, 2400))
         assertEquals(340 to 950, OrionSystemOverlay.topLeft(0.5f, 0.5f, 400, 500, 1080, 2400))
+    }
+
+    @Test fun sizeAndFramingNeverCropHerAndCapAtTheScreen() {
+        assertEquals(1080, OrionAppearance.widthPx(800, 2.75f, 1080))
+        assertEquals(132, OrionAppearance.widthPx(48, 2.75f, 1080))
+        assertTrue(OrionAppearance.aspect("full") > OrionAppearance.aspect("bust"))
+        assertEquals(1.0f, OrionAppearance.aspect("face"), 0.001f)
+    }
+
+    @Test fun directorKeepsOnlyKnownMotionsAndMoods() {
+        val p = OrionCharacterDirector.parse("sure! {\"mood\":\"Joyful\",\"steps\":[{\"play\":\"laugh\",\"seconds\":9},{\"play\":\"moonwalk\",\"seconds\":2},{\"play\":\"nod\"}]} done")!!
+        assertEquals("joyful", p.getString("mood"))
+        val steps = p.getJSONArray("steps")
+        assertEquals(2, steps.length())
+        assertEquals(5.0, steps.getJSONObject(0).getDouble("seconds"), 0.001)
+        assertEquals("nod", steps.getJSONObject(1).getString("play"))
+        assertEquals(null, OrionCharacterDirector.parse("no json here"))
+        assertEquals(null, OrionCharacterDirector.parse("{\"mood\":\"happy\",\"steps\":[{\"play\":\"moonwalk\"}]}"))
+        assertEquals("neutral", OrionCharacterDirector.parse("{\"mood\":\"furious\",\"steps\":[{\"play\":\"sway\"}]}")!!.getString("mood"))
     }
 }

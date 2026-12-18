@@ -1386,9 +1386,9 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             val stepId = OrionRunLog.begin(name, args)
             OrionProgress.bind(stepId)
             val t0 = System.currentTimeMillis()
-            runCatching { OrionCharacterBus.seeing(name) }
+            runCatching { OrionCharacterBus.activity(name) }
             return try {
-                dispatchNativeToolInner(name, args).also { OrionRunLog.finish(stepId, it, OrionReflexion.looksFailed(it)); OrionForesight.record(svc, if (OrionForgedTools.isForged(calledName)) calledName else name, forecast?.level ?: OrionForesight.Level.OK, it, System.currentTimeMillis() - t0) }
+                dispatchNativeToolInner(name, args).also { OrionRunLog.finish(stepId, it, OrionReflexion.looksFailed(it)); runCatching { OrionCharacterBus.toolDone(OrionReflexion.looksFailed(it)) }; OrionForesight.record(svc, if (OrionForgedTools.isForged(calledName)) calledName else name, forecast?.level ?: OrionForesight.Level.OK, it, System.currentTimeMillis() - t0) }
                     .also { r -> runCatching { OrionActionLedger.afterCall(svc, calledName, name, args, r) } }
                     .also { r -> runCatching { OrionRouteMemory.step(name, args, OrionReflexion.looksFailed(r)) } }
                     .also { runCatching { OrionDelegation.noteCall(name) } }

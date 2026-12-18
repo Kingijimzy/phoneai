@@ -27,8 +27,11 @@ const CLIPS = {
   idle: (t) => ({
     bones: {
       chest: [Math.sin(t * 1.5) * 1.2, 0, 0], spine: [Math.sin(t * 1.5 + 0.4) * 0.8, noise(t, 1) * 1.5, 0],
-      hips: [0, 0, Math.sin(t * 0.5) * 1.4],
-      leftUpperArm: [Math.sin(t * 1.5) * 1.2, 0, 0], rightUpperArm: [Math.sin(t * 1.5 + 0.3) * 1.2, 0, 0],
+      hips: [0, noise(t * 0.3, 9) * 2.2, Math.sin(t * 0.5) * 1.8], neck: [noise(t * 0.4, 5) * 1.5, noise(t * 0.35, 6) * 3, 0],
+      head: [noise(t * 0.45, 7) * 2, noise(t * 0.3, 8) * 4, noise(t * 0.5, 2) * 1.5],
+      leftShoulder: [0, 0, Math.sin(t * 1.5) * 0.8], rightShoulder: [0, 0, -Math.sin(t * 1.5 + 0.3) * 0.8],
+      leftUpperArm: [Math.sin(t * 1.5) * 1.2, noise(t * 0.5, 3) * 2, noise(t * 0.4, 4) * 1.5], rightUpperArm: [Math.sin(t * 1.5 + 0.3) * 1.2, -noise(t * 0.5, 5) * 2, -noise(t * 0.4, 6) * 1.5],
+      leftLowerArm: [0, noise(t * 0.6, 1) * 3, 0], rightLowerArm: [0, noise(t * 0.6, 2) * 3, 0],
     }, hipsY: Math.sin(t * 1.5) * 0.002,
   }),
   talk: (t) => {
@@ -50,7 +53,7 @@ const CLIPS = {
   think: (t) => ({
     bones: {
       head: [-4, 9 + Math.sin(t * 0.5) * 3, -7], neck: [0, 5, -3], spine: [0, 3, 0],
-      rightUpperArm: [-58, 24, -48], rightLowerArm: [0, 112, 0], rightHand: [0, 0, 20],
+      rightUpperArm: [-30, 30, -62], rightLowerArm: [0, 104, 0], rightHand: [0, 0, 10],
       leftUpperArm: [-15, -10, 14], leftLowerArm: [0, -58, 0],
       chest: [Math.sin(t * 1.5) * 1, 0, 0],
     }, hipsY: 0, expr: { relaxed: 0.2 }, look: [-0.5, 0.6],
@@ -83,7 +86,7 @@ const CLIPS = {
     const w = Math.sin(t * 9) * 22; /* forearm sweep below */
     return {
       bones: {
-        rightUpperArm: [-70, 0, -52], rightLowerArm: [w * 0.9, 8, 0], rightHand: [0, 0, w * 0.5], head: [0, -5, -4], spine: [0, -3, 0],
+        rightUpperArm: [-70, 18, -60], rightLowerArm: [w * 0.9, 8, 0], rightHand: [0, 0, w * 0.5], head: [0, -5, -4], spine: [0, -3, 0],
       }, hipsY: 0, expr: { happy: 0.6 }, look: [0.2, 0.1],
     };
   },
@@ -91,7 +94,7 @@ const CLIPS = {
     const up = Math.abs(Math.sin(t * 5));
     return {
       bones: {
-        leftUpperArm: [0, 0, 150 + Math.sin(t * 10) * 8 - 0], rightUpperArm: [0, 0, -150 - Math.sin(t * 10) * 8],
+        leftUpperArm: [0, -14, 150 + Math.sin(t * 10) * 8], rightUpperArm: [0, 14, -150 - Math.sin(t * 10) * 8],
         leftLowerArm: [0, -10, 0], rightLowerArm: [0, 10, 0], head: [-8, 0, Math.sin(t * 5) * 6], spine: [-4, 0, 0],
         leftUpperLeg: [-up * 14, 0, 0], rightUpperLeg: [-up * 14, 0, 0], leftLowerLeg: [up * 22, 0, 0], rightLowerLeg: [up * 22, 0, 0],
       }, hipsY: up * 0.1, expr: { happy: 1 },
@@ -112,10 +115,22 @@ const CLIPS = {
     return {
       bones: {
         hips: [0, 0, s * 12], spine: [0, s * 8, -s * 4], head: [0, -s * 14, s * 5],
-        leftUpperArm: [0, 0, 120 + c * 25], rightUpperArm: [0, 0, -120 + c * 25], leftLowerArm: [0, -20 - s * 25, 0], rightLowerArm: [0, 20 - s * 25, 0],
+        leftUpperArm: [0, -14, 120 + c * 25], rightUpperArm: [0, 14, -120 + c * 25], leftLowerArm: [0, -20 - s * 25, 0], rightLowerArm: [0, 20 - s * 25, 0],
         leftUpperLeg: [-4, 0, 6 + s * 6], rightUpperLeg: [-4, 0, -6 + s * 6], leftLowerLeg: [b * 12, 0, 0], rightLowerLeg: [b * 12, 0, 0],
       }, hipsY: -b * 0.03, expr: { happy: 0.8 },
     };
+  },
+  hair: (t) => {
+    const k = smooth(clamp(t / 0.7, 0, 1)), s = Math.sin(t * 3) * 4 * k;
+    return { bones: { rightUpperArm: [-20 * k, 4 * k, -140 * k], rightLowerArm: [0, 125 * k, 0], rightHand: [s, 0, 10 * k], head: [0, 6 * k, -6 * k], neck: [0, 2 * k, 0] }, hipsY: 0, expr: { happy: 0.25 * k }, look: [0.3, 0.2] };
+  },
+  glance: (t) => {
+    const k = Math.sin(clamp(t / 2.4, 0, 1) * Math.PI);
+    return { bones: { head: [-2 * k, 16 * k, 0], neck: [0, 8 * k, 0], spine: [0, 4 * k, 0] }, hipsY: 0, look: [0.7 * k, 0.1 * k] };
+  },
+  sway: (t) => {
+    const k = Math.sin(clamp(t / 3, 0, 1) * Math.PI), s = Math.sin(t * 2.2);
+    return { bones: { hips: [0, s * 6 * k, s * 5 * k], spine: [0, -s * 4 * k, 0], head: [0, -s * 5 * k, s * 3 * k], leftUpperArm: [0, 0, s * 3 * k], rightUpperArm: [0, 0, s * 3 * k] }, hipsY: 0, expr: { relaxed: 0.2 * k } };
   },
   shy: (t) => ({
     bones: {
@@ -156,13 +171,13 @@ const CLIPS = {
   cheer: (t) => {
     const k = Math.abs(Math.sin(t * 4));
     return {
-      bones: { rightUpperArm: [0, 0, -140], rightLowerArm: [0, 30 + k * 12, 0], head: [-6, 0, -4], spine: [0, -4, 0], leftUpperArm: [0, 0, -66], },
+      bones: { rightUpperArm: [0, 14, -140], rightLowerArm: [0, 30 + k * 12, 0], head: [-6, 0, -4], spine: [0, -4, 0], leftUpperArm: [0, -6, -66], },
       hipsY: k * 0.04, expr: { happy: 1 },
     };
   },
 };
 const LOOPING = new Set(['idle', 'talk', 'listen', 'think', 'work', 'wait', 'worry', 'dance', 'dance2', 'shy', 'sad', 'celebrate', 'cheer', 'wave']);
-const DURATION = { laugh: 2.6, shrug: 1.6, nod: 1.4, shake: 1.4, bow: 2.4, surprised: 1.6, wave: 3.2, celebrate: 4.5, cheer: 3.5, shy: 3.5, dance: 9, dance2: 9 };
+const DURATION = { hair: 3.2, glance: 2.4, sway: 3, laugh: 2.6, shrug: 1.6, nod: 1.4, shake: 1.4, bow: 2.4, surprised: 1.6, wave: 3.2, celebrate: 4.5, cheer: 3.5, shy: 3.5, dance: 9, dance2: 9 };
 
 const MODE_CLIP = { idle: 'idle', listening: 'listen', thinking: 'think', speaking: 'talk', acting: 'work', waiting: 'wait', error: 'worry' };
 const MODE_EXPR = { idle: {}, listening: { relaxed: 0.15 }, thinking: {}, speaking: { happy: 0.12 }, acting: {}, waiting: { relaxed: 0.2 }, error: { sad: 0.5 } };
@@ -172,7 +187,7 @@ const MOOD_EXPR = {
 };
 const EXPRS = ['happy', 'sad', 'angry', 'surprised', 'relaxed'];
 const VISEMES = ['aa', 'ih', 'ou', 'ee', 'oh'];
-const FRAMES = { bust: { y: 1.3, h: 0.78 }, full: { y: 0.84, h: 1.86 }, face: { y: 1.46, h: 0.36 }, wide: { y: 1.0, h: 1.4 } };
+const FRAMES = { bust: { y: 1.26, h: 0.92 }, full: { y: 0.84, h: 1.86 }, face: { y: 1.46, h: 0.36 }, wide: { y: 1.0, h: 1.4 } };
 
 // ---------------------------------------------------------------- user-defined (Orion-authored) clips
 // { duration, loop, tracks: { bone: [[t,x,y,z],...] }, hips: [[t,y],...], expr: { name: [[t,v],...] } }
@@ -269,7 +284,7 @@ class Character {
         case 'speak': this.speak(c.text || '', c.ms); break;
         case 'look': this.look.tx = clamp(+c.x || 0, -1, 1); this.look.ty = clamp(+c.y || 0, -1, 1); break;
         case 'point': this.point = { x: clamp(+c.x || 0, -1, 1), y: clamp(+c.y || 0, -1, 1), until: performance.now() + (c.ms || 3500) }; break;
-        case 'frame': this.frame = FRAMES[c.v] ? c.v : 'bust'; break;
+        case 'frame': this.frame = FRAMES[c.v] ? c.v : 'bust'; document.body.dataset.frame = this.frame; break;
         case 'fps': this.fps = clamp(+c.v || 30, 10, 60); break;
         case 'define': this.define(c.name, c.clip); break;
         case 'pause': this.paused = true; break;
@@ -305,35 +320,39 @@ class Character {
 
   // ---- pose
   pose(t) {
-    const out = { bones: {}, hipsY: 0, expr: {}, look: null };
-    const add = (src) => {
-      if (!src) return;
-      for (const b in (src.bones || {})) { const o = out.bones[b] || (out.bones[b] = [0, 0, 0]); o[0] += src.bones[b][0]; o[1] += src.bones[b][1]; o[2] += src.bones[b][2]; }
-      out.hipsY += src.hipsY || 0;
-      if (src.mouth) out.mouth = Math.max(out.mouth || 0, src.mouth);
-      for (const e in (src.expr || {})) out.expr[e] = Math.max(out.expr[e] || 0, src.expr[e]);
-      if (src.look) out.look = src.look;
+    const mix = (A, B, w) => {
+      const o = {};
+      for (const k of new Set([...Object.keys(A || {}), ...Object.keys(B || {})])) {
+        const x = (A && A[k]) || [0, 0, 0], y = (B && B[k]) || [0, 0, 0];
+        o[k] = [x[0] + (y[0] - x[0]) * w, x[1] + (y[1] - x[1]) * w, x[2] + (y[2] - x[2]) * w];
+      }
+      return o;
     };
-    const modeClip = this.clips[MODE_CLIP[this.mode]] || this.clips.idle;
-    add(modeClip(t));
-    if (this.mode !== 'idle') add({ bones: {}, expr: MODE_EXPR[this.mode] });
-    if (this.active) {
-      if (t > this.active.until && !this.active.loop) this.active = null;
-      else if (t > this.active.until && this.active.loop) this.active = null;
+    const base = (this.clips[MODE_CLIP[this.mode]] || this.clips.idle)(t);
+    const out = { bones: base.bones || {}, hipsY: base.hipsY || 0, expr: { ...(base.expr || {}) }, look: base.look || null, mouth: base.mouth || 0 };
+    if (this.mode !== 'idle') for (const e in MODE_EXPR[this.mode]) out.expr[e] = Math.max(out.expr[e] || 0, MODE_EXPR[this.mode][e]);
+    const a = this.active;
+    if (a) {
+      const el = t - a.t0, left = a.until - t;
+      if (left <= 0) this.active = null;
       else {
-        // The chosen motion replaces the arms and torso of the mode clip, so remove the mode's contribution first.
-        const base = modeClip(t); const over = this.clips[this.active.name](t - this.active.t0, 1);
-        const keep = {}; for (const b in out.bones) keep[b] = out.bones[b];
-        for (const b in (base.bones || {})) { const o = out.bones[b]; if (o) { o[0] -= base.bones[b][0]; o[1] -= base.bones[b][1]; o[2] -= base.bones[b][2]; } }
-        out.hipsY -= base.hipsY || 0; add(over);
+        // The chosen motion eases in over 0.4 s and out over 0.6 s, so it grows out of what she was doing and settles back.
+        const w = smooth(clamp(Math.min(el / 0.4, left / 0.6), 0, 1));
+        const ov = this.clips[a.name](el, 1);
+        out.bones = mix(out.bones, ov.bones, w);
+        out.hipsY += ((ov.hipsY || 0) - out.hipsY) * w;
+        for (const e in (ov.expr || {})) out.expr[e] = Math.max(out.expr[e] || 0, ov.expr[e] * w);
+        if (ov.look && w > 0.5) out.look = ov.look;
+        if (ov.mouth) out.mouth = Math.max(out.mouth, ov.mouth * w);
       }
     }
+    this.poseMouthRaw = out.mouth;
     if (this.point && performance.now() < this.point.until) {
       // Arm toward a direction in the screen plane (x right, y up). Her right arm is on the viewer's left.
       const p = this.point, useRight = p.x <= 0.1, side = useRight ? 'right' : 'left', sgn = useRight ? 1 : -1;
       const elev = Math.atan2(p.y, Math.max(0.15, Math.abs(p.x))) / D; // degrees above horizontal, in the screen plane
       const e = clamp(elev, -70, 85);                                      // total arm angle above horizontal
-      out.bones[side + 'UpperArm'] = [0, 0, useRight ? -(e + 68) : (e + 68)];
+      out.bones[side + 'UpperArm'] = [0, useRight ? 16 : -16, useRight ? -(e + 68) : (e + 68)];
       out.bones[side + 'LowerArm'] = [0, 0, 0];
       out.bones[side + 'Hand'] = [0, 0, 0];
       const h0 = out.bones.head || [0, 0, 0];
@@ -348,14 +367,16 @@ class Character {
     const t = this.t, p = this.pose(t), q = new THREE.Quaternion(), e = new THREE.Euler();
     this.poseMouth = p.mouth || 0;
     if (this.moodUntil && performance.now() > this.moodUntil) { this.mood = 'neutral'; this.moodUntil = 0; }
-    const k = snap ? 1 : 1 - Math.exp(-dt * (this.fast ? 16 : 11));
+    const speed = this.fast ? 1.5 : 1;
+    const rate = (n) => (/^(hips|spine|chest)$/.test(n) ? 5.5 : /Leg|Foot|Toes/.test(n) ? 8 : /Shoulder/.test(n) ? 7 : /UpperArm/.test(n) ? 8 : /LowerArm/.test(n) ? 10 : /Hand|Thumb|Index|Middle|Ring|Little/.test(n) ? 13 : n === 'neck' ? 8 : 10.5) * speed;
+    const k = snap ? 1 : 1;
     for (const name in this.bones) {
       const b = BASE[name] || [0, 0, 0], o = p.bones[name] || [0, 0, 0];
       e.set((b[0] + o[0]) * D, (b[1] + o[1]) * D, (b[2] + o[2]) * D, 'XYZ'); q.setFromEuler(e);
       const cur = this.cur[name] || (this.cur[name] = q.clone());
-      cur.slerp(q, k); this.bones[name].quaternion.copy(cur);
+      cur.slerp(q, snap ? 1 : 1 - Math.exp(-dt * rate(name))); this.bones[name].quaternion.copy(cur);
     }
-    if (this.bones.hips) { const target = this.restY + p.hipsY; this.bones.hips.position.y += (target - this.bones.hips.position.y) * k; }
+    if (this.bones.hips) { const target = this.restY + p.hipsY; this.bones.hips.position.y += (target - this.bones.hips.position.y) * (snap ? 1 : 1 - Math.exp(-dt * 6 * speed)); }
 
     // look: eyes through the VRM look-at target, a little head follows
     const lk = p.look || [this.look.tx, this.look.ty];
@@ -416,7 +437,15 @@ class Character {
     const tick = (now) => {
       requestAnimationFrame(tick);
       if (this.paused || document.hidden || !this.vrm) return;
-      const fps = this.fast ? Math.max(this.fps, 45) : this.fps;
+      const busy = this.fast || this.active || this.point || this.mode !== 'idle';
+      const fps = this.fast ? Math.max(this.fps, 50) : busy ? Math.max(this.fps, 45) : this.fps;
+      if (!busy && !this.fidgetAt) this.fidgetAt = now + 6000 + Math.random() * 6000;
+      if (!busy && this.fidgetAt && now > this.fidgetAt) {
+        this.fidgetAt = now + 7000 + Math.random() * 9000;
+        const pick = ['glance', 'hair', 'sway', 'glance', 'nod'][Math.floor(Math.random() * 5)];
+        if (pick === 'glance') { this.look.tx = (Math.random() - 0.5) * 1.2; this.look.ty = (Math.random() - 0.3) * 0.6; setTimeout(() => { this.look.tx = 0; this.look.ty = 0; }, 1800); }
+        this.play(pick, DURATION[pick] || 2.4, false);
+      }
       if (now - this.last < 1000 / fps - 2) return;
       const dt = Math.min(0.1, (now - this.last) / 1000 || 0.033); this.last = now; this.t += dt;
       if (!this.active || !/dance|celebrate|cheer/.test(this.active.name)) this.fast = 0;
@@ -433,7 +462,7 @@ class Character {
     this.frameCur.y += (f.y - this.frameCur.y) * k; this.frameCur.h += (f.h - this.frameCur.h) * k;
     const fov = this.camera.fov * D, aspect = this.camera.aspect;
     // Fit the framed height; if the window is narrow, make sure the width still fits.
-    const needW = this.frame === 'full' ? 1.1 : this.frame === 'bust' ? 0.62 : 0.34;
+    const needW = { full: 1.25, bust: 0.95, wide: 1.05, face: 0.34 }[this.frame] || 0.95;
     const distH = this.frameCur.h / 2 / Math.tan(fov / 2), distW = needW / 2 / (Math.tan(fov / 2) * aspect);
     const dist = Math.max(distH, distW);
     this.camera.position.set(0, this.frameCur.y, dist); this.camera.lookAt(0, this.frameCur.y, 0);

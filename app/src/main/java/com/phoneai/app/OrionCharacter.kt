@@ -74,7 +74,7 @@ internal object OrionAppearance {
     var widthDp by mutableStateOf(150); private set
     var fx by mutableStateOf(0.84f); private set
     var fy by mutableStateOf(0.74f); private set
-    var frame by mutableStateOf("bust"); private set
+    var frame by mutableStateOf("full"); private set
     /** Keep her on screen over other apps when Orion's own screens are closed. */
     var floating by mutableStateOf(true); private set
     /** Bumped when the model file changes so every view reloads it. */
@@ -82,7 +82,15 @@ internal object OrionAppearance {
 
     val frames = listOf("bust", "full", "face", "wide")
 
-    fun clampWidth(dp: Int): Int = dp.coerceIn(90, 340)
+    fun clampWidth(dp: Int): Int = dp.coerceIn(48, 800)
+
+    /** Window height over width for a framing, so the whole of what the camera shows fits (full body is tall). */
+    fun aspect(f: String = frame): Float = when (f) { "full" -> 1.7f; "wide" -> 1.3f; "face" -> 1.0f; else -> 1.32f }
+
+    /** Pure: the width in pixels she is drawn at: the chosen size, never wider than the screen. */
+    fun widthPx(widthDp: Int, density: Float, screenW: Int): Int = (clampWidth(widthDp) * density).toInt().coerceAtMost(screenW).coerceAtLeast(1)
+
+    @Volatile var appCtx: Context? = null
     fun clampFraction(f: Float): Float = if (f.isNaN()) 0.5f else f.coerceIn(0.05f, 0.95f)
 
     /** Pure: direction from the character to a point on screen, x to the right and y up, largest component 1. */
@@ -97,6 +105,7 @@ internal object OrionAppearance {
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun ensure(c: Context) {
+        appCtx = c.applicationContext
         if (loaded) return
         loaded = true
         runCatching {
@@ -105,7 +114,9 @@ internal object OrionAppearance {
             widthDp = clampWidth(p.getInt("w", 150))
             fx = clampFraction(p.getFloat("fx", 0.84f))
             fy = clampFraction(p.getFloat("fy", 0.74f))
-            frame = p.getString("frame", "bust")?.takeIf { it in frames } ?: "bust"
+            frame = p.getString("frame", "full")?.takeIf { it in frames } ?: "full"
+            // She used to be cropped at the waist; everyone starts again from the full body once.
+            if (!p.getBoolean("frame_v2", false)) { frame = "full"; p.edit().putString("frame", "full").putBoolean("frame_v2", true).apply() }
             floating = p.getBoolean("float", true)
         }
     }
@@ -145,9 +156,10 @@ internal object OrionAppearance {
         ensure(c); frame = if (f in frames) f else "bust"
         prefs(c).edit().putString("frame", frame).apply()
         OrionCharacterBus.frame(frame)
+        OrionSystemOverlay.relayout()
     }
     fun persist(c: Context) { prefs(c).edit().putInt("w", widthDp).putFloat("fx", fx).putFloat("fy", fy).apply() }
-    fun reset(c: Context) { widthDp = 150; fx = 0.84f; fy = 0.74f; persist(c); setFrame(c, "bust") }
+    fun reset(c: Context) { widthDp = 150; fx = 0.84f; fy = 0.74f; persist(c); setFrame(c, "full") }
     fun nextFrame(): String = frames[(frames.indexOf(frame) + 1) % frames.size]
 }
 
@@ -158,7 +170,7 @@ internal object OrionAppearance {
 internal object OrionCharacterBus {
     interface Sink { fun send(json: String) }
 
-    val builtin = listOf("idle", "talk", "listen", "think", "work", "wait", "worry", "wave", "laugh", "celebrate", "dance", "dance2", "shy", "shrug", "nod", "shake", "bow", "surprised", "sad", "cheer")
+    val builtin = listOf("hair", "glance", "sway", "idle", "talk", "listen", "think", "work", "wait", "worry", "wave", "laugh", "celebrate", "dance", "dance2", "shy", "shrug", "nod", "shake", "bow", "surprised", "sad", "cheer")
     val moods = listOf("neutral", "happy", "joyful", "sad", "angry", "surprised", "relaxed", "calm", "focused", "shy")
 
     private val sinks = java.util.concurrent.CopyOnWriteArraySet<Sink>()
@@ -245,6 +257,10 @@ internal object OrionCharacterBus {
     /** She reacts to words: mood and a motion judged from the text, fading back to calm. Orion's own `character` choices override. */
     fun feel(text: String) {
         if (!OrionAppearance.character || sinks.isEmpty()) return
+        val key = text.hashCode(); val now = System.currentTimeMillis()
+        if (key == lastFeelKey && now - lastFeelAt < 6000L) return // spoken and shown at once: react once
+        lastFeelKey = key; lastFeelAt = now
+        OrionAppearance.appCtx?.let { c -> runCatching { OrionCharacterDirector.maybeDirect(c, text) } }
         val f = OrionCharacterMind.read(text)
         if (f.motion == null) return
         emit(JSONObject().put("a", "mood").put("v", f.mood).put("ttl", 14_000))
@@ -254,6 +270,36 @@ internal object OrionCharacterBus {
 
     private val handler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
     @Volatile private var lastHeardAt = 0L
+    @Volatile private var lastFeelKey = 0
+    @Volatile private var lastFeelAt = 0L
+    @Volatile private var lastHeardKey = 0
+    @Volatile private var lastHeardTextAt = 0L
+    @Volatile private var lastActAt = 0L
+    @Volatile private var lastFailAt = 0L
+
+    /** Orion starts a tool: she glances at what he looks at, and shows the kind of work (typing for code, thinking for research). */
+    fun activity(tool: String) {
+        if (!OrionAppearance.character || sinks.isEmpty()) return
+        seeing(tool)
+        val t = tool.lowercase(); val now = System.currentTimeMillis()
+        if (now - lastActAt < 4000L) return
+        val clip = when {
+            Regex("shell|exec|python|code|dev_|write|edit|build|git|apk|install").containsMatchIn(t) -> "work"
+            Regex("search|research|fetch|web|browse|read|recall|memory").containsMatchIn(t) -> "think"
+            else -> null
+        } ?: return
+        lastActAt = now
+        play(clip, 4f)
+    }
+
+    /** A tool came back failed: a short worried beat, at most every ten seconds. */
+    fun toolDone(failed: Boolean) {
+        if (!failed || !OrionAppearance.character || sinks.isEmpty()) return
+        val now = System.currentTimeMillis()
+        if (now - lastFailAt < 10_000L) return
+        lastFailAt = now
+        play("worry", 2.5f)
+    }
 
     /** While the person is talking she leans in and listens; partial words only keep that pose alive. */
     fun hearing() {
@@ -267,6 +313,9 @@ internal object OrionCharacterBus {
     /** What the person said: she reacts to their words the way a person listening would (a nod, then the feeling). */
     fun heard(text: String) {
         if (!OrionAppearance.character || sinks.isEmpty() || text.isBlank()) return
+        val key = text.hashCode(); val now = System.currentTimeMillis()
+        if (key == lastHeardKey && now - lastHeardTextAt < 6000L) return // spoken and typed into the chat: react once
+        lastHeardKey = key; lastHeardTextAt = now
         val f = OrionCharacterMind.read(text)
         handler.post {
             if (f.motion == null) { play("nod", 1.3f) }
@@ -359,7 +408,7 @@ internal object OrionCharacterBus {
                 "pointing at (${a.optDouble("x", 0.5)}, ${a.optDouble("y", 0.5)}) of the screen" + (need()?.let { "; $it" } ?: "")
             }
             "frame" -> { OrionAppearance.setFrame(c, a.optString("value", "bust")); "framing ${OrionAppearance.frame}" }
-            "size" -> { OrionAppearance.setWidthLive(a.optInt("value", 150)); OrionAppearance.persist(c); "width ${OrionAppearance.widthDp} dp" }
+            "size" -> { OrionAppearance.setWidthLive(a.optInt("value", 150)); OrionAppearance.persist(c); OrionSystemOverlay.relayout(); "width ${OrionAppearance.widthDp} dp (the screen width is the largest she can be)" }
             "move" -> { OrionAppearance.setPlaceLive(a.optDouble("x", 0.84).toFloat(), a.optDouble("y", 0.74).toFloat()); OrionAppearance.persist(c); "moved to (${OrionAppearance.fx}, ${OrionAppearance.fy}) of the screen" }
             "reset" -> { OrionAppearance.reset(c); "size and place reset" }
             "float" -> { val on = a.optString("value", "on").lowercase() !in setOf("off", "false", "no", "0"); OrionAppearance.setFloating(c, on); if (on) "she floats over other apps while Orion's own screens are closed (needs the accessibility service on)" else "she stays inside Orion's screens" }
@@ -482,8 +531,8 @@ internal fun OrionCharacterOverlay(mode: OrbView.Mode, speech: Float) {
         val density = LocalDensity.current
         val screenW = constraints.maxWidth.toFloat()
         val screenH = constraints.maxHeight.toFloat()
-        val w = with(density) { OrionAppearance.widthDp.dp.toPx() }
-        val h = w * 1.32f
+        val w = OrionAppearance.widthPx(OrionAppearance.widthDp, density.density, screenW.toInt()).toFloat()
+        val h = w * OrionAppearance.aspect()
         var controls by remember { mutableStateOf(false) }
         val cx = (OrionAppearance.fx * screenW).coerceIn(w * 0.35f, screenW - w * 0.35f)
         val cy = (OrionAppearance.fy * screenH).coerceIn(h * 0.35f, screenH - h * 0.35f)
@@ -548,8 +597,9 @@ private fun CharacterControl(icon: androidx.compose.ui.graphics.vector.ImageVect
 internal object OrionCharacterDock {
     private const val TAG = "orion-character-dock"
 
+    /** [big] is the live call: she fills the middle of the screen instead of sitting in a corner, and her saved place is left alone. */
     @SuppressLint("ClickableViewAccessibility")
-    fun attach(a: Activity) {
+    fun attach(a: Activity, big: Boolean = false) {
         OrionAppearance.ensure(a)
         if (!OrionAppearance.character) return
         val root = a.findViewById<ViewGroup>(android.R.id.content) ?: return
@@ -557,33 +607,49 @@ internal object OrionCharacterDock {
         val density = a.resources.displayMetrics.density
         val screenW = a.resources.displayMetrics.widthPixels.toFloat()
         val screenH = a.resources.displayMetrics.heightPixels.toFloat()
-        val w = (OrionAppearance.widthDp * density).roundToInt()
-        val h = (w * 1.32f).roundToInt()
+        val asp = if (big) OrionAppearance.aspect("full") else OrionAppearance.aspect()
+        var wPx = if (big) minOf(screenW * 0.8f, screenH * 0.78f / asp) else OrionAppearance.widthPx(OrionAppearance.widthDp, density, screenW.toInt()).toFloat()
+        var cx = if (big) screenW * 0.5f else OrionAppearance.fx * screenW
+        var cy = if (big) screenH * 0.46f else OrionAppearance.fy * screenH
         val view = OrionCharacterView(a)
         view.tag = TAG
-        val lp = FrameLayout.LayoutParams(w, h, Gravity.TOP or Gravity.START)
-        root.addView(view, lp)
-        fun place() { view.translationX = OrionAppearance.fx * screenW - w / 2f; view.translationY = OrionAppearance.fy * screenH - h / 2f }
+        root.addView(view, FrameLayout.LayoutParams(wPx.roundToInt(), (wPx * asp).roundToInt(), Gravity.TOP or Gravity.START))
+        if (big) {
+            OrionCharacterBus.frame("full")
+            view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {}
+                override fun onViewDetachedFromWindow(v: View) { OrionCharacterBus.frame(OrionAppearance.frame) }
+            })
+        }
+        fun place() {
+            val h = wPx * asp
+            view.layoutParams = (view.layoutParams as FrameLayout.LayoutParams).also { it.width = wPx.roundToInt(); it.height = h.roundToInt() }
+            view.translationX = cx - wPx / 2f; view.translationY = cy - h / 2f
+        }
         place()
         var lastX = 0f
         var lastY = 0f
+        var moved = 0f
         val scale = ScaleGestureDetector(a, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(d: ScaleGestureDetector): Boolean {
-                OrionAppearance.setWidthLive((OrionAppearance.widthDp * d.scaleFactor).roundToInt())
-                val nw = (OrionAppearance.widthDp * density).roundToInt()
-                view.layoutParams = (view.layoutParams as FrameLayout.LayoutParams).also { it.width = nw; it.height = (nw * 1.32f).roundToInt() }
+                wPx = (wPx * d.scaleFactor).coerceIn(OrionAppearance.clampWidth(0) * density, screenW)
+                if (!big) OrionAppearance.setWidthLive((wPx / density).roundToInt())
+                place()
                 return true
             }
         })
-        view.setOnTouchListener { v, e ->
+        view.setOnTouchListener { _, e ->
             scale.onTouchEvent(e)
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { lastX = e.rawX; lastY = e.rawY }
-                MotionEvent.ACTION_MOVE -> if (e.pointerCount == 1) {
-                    OrionAppearance.setPlaceLive(OrionAppearance.fx + (e.rawX - lastX) / screenW, OrionAppearance.fy + (e.rawY - lastY) / screenH)
-                    lastX = e.rawX; lastY = e.rawY; v.translationX = OrionAppearance.fx * screenW - v.width / 2f; v.translationY = OrionAppearance.fy * screenH - v.height / 2f
+                MotionEvent.ACTION_DOWN -> { lastX = e.rawX; lastY = e.rawY; moved = 0f }
+                MotionEvent.ACTION_MOVE -> if (e.pointerCount == 1 && !scale.isInProgress) {
+                    moved += abs(e.rawX - lastX) + abs(e.rawY - lastY)
+                    cx = (cx + e.rawX - lastX).coerceIn(0f, screenW); cy = (cy + e.rawY - lastY).coerceIn(0f, screenH)
+                    if (!big) OrionAppearance.setPlaceLive(cx / screenW, cy / screenH)
+                    lastX = e.rawX; lastY = e.rawY
+                    place()
                 }
-                MotionEvent.ACTION_UP -> { OrionAppearance.persist(a); if (abs(e.rawX - lastX) < 8f) OrionCharacterBus.react("tap") }
+                MotionEvent.ACTION_UP -> { if (!big) OrionAppearance.persist(a); if (moved < 16f * density) OrionCharacterBus.react("tap") }
             }
             true
         }
