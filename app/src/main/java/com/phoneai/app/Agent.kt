@@ -1148,11 +1148,13 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
     }
 
     @Volatile private var transientRetries = 0
+    @Volatile private var autoSwitchRecovered = false
     @Volatile private var ceilingResumes = 0
     @Volatile private var unfinishedTask: String? = null
     @Volatile private var unfinishedWhy = ""
     fun runConversation(input: String) = withInteractionTrace {
         transientRetries = 0
+        autoSwitchRecovered = false
         ceilingResumes = 0
         runCatching { OrionPolicy.applyRuntime(svc) }
         unfinishedTask = null
@@ -1739,7 +1741,16 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             if (toolRounds > 0) {
                 preserveToolTranscript("The model follow-up failed after tool execution. Review the recorded tool results before retrying; do not repeat non-idempotent actions without checking their outcome.")
             }
-            if (OrionChatFlood.isTransient(e.message) && transientRetries < OrionChatFlood.retryBudget(if (toolRounds > 0 || command.startsWith("Continue exactly where you left off")) 1 else 0)) {
+            val routeFailure = OrionChatFlood.needsAnotherRoute(e.message)
+            // A blocking setting must not leave Orion stuck when another saved route can answer:
+            // turn Auto-switch on once and retry on the next route instead of failing.
+            if (!Prefs.autoSwitch(svc) && !autoSwitchRecovered && routeFailure && Nim.hasAlternateRoute(svc, false)) {
+                Prefs.setAutoSwitch(svc, true)
+                autoSwitchRecovered = true
+                ui.note("Auto-switch was off and this model route failed. I turned Auto-switch on so Orion can use another saved model or provider; retrying now.")
+            }
+            val retryNow = OrionChatFlood.isTransient(e.message) || (autoSwitchRecovered && routeFailure)
+            if (retryNow && transientRetries < OrionChatFlood.retryBudget(if (toolRounds > 0 || command.startsWith("Continue exactly where you left off")) 1 else 0)) {
                 // Fix it, don't report it: back off, let the next attempt pick another route, and carry on from the preserved state.
                 transientRetries++
                 if (toolRounds > 0) ui.note("The AI connection dropped mid-task. Work so far is kept; retrying on the next healthy route (attempt $transientRetries of ${OrionChatFlood.retryBudget(1)}).")

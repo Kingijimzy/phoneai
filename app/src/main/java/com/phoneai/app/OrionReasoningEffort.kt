@@ -185,8 +185,8 @@ internal object OrionReasoningEffort {
     fun firstTokenScale(level: Level?): Double = when (level) {
         Level.LOW -> 0.75
         Level.MEDIUM -> 1.0
-        Level.HIGH -> 1.75
-        Level.MAX -> 2.5
+        Level.HIGH -> 1.5
+        Level.MAX -> 2.0
         null -> 1.0
     }
 

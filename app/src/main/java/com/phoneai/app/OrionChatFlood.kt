@@ -56,6 +56,16 @@ internal object OrionChatFlood {
         return listOf("timed out", "timeout", "too slowly", "unable to resolve", "connection reset", "unexpected end of stream", "failed to connect", "connection abort", "rate limit", "overloaded", "cannot connect", "eofexception", "interrupted after partial text", "unexpected end").any { it in m }
     }
 
+    /** An empty reply, busy route or exhausted credit can be cured by another saved model or provider. */
+    fun needsAnotherRoute(message: String?): Boolean {
+        val m = message.orEmpty().lowercase()
+        if (isTransient(m)) return true
+        return listOf(
+            "empty response", "empty reply", "out of credit", "no chat model", "rate limit", "temporarily busy",
+            "not configured for", "rejected orion tool calling"
+        ).any { it in m }
+    }
+
     /** A provider's HTML error page becomes one short sentence; long bodies are trimmed. */
     fun cleanError(message: String?): String {
         val m = message.orEmpty()

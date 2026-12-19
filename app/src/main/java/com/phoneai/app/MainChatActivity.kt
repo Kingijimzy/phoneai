@@ -41,6 +41,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
         private const val STATE_COMMAND_MODE = "orion_chat_command_mode"
         private const val STATE_PENDING_INITIAL_PROMPT = "orion_pending_initial_prompt"
         const val EXTRA_OPEN_BROWSER_URL = "com.phoneai.app.EXTRA_OPEN_BROWSER_URL"
+        private const val DELTA_FLUSH_MS = 60L
     }
     private lateinit var messages: LinearLayout
     private lateinit var scroll: ScrollView
@@ -90,6 +91,10 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
     private var composeChatActive = false
     private var streamingMessageId: Long? = null
     private val streamingBuffer = StringBuilder()
+    private val chatMainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var deltaFlushScheduled = false
+    private var lastDeltaFlushAt = 0L
+    private val deltaFlushRunnable = Runnable { deltaFlushScheduled = false; flushStreamingDraft() }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun label(s: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
@@ -2299,6 +2304,8 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
     private fun addMessage(kind: String, rawText: String) {
         val text = if (kind == "ai") OrionChatText.tidy(rawText) else rawText
         if (composeChatActive) {
+            chatMainHandler.removeCallbacks(deltaFlushRunnable)
+            deltaFlushScheduled = false
             // She reacts to every message in the chat, spoken or not (the bus ignores a repeat of the same words).
             runCatching { if (kind == "ai") OrionCharacterBus.feel(text.take(600)) else if (kind == "me") OrionCharacterBus.heard(text.take(300)) }
             val draftId = streamingMessageId
@@ -2416,16 +2423,37 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
             }
             if (text.isBlank() && streamingBuffer.isBlank()) return@runOnUiThread
             streamingBuffer.append(text)
-            val id = streamingMessageId
-            if (id == null) {
-                val freshId = OrionChatIds.next()
-                streamingMessageId = freshId
-                composeLines.add(OrionChatLine(freshId, "ai", OrionChatText.tidy(streamingBuffer.toString().trimEnd())))
-            } else {
-                val index = composeLines.indexOfFirst { it.id == id }
-                if (index >= 0) composeLines[index] = OrionChatLine(id, "ai", OrionChatText.tidy(streamingBuffer.toString().trimEnd()))
-                else composeLines.add(OrionChatLine(id, "ai", OrionChatText.tidy(streamingBuffer.toString().trimEnd())))
+            // Token deltas can arrive many times a second. Fold them into about 16 updates a
+            // second so long markdown replies stay smooth while they stream.
+            val now = android.os.SystemClock.uptimeMillis()
+            val since = now - lastDeltaFlushAt
+            if (since >= DELTA_FLUSH_MS) {
+                chatMainHandler.removeCallbacks(deltaFlushRunnable)
+                deltaFlushScheduled = false
+                flushStreamingDraft()
+            } else if (!deltaFlushScheduled) {
+                deltaFlushScheduled = true
+                chatMainHandler.postDelayed(deltaFlushRunnable, DELTA_FLUSH_MS - since)
             }
+        }
+    }
+
+    /** Replaces the draft line in place with the buffered text. Main thread only. */
+    private fun flushStreamingDraft() {
+        if (!composeChatActive) return
+        val raw = streamingBuffer.toString().trimEnd()
+        if (raw.isEmpty()) return
+        lastDeltaFlushAt = android.os.SystemClock.uptimeMillis()
+        val tidy = OrionChatText.tidy(raw)
+        val id = streamingMessageId
+        if (id == null) {
+            val freshId = OrionChatIds.next()
+            streamingMessageId = freshId
+            composeLines.add(OrionChatLine(freshId, "ai", tidy))
+        } else {
+            val index = composeLines.indexOfFirst { it.id == id }
+            if (index >= 0) composeLines[index] = OrionChatLine(id, "ai", tidy)
+            else composeLines.add(OrionChatLine(id, "ai", tidy))
         }
     }
 
@@ -2433,6 +2461,10 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
         runOnUiThread {
             // Rebuild the entire visible timeline on session switches: never leave activity
             // cards from the previous session attached to the newly restored transcript.
+            chatMainHandler.removeCallbacks(deltaFlushRunnable)
+            deltaFlushScheduled = false
+            streamingMessageId = null
+            streamingBuffer.setLength(0)
             composeLines.clear()
             composeAttachments.value = emptyList()
             val structured = runCatching { ChatHistoryStore.loadStructured(this@MainChatActivity) }.getOrDefault(emptyList())
@@ -2514,6 +2546,8 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
             val busy = mode != OrbView.Mode.IDLE || PhoneAiService.instance?.isTaskRunning() == true
             if (!busy && streamingMessageId != null) {
                 // Preserve any partial text after Stop, but let the next request create a fresh message.
+                chatMainHandler.removeCallbacks(deltaFlushRunnable)
+                deltaFlushScheduled = false
                 streamingMessageId = null
                 streamingBuffer.setLength(0)
             }

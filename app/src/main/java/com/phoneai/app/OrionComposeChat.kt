@@ -57,7 +57,9 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
@@ -758,6 +760,9 @@ internal fun OrionComposeChatScreen(
     val runningTitle = runSteps.lastOrNull { it.status == OrionRunLog.Status.RUNNING }?.title
     val pillText = OrionPanelText.statusLine(effectiveOrbMode, busy, runningTitle)
     val lastUserText = lines.lastOrNull { it.kind == "me" }?.text.orEmpty()
+    // Show which model is answering; while a reply runs the pill shows LIVE status instead.
+    val modelShort = modelLabel.substringAfterLast('/').take(16).ifBlank { shownProvider }
+    val modelPillLabel = if (busy) "LIVE" else modelShort.ifBlank { "LIVE" }
     if (showEverything) OrionEverythingSheet(onDismiss = { showEverything = false }, onAction = { if (it == "history") onHistory() else onMenuAction(it) })
     if (showRunSheet) OrionRunSheet(onDismiss = { showRunSheet = false }, onResume = { onSend(it) }, events = activityEvents)
     Box(Modifier.fillMaxSize()) {
@@ -771,7 +776,7 @@ internal fun OrionComposeChatScreen(
             ) { Icon(Icons.Rounded.ArrowBack, null, tint = ChatCopy, modifier = Modifier.size(19.dp)) }
             Spacer(Modifier.width(6.dp))
             Column(Modifier.weight(1f)) {
-                Text("Orion", color = ChatCopy, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(chatTitle.ifBlank { "Orion" }, color = ChatCopy, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(OrionNodes.headline(linked), color = ChatMuted, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(
@@ -783,7 +788,7 @@ internal fun OrionComposeChatScreen(
             ) {
                 Box(Modifier.size(7.dp).drawBehind { drawCircle(statusDotColor.copy(alpha = if (presenceActive) .5f + presenceAlpha * .5f else .9f)) })
                 Spacer(Modifier.width(6.dp))
-                Text("LIVE", color = OrionUiPalette.secondaryText, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(modelPillLabel, color = OrionUiPalette.secondaryText, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp, maxLines = 1)
             }
             Spacer(Modifier.width(8.dp))
             Text(if (showTranscript) "Stage" else "Chat", color = OrionUiPalette.secondaryText, fontSize = 12.sp, fontWeight = FontWeight.Medium,
@@ -810,7 +815,10 @@ internal fun OrionComposeChatScreen(
                     item("Search chat", Icons.Rounded.Search) { showSearch = !showSearch; if (!showSearch) searchQuery = "" }
                     item("Share transcript", Icons.Rounded.Share) { onMenuAction("share_chat") }
                     item("Rename", Icons.Rounded.Edit) { onMenuAction("rename_chat") }
+                    item("Usage", Icons.Rounded.TaskAlt) { onMenuAction("token_usage") }
                     item("Model", Icons.Rounded.Tune) { onMenuAction("model") }
+                    item("Command palette", Icons.Rounded.AutoAwesome) { onMenuAction("palette") }
+                    item("Keyboard", Icons.Rounded.Keyboard) { onMenuAction("keyboard") }
                     item("Theme", Icons.Rounded.Bolt) { onMenuAction("theme") }
                     item(if (OrionAppearance.character) "Show the orb" else "Show the character", Icons.Rounded.Bolt) { OrionAppearance.toggle(ctx) }
                     item("Character settings", Icons.Rounded.Bolt) { showCharacterSettings = true }
@@ -1109,12 +1117,14 @@ private fun OrionChatWelcome(onPrompt: (String) -> Unit, modifier: Modifier = Mo
         Triple("Look it up", "Search the web and sum up the answer", "Search the web for something I ask about and summarize the answer with sources."),
         Triple("Memory", "Recall what you saved before", "Recall my saved memories and summarize the relevant entries.")
     )
+    val welcomeCtx = androidx.compose.ui.platform.LocalContext.current
+    val welcomeName = androidx.compose.runtime.remember(welcomeCtx) { Prefs.orionEntityName(welcomeCtx) }
     Column(
         modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text("ORION", color = ChatMint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        Text(welcomeName.uppercase(), color = ChatMint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
         Spacer(Modifier.height(8.dp))
         Text("What shall we do today?", color = ChatCopy, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, lineHeight = 28.sp)
         Spacer(Modifier.height(6.dp))

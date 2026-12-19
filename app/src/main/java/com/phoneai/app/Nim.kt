@@ -45,6 +45,21 @@ internal class Nim internal constructor(private val ctx: Context, private val co
         /** Whether this provider's chat endpoint is read as a token stream. The speech path and the self-facts both read this one rule. */
         fun supportsStreaming(p: Provider): Boolean = !p.anthropicStyle && p.id != "opencode-zen" && p.id != "gemini"
 
+        /** True when Auto-switch can reach another saved model or provider if the current route fails. */
+        fun hasAlternateRoute(ctx: Context, vision: Boolean): Boolean {
+            val selected = Prefs.provider(ctx, vision)
+            val allowPaid = Prefs.allowPaidProviders(ctx)
+            val otherProvider = Providers.all.any { p ->
+                p.id != selected.id && (Prefs.hasKey(ctx, p.id) || p.noKey) && (!vision || p.hasVision) &&
+                    ProviderBillingPolicy.isAllowed(p.id, Prefs.model(ctx, p, vision), p.requiresPaidOptIn, allowPaid)
+            }
+            if (otherProvider) return true
+            val current = Prefs.model(ctx, selected, vision)
+            if (Prefs.cachedModels(ctx, selected.id).any { it != current && ProviderModelCapabilityPolicy.isChatCapable(it) }) return true
+            // On failure most providers list their own catalogue or have built-in alternates.
+            return selected.id != "local"
+        }
+
         fun budget(id: String): Int = when (id) {
             "gemini" -> 9
             "groq", "cerebras", "mistral" -> 24
@@ -1189,6 +1204,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
         val queue = mutableListOf(initialModel)
         val tried = HashSet<String>()
         val rateLimitRetried = HashSet<String>()
+        var emptyRetryDone = false
         var refilled = false
         var lastNote = ""
         var lastHttpStatus: Int? = null
@@ -1281,8 +1297,10 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                     requestBody.put("tool_choice", "auto")
                 }
                 if (onDelta != null && !vision) requestBody.put("stream", true)
+                // Tool steps are routine, frequent turns. Asking for Max on every one of them made
+                // replies wait tens of seconds for reasoning before the first token arrived.
                 val withEffort = OrionReasoningEffort.applyToPayload(
-                    ctx, p.id, model, tier, requestBody.toString(), toolSpecs.isNotEmpty()
+                    ctx, p.id, model, tier, requestBody.toString(), false
                 )
                 // These models were being told to switch thinking off unconditionally, which cancels
                 // out any effort level we ask for: asking for Max while setting thinking:false is a
@@ -1424,7 +1442,19 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                 cooldown[p.id] = System.currentTimeMillis() + wait.coerceIn(8, 60) * 1000L
                 throw AiException("${p.label}: rate limit reached (429); waited/retried when the provider supplied a short delay. ${if (hasBackup) "Trying another eligible provider." else "Retry after about ${wait.coerceIn(8, 60)} seconds or add another provider."}", 429)
             }
-            if (r.code == 402) { markDead(p.id, 30); throw AiException("${p.label}: out of credit (402).") }
+            if (r.code == 402) {
+                // A relay can run out of credit for one model while another model on the same key still answers.
+                if (Prefs.autoSwitch(ctx) && !refilled) {
+                    refilled = true
+                    val backups = candidates(p, vision).filter { it != model && it !in tried }
+                    if (backups.isNotEmpty()) {
+                        queue.addAll(0, backups)
+                        onStatus?.invoke("${p.label}: out of credit for $model; trying another model…")
+                        continue
+                    }
+                }
+                markDead(p.id, 30); throw AiException("${p.label}: out of credit (402).")
+            }
             val modelProblem = r.code == 404 || r.code == 410 || r.code == 422 ||
                 (r.code == 400 && r.body.isNotEmpty())
             if (modelProblem) {
@@ -1532,9 +1562,25 @@ internal class Nim internal constructor(private val ctx: Context, private val co
             }
             if ((content.isBlank() || content == "null") && parsedTurn.calls.isEmpty()) {
                 lastNote = "$model -> empty reply"
+                // A free or relayed model sometimes returns HTTP 200 with no text once. Ask the same
+                // model one more time before changing model or provider, so a single blip is not an error.
+                if (!emptyRetryDone) {
+                    emptyRetryDone = true
+                    onStatus?.invoke("${p.label}: the model returned an empty reply; asking it once more...")
+                    var pauseLeft = 1200L
+                    while (pauseLeft > 0L && !cancelled) {
+                        val slice = minOf(pauseLeft, 200L)
+                        try { Thread.sleep(slice) } catch (_: InterruptedException) { Thread.currentThread().interrupt(); break }
+                        pauseLeft -= slice
+                    }
+                    if (cancelled) throw RuntimeException("Stopped.")
+                    tried.remove(model)
+                    queue.add(0, model)
+                    continue
+                }
                 // A selected catalog model can return HTTP 200 but no usable text.
                 // Allow one bounded alternate-model attempt even in quota-saver mode;
-                // never loop through the entire catalog or retry the same model.
+                // never loop through the entire catalog.
                 if (Prefs.autoSwitch(ctx) && !refilled) {
                     refilled = true
                     val backups = candidates(p, vision).filter { it != model && it !in tried }
