@@ -240,6 +240,29 @@ internal object OrionCharacterBus {
         val n = modeName(mode)
         if (n == lastMode) return
         lastMode = n; emit(JSONObject().put("a", "state").put("mode", n))
+        when (n) {
+            "listening" -> note("Listening\u2026", 0)
+            "thinking" -> note("Thinking it through\u2026", 0)
+            "acting" -> note("Working on it\u2026", 0)
+            "waiting" -> note("Waiting for your OK", 0)
+            "error" -> note("Paused: a step failed", 0)
+            "speaking" -> note("Speaking", 0)
+            else -> note("", 0)
+        }
+    }
+
+    // ---- a live caption of what Orion is doing, shown under her
+    @Volatile var caption: String = ""
+    private val captionSinks = java.util.concurrent.CopyOnWriteArraySet<(String) -> Unit>()
+    private var captionGen = 0
+    fun onCaption(f: (String) -> Unit): () -> Unit { captionSinks.add(f); f(caption); return { captionSinks.remove(f) } }
+    /** [ttlMs] 0 keeps the line until the next one. */
+    fun note(text: String, ttlMs: Long = 4000) {
+        runCatching { handler.post {
+            caption = text; val g = ++captionGen
+            captionSinks.forEach { runCatching { it(text) } }
+            if (ttlMs > 0 && text.isNotEmpty()) handler.postDelayed({ if (g == captionGen) { caption = if (lastMode == "idle") "" else caption; if (lastMode == "idle") captionSinks.forEach { runCatching { it("") } } } }, ttlMs)
+        } }
     }
     fun mood(m: String, ttlMs: Int = 0) { val v = if (m in moods) m else "neutral"; lastMood = v; emit(JSONObject().put("a", "mood").put("v", v).apply { if (ttlMs > 0) put("ttl", ttlMs) }) }
     fun frame(v: String) { lastFrame = v; emit(JSONObject().put("a", "frame").put("v", v)) }
@@ -308,6 +331,7 @@ internal object OrionCharacterBus {
     fun activity(tool: String) {
         if (!OrionAppearance.character || sinks.isEmpty()) return
         seeing(tool)
+        note("Using " + tool.replace('_', ' ').take(28), 6000)
         val t = tool.lowercase(); val now = System.currentTimeMillis()
         if (now - lastActAt < 4000L) return
         val clip = when {
@@ -325,6 +349,7 @@ internal object OrionCharacterBus {
         val now = System.currentTimeMillis()
         if (now - lastFailAt < 10_000L) return
         lastFailAt = now
+        note("That step failed, trying another way", 4000)
         play("worry", 2.5f)
     }
 
@@ -590,6 +615,14 @@ internal fun OrionCharacterOverlay(mode: OrbView.Mode, speech: Float) {
                 )
             }
             DisposableEffect(Unit) { onDispose { holder[0]?.release(); holder[0] = null } }
+            var caption by remember { mutableStateOf("") }
+            DisposableEffect(Unit) { val off = OrionCharacterBus.onCaption { caption = it }; onDispose { off() } }
+            if (caption.isNotEmpty()) {
+                androidx.compose.material3.Text(
+                    caption, color = Color(0xFFE6E8F2), fontSize = 11.sp, maxLines = 1,
+                    modifier = Modifier.align(Alignment.BottomCenter).clip(RoundedCornerShape(12.dp)).background(Color(0xB3101118)).padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
             Box(
                 Modifier.fillMaxSize()
                     .semantics { contentDescription = "Orion character. Drag to move, pinch to resize, double tap to change framing, long press for controls." }
