@@ -12,7 +12,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * is already connected for a short performance (a mood and two to five motions) that fits what was actually said and
  * who the person is, and plays it as soon as it arrives. It sees her identity, what Orion remembers about the person and
  * the last few lines of the conversation, so she moves like someone following the situation. At most one request at a
- * time, one every 12 seconds, and none for short replies.
+ * time, one every 12 seconds, and none for short replies. It calls the model as a background side call, so a failure
+ * there never cools down or blocks the main chat route.
  */
 internal object OrionCharacterDirector {
     private val busy = AtomicBoolean(false)
@@ -30,9 +31,11 @@ internal object OrionCharacterDirector {
         "You also know who she is and what Orion remembers about the person; use that to choose how she moves. " +
         "Reply with ONE JSON object and nothing else: {\"mood\":\"<neutral|happy|joyful|sad|angry|surprised|relaxed|calm|focused|shy>\"," +
         "\"steps\":[{\"play\":\"<wave|laugh|celebrate|dance|shy|shrug|nod|shake|bow|surprised|sad|think|hair|glance|sway|cheer|worry|stretch|yawn|clap|lookAround|tilt|roll|walk|giggle|point|palmOut|handChest|openArms|spin|bounce|sass|pose|ponder>\",\"seconds\":2}]}. " +
-        "Give 2 to 5 steps that follow the feeling of the text in order, like a real anime companion would move; mix quiet motions (nod, glance, sway, tilt, lookAround, palmOut, handChest) with lively ones (openArms, pose, sass, bounce, giggle, walk) " +
-        "and big ones (dance, celebrate, laugh, cheer, clap) only when the moment really is joyful; use stretch or yawn when the talk is slow or tired, " +
-        "and walk when she moves somewhere. seconds is 1 to 5. Steps play one after another."
+        "Give 1 to 3 steps that follow the feeling of the text in order. Prefer small, natural gestures (nod, tilt, glance, sway, palmOut, handChest, ponder, think). " +
+        "Use lively ones (openArms, pose, giggle, sass, bounce, walk) only when the text is clearly playful, " +
+        "and big ones (dance, celebrate, laugh, cheer, clap, spin) only when the moment really is joyful; " +
+        "use stretch or yawn when the talk is slow or tired, and walk only when she actually moves somewhere. " +
+        "Most replies need only a nod, a tilt or a small hand gesture. seconds is 1 to 4. Steps play one after another."
 
     /** Pure: the model's reply as a performance {mood, steps:[{play,seconds,after}]} or null when nothing usable came back. */
     fun parse(reply: String): JSONObject? {
@@ -59,7 +62,7 @@ internal object OrionCharacterDirector {
         if (text.length < 12 || !OrionAppearance.character || !OrionCharacterBus.attached) return
         val now = System.currentTimeMillis()
         // Quick enough to answer each new line, with a short backoff when the model is busy or down.
-        if (now - lastAt < 5_000L + failures.coerceAtMost(4) * 12_000L) return
+        if (now - lastAt < 12_000L + failures.coerceAtMost(4) * 15_000L) return
         if (!busy.compareAndSet(false, true)) return
         lastAt = now
         val app = c.applicationContext
@@ -84,7 +87,7 @@ internal object OrionCharacterDirector {
                 val messages = JSONArray()
                     .put(JSONObject().put("role", "system").put("content", system))
                     .put(JSONObject().put("role", "user").put("content", user))
-                val plan = parse(Nim(app).chat(messages, false, 460, 0.65))
+                val plan = parse(Nim(app, background = true).chat(messages, false, 460, 0.65))
                 failures = if (plan == null) failures + 1 else 0
                 if (plan != null) main.post {
                     OrionCharacterBus.mood(plan.getString("mood"), 9000)

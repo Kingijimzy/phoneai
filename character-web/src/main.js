@@ -26,39 +26,45 @@ function noise(t, seed) { return Math.sin(t * 1.3 + seed) * 0.5 + Math.sin(t * 2
 // ---------------------------------------------------------------- built-in motions: (t, k) => { bones, hipsY, expr }
 // k = intensity 0..1. Bone values are [x, y, z] degrees added to the base pose.
 const CLIPS = {
-  idle: (t) => ({
-    bones: {
-      chest: [Math.sin(t * 1.5) * 2.2, 0, Math.sin(t * 0.8) * 1.5], spine: [Math.sin(t * 1.5 + 0.4) * 1.6, noise(t, 1) * 3, noise(t * 0.5, 12) * 2.2],
-      hips: [0, noise(t * 0.3, 9) * 5, Math.sin(t * 0.9) * 3.2], neck: [noise(t * 0.4, 5) * 2.5, noise(t * 0.35, 6) * 5, 0],
-      head: [noise(t * 0.45, 7) * 3.5, noise(t * 0.3, 8) * 8, noise(t * 0.5, 2) * 3],
-      leftShoulder: [0, 0, Math.sin(t * 1.5) * 1.2 + 1], rightShoulder: [0, 0, -Math.sin(t * 1.5 + 0.3) * 1.2 - 1],
-      leftUpperArm: [Math.sin(t * 1.5) * 2.5, noise(t * 0.5, 3) * 4, noise(t * 0.4, 4) * 3 + 2], rightUpperArm: [Math.sin(t * 1.5 + 0.3) * 2.5, -noise(t * 0.5, 5) * 4, -noise(t * 0.4, 6) * 3 - 2],
-      leftLowerArm: [0, noise(t * 0.6, 1) * 6 - 4, 0], rightLowerArm: [0, noise(t * 0.6, 2) * 6 + 4, 0],
-      leftUpperLeg: [0, 0, noise(t * 0.5, 13) * 2], rightUpperLeg: [0, 0, -noise(t * 0.5, 14) * 2],
-    }, hipsY: Math.sin(t * 1.9) * 0.004 + 0.001, expr: { relaxed: 0.2 },
-  }),
-  talk: (t) => {
-    const e = VOICE.e, bt = VOICE.beat, gr = VOICE.gR, gl = VOICE.gL, g = Math.max(gr, gl);
-    const s = Math.sin(t * 2.6), b = Math.sin(t * 1.3);
+  // Calm standing rest: slow breathing, a tiny weight shift and a soft head settle. Limbs stay quiet, so she does
+  // not look like a looping demo. Gaze and blinking live in their own controllers below.
+  idle: (t) => {
+    const br = Math.sin(t * 1.15), sh = Math.sin(t * 0.32) * 0.6 + Math.sin(t * 0.21 + 1.7) * 0.4;
     return {
       bones: {
-        chest: [b * 2.2 + e * 3, 0, s * 1.5], spine: [bt * 3 + b * 1.4, noise(t, 2) * 4 + s * 2.5, noise(t, 3) * 2.5],
-        neck: [bt * 5 - e * 2, noise(t * 1.2, 3) * 4, 0],
-        head: [bt * 8 - e * 2.5 + noise(t * 0.6, 4) * 2, noise(t * 1.6, 4) * 7 + (gr - gl) * 5, noise(t, 6) * 3.5 + (gl - gr) * 5 + s * 2],
-        // Both arms carry the speech: they lift and open on each beat, then settle back to her sides.
-        rightUpperArm: [-6 - gr * 30 - e * 8, 8 + gr * 20, -4 - gr * 52 - e * 6 + noise(t * 1.4, 9) * 4], rightLowerArm: [0, 32 + gr * 62 + bt * 10, 0], rightHand: [noise(t * 2, 8) * 14 + gr * 16, 0, gr * 12],
-        leftUpperArm: [-5 - gl * 28 - e * 8, -6 - gl * 18, 4 + gl * 48 + e * 6 + noise(t * 1.3, 10) * 4], leftLowerArm: [0, -30 - gl * 58 - bt * 10, 0], leftHand: [noise(t * 2, 11) * 14 + gl * 16, 0, -gl * 12],
-        leftUpperLeg: [0, 0, noise(t * 0.9, 21) * 2], rightUpperLeg: [0, 0, -noise(t * 0.9, 22) * 2],
-      }, hipsY: bt * 0.009 + b * 0.003,
+        chest: [br * 1.1, 0, sh * 0.5],
+        spine: [br * 0.6 - 0.35, sh * 0.8, -sh * 0.5],
+        hips: [0, sh * 1.0, sh * 1.3],
+        neck: [br * 0.45, Math.sin(t * 0.27 + 0.8) * 1.4, 0],
+        head: [Math.sin(t * 0.37 + 0.4) * 1.2 - 0.3, Math.sin(t * 0.24 + 2.1) * 2.2, Math.sin(t * 0.31 + 1.2) * 1.1],
+        leftShoulder: [0, 0, br * 0.35], rightShoulder: [0, 0, -br * 0.35],
+        leftUpperArm: [br * 0.7, 0, br * 0.5], rightUpperArm: [br * 0.7, 0, -br * 0.5],
+        leftLowerArm: [0, -br * 0.7, 0], rightLowerArm: [0, br * 0.7, 0],
+      }, hipsY: br * 0.0012, expr: { relaxed: 0.16 },
+    };
+  },
+  // Speaking: body and hands follow the real voice level with small, restrained gestures on emphasis.
+  talk: (t) => {
+    const e = clamp(VOICE.e, 0, 1), gr = VOICE.gR * 0.5, gl = VOICE.gL * 0.5;
+    const b = Math.sin(t * 1.1), s = Math.sin(t * 1.9);
+    return {
+      bones: {
+        chest: [b * 0.9 + e * 1.3, 0, s * 0.6],
+        spine: [b * 0.5, s * 0.8, 0],
+        neck: [e * 1.2, s * 0.7, 0],
+        head: [e * 1.6 + Math.sin(t * 0.6 + 0.5) * 0.7, Math.sin(t * 1.1 + 0.3) * 1.9, Math.sin(t * 0.7) * 0.9],
+        rightUpperArm: [-2 - gr * 10, 6 + gr * 12, -2 - gr * 20], rightLowerArm: [0, 16 + gr * 32, 0], rightHand: [gr * 5, 0, gr * 4],
+        leftUpperArm: [-2 - gl * 10, -6 - gl * 12, 2 + gl * 18], leftLowerArm: [0, -16 - gl * 30, 0], leftHand: [gl * 5, 0, -gl * 4],
+      }, hipsY: b * 0.0014,
     };
   },
   listen: (t) => ({
     bones: {
-      head: [Math.max(0, Math.sin(t * 1.1)) * 8 - 1, noise(t * 0.4, 4) * 5, 7 + Math.sin(t * 0.6) * 2.5], neck: [3, noise(t * 0.4, 5) * 2, 3],
-      chest: [Math.sin(t * 1.5) * 2, 0, Math.sin(t * 0.7) * 1.2], spine: [3, noise(t * 0.4, 6) * 2, 0],
-      leftUpperArm: [0, 0, 6 + noise(t * 0.5, 1) * 2], rightUpperArm: [0, 0, -6 - noise(t * 0.5, 2) * 2],
-      leftLowerArm: [0, -12 - Math.sin(t * 1.1) * 4, 0], rightLowerArm: [0, 12 + Math.sin(t * 1.1) * 4, 0],
-    }, hipsY: Math.sin(t * 1.5) * 0.002,
+      head: [Math.max(0, Math.sin(t * 1.0)) * 4 - 1, Math.sin(t * 0.35) * 3, 3 + Math.sin(t * 0.55) * 1.4], neck: [2, Math.sin(t * 0.4) * 1.2, 1.5],
+      chest: [Math.sin(t * 1.15) * 1.1, 0, Math.sin(t * 0.5) * 0.6], spine: [2, Math.sin(t * 0.35) * 1.2, 0],
+      leftUpperArm: [0, 0, 2 + Math.sin(t * 0.4) * 0.8], rightUpperArm: [0, 0, -2 - Math.sin(t * 0.4) * 0.8],
+      leftLowerArm: [0, -6 - Math.sin(t * 0.9) * 2, 0], rightLowerArm: [0, 6 + Math.sin(t * 0.9) * 2, 0],
+    }, hipsY: Math.sin(t * 1.15) * 0.0012,
   }),
   think: (t) => ({
     bones: {
@@ -322,10 +328,9 @@ const CLIPS = {
 const LOOPING = new Set(['idle', 'talk', 'listen', 'think', 'work', 'wait', 'worry', 'dance', 'dance2', 'shy', 'sad', 'celebrate', 'cheer', 'wave', 'clap', 'walk']);
 const DURATION = { hair: 3.2, glance: 2.4, sway: 3, laugh: 2.6, shrug: 1.6, nod: 1.4, shake: 1.4, bow: 2.4, surprised: 1.6, wave: 3.2, celebrate: 4.5, cheer: 3.5, shy: 3.5, dance: 9, dance2: 9, stretch: 4, yawn: 3.4, clap: 3, lookAround: 4.2, tilt: 2.2, roll: 2.4, walk: 4, giggle: 2, point: 2.4,
   palmOut: 2.6, handChest: 2.4, openArms: 3.0, spin: 1.8, bounce: 3.0, sass: 3.2, pose: 2.4, ponder: 2.8 };
-const SPEAK_ACCENTS = ['palmOut', 'handChest', 'openArms', 'tilt', 'nod', 'shrug', 'sway', 'pose', 'handChest', 'palmOut', 'nod', 'glance'];
-const THINK_ACCENTS = ['tilt', 'ponder', 'glance', 'nod', 'handChest', 'lookAround', 'tilt'];
-const LISTEN_ACCENTS = ['nod', 'tilt', 'glance'];
-const LIFE_ACCENTS = ['glance', 'hair', 'sway', 'tilt', 'lookAround', 'nod', 'roll', 'handChest', 'palmOut', 'pose', 'sass', 'bounce', 'giggle', 'glance', 'tilt']; 
+// Motion layering (see README notes in comments):
+//   base state clip (idle/talk/listen/...) + deliberate motions from the app/director + gaze, blink and lip sync.
+// There is no random clip roulette: idle stays calm and every bigger gesture is asked for by meaning or speech.
 
 const MODE_CLIP = { idle: 'idle', listening: 'listen', thinking: 'think', speaking: 'talk', acting: 'work', waiting: 'wait', error: 'worry' };
 const MODE_EXPR = { idle: {}, listening: { relaxed: 0.15 }, thinking: {}, speaking: { happy: 0.12 }, acting: {}, waiting: { relaxed: 0.2 }, error: { sad: 0.5 } };
@@ -380,8 +385,8 @@ class Character {
     this.mode = 'idle'; this.mood = 'neutral'; this.frame = 'bust'; this.frameCur = { ...FRAMES.bust };
     this.clips = { ...CLIPS }; this.custom = {};
     this.active = null; // { name, t0, until, loop }
-    this.accent = null; this.nextAccent = 0; this.sceneX = 0; // small automatic gestures between commands
-    this.moodUntil = 0; this.poseMouth = 0; this.exprCur = {}; this.mouth = { level: 0, target: 0, vis: 0, visW: 0, queue: [], lastOnset: 0, until: 0 };
+    this.sceneX = 0; this.nextGazeAt = 0; this.lookUntil = 0; this.nextBlinkDouble = false; // calmed-down controllers
+    this.moodUntil = 0; this.poseMouth = 0; this.exprCur = {}; this.mouth = { level: 0, target: 0, vis: 0, visW: 0, queue: [], lastOnset: 0, until: 220, scriptUntil: 0 };
     this.look = { x: 0, y: 0, tx: 0, ty: 0 };
     this.point = null; // { x, y, until }
     this.blinkAt = 2; this.blinkT = -1; this.idleAt = 9;
@@ -417,6 +422,7 @@ class Character {
     this.restY = this.bones.hips ? this.bones.hips.position.y : 0.9;
     try { const hd = vrm.humanoid.getRawBoneNode('head'); if (hd) hd.scale.setScalar(0.95); } catch (e) {}
     if (vrm.lookAt) { vrm.lookAt.target = this.lookTarget; }
+    try { if (vrm.springBoneManager) vrm.springBoneManager.reset(); } catch (e) {}
     this.expr = vrm.expressionManager;
     this.applyPose(0, true);
     return vrm;
@@ -426,19 +432,20 @@ class Character {
   cmd(c) {
     try {
       switch (c.a) {
-        case 'state': this.mode = MODE_CLIP[c.mode] ? c.mode : 'idle'; this.nextAccent = 0; if (this.mode === 'speaking') { this.mouth.until = 0; } break;
+        case 'state': this.mode = MODE_CLIP[c.mode] ? c.mode : 'idle'; this.nextGazeAt = 0; this.lookUntil = 0; if (this.mode === 'speaking') { this.mouth.until = 0; } break;
         case 'mood': this.mood = MOOD_EXPR[c.v] ? c.v : 'neutral'; this.moodUntil = c.ttl ? performance.now() + c.ttl : 0; break;
         case 'play': this.play(c.v, c.seconds, c.loop); break;
-        case 'stop': this.active = null; this.accent = null; this.point = null; break;
+        case 'stop': this.active = null; this.point = null; break;
         case 'mouth': this.mouth.target = clamp(+c.v || 0, 0, 1); this.mouth.until = performance.now() + 220; break;
         case 'speak': this.speak(c.text || '', c.ms); break;
-        case 'look': this.look.tx = clamp(+c.x || 0, -1, 1); this.look.ty = clamp(+c.y || 0, -1, 1); break;
-        case 'point': this.point = { x: clamp(+c.x || 0, -1, 1), y: clamp(+c.y || 0, -1, 1), until: performance.now() + (c.ms || 3500) }; break;
+        case 'look': this.look.tx = clamp(+c.x || 0, -1, 1); this.look.ty = clamp(+c.y || 0, -1, 1); this.lookUntil = performance.now() + 5000; break;
+        case 'point': this.point = { x: clamp(+c.x || 0, -1, 1), y: clamp(+c.y || 0, -1, 1), until: performance.now() + (c.ms || 3500) }; this.lookUntil = performance.now() + (c.ms || 3500); break;
         case 'frame': this.frame = FRAMES[c.v] ? c.v : 'bust'; document.body.dataset.frame = this.frame; break;
         case 'fps': this.fps = clamp(+c.v || 30, 10, 60); break;
         case 'define': this.define(c.name, c.clip); break;
         case 'pause': this.paused = true; break;
-        case 'resume': this.paused = false; break;
+        // After a pause (hidden WebView, screen off) ignore the long gap and settle the hair/cloth physics.
+        case 'resume': this.paused = false; this.last = 0; this.nextGazeAt = 0; try { this.vrm && this.vrm.springBoneManager && this.vrm.springBoneManager.reset(); } catch (e) {} break;
         case 'model': return this.load(c.url).then(() => host().onReady(this.info()));
         default: break;
       }
@@ -462,8 +469,9 @@ class Character {
   speak(text, ms) {
     const vowels = (text.toLowerCase().match(/[aeiou]/g) || []);
     this.mouth.queue = vowels.map((v) => ({ a: 'aa', e: 'ee', i: 'ih', o: 'oh', u: 'ou' }[v]));
-    this.mouth.until = performance.now() + (ms || Math.min(20000, 90 * text.length));
-    this.mouth.script = true;
+    // Text-only lip rhythm, used when no real audio amplitude is arriving (e.g. the character tool's say step).
+    this.mouth.scriptUntil = performance.now() + (ms || Math.min(12000, 80 * text.length));
+    this.lookUntil = this.mouth.scriptUntil; this.look.tx = 0; this.look.ty = 0.04;
   }
 
   info() { return { bones: Object.keys(this.bones).length, expressions: this.expr ? Object.keys(this.expr.expressionMap || {}).length : 0, clips: Object.keys(this.clips) }; }
@@ -481,22 +489,6 @@ class Character {
     const base = (this.clips[MODE_CLIP[this.mode]] || this.clips.idle)(t);
     const out = { bones: base.bones || {}, hipsY: base.hipsY || 0, rootX: base.rootX || 0, expr: { ...(base.expr || {}) }, look: base.look || null, mouth: base.mouth || 0 };
     if (this.mode !== 'idle') for (const e in MODE_EXPR[this.mode]) out.expr[e] = Math.max(out.expr[e] || 0, MODE_EXPR[this.mode][e]);
-    // Small automatic accents keep her body moving between commands: while she talks, thinks, listens or rests.
-    const ac = this.accent;
-    if (ac) {
-      const el = t - ac.t0, left = ac.dur - el;
-      if (left <= 0 || el < 0) this.accent = null;
-      else {
-        const w = smooth(clamp(Math.min(el / 0.32, left / 0.45), 0, 1)) * (ac.w || 1);
-        const ov = this.clips[ac.name](el, 1);
-        out.bones = mix(out.bones, ov.bones, w);
-        out.hipsY += ((ov.hipsY || 0) - out.hipsY) * w;
-        out.rootX += ((ov.rootX || 0) - (out.rootX || 0)) * w;
-        for (const e in (ov.expr || {})) out.expr[e] = Math.max(out.expr[e] || 0, ov.expr[e] * w);
-        if (ov.look && w > 0.5) out.look = ov.look;
-        if (ov.mouth) out.mouth = Math.max(out.mouth, ov.mouth * w);
-      }
-    }
     const a = this.active;
     if (a) {
       const el = t - a.t0, left = a.until - t;
@@ -551,13 +543,12 @@ class Character {
       this.vrm.scene.position.x = this.sceneX;
     }
 
-    // look: eyes through the VRM look-at target, a little head follows
+    // Gaze: eyes lead through the VRM look-at target; the head follows a little and slowly.
     const lk = p.look || [this.look.tx, this.look.ty];
-    this.look.x += (lk[0] - this.look.x) * Math.min(1, dt * 5); this.look.y += (lk[1] - this.look.y) * Math.min(1, dt * 5);
-    const drift = this.mode === 'idle' && !this.active ? [noise(t * 0.5, 1) * 0.35, noise(t * 0.4, 2) * 0.18] : [0, 0];
-    this.lookTarget.position.set((this.look.x + drift[0]) * 0.6, 1.45 + (this.look.y + drift[1]) * 0.35, 1.2);
+    this.look.x += (lk[0] - this.look.x) * Math.min(1, dt * 3.2); this.look.y += (lk[1] - this.look.y) * Math.min(1, dt * 3.2);
+    this.lookTarget.position.set(this.look.x * 0.6, 1.45 + this.look.y * 0.35, 1.2);
     if (this.bones.head && !snap) {
-      const hq = new THREE.Quaternion().setFromEuler(new THREE.Euler(-(this.look.y + drift[1]) * 6 * D, (this.look.x + drift[0]) * 10 * D, 0));
+      const hq = new THREE.Quaternion().setFromEuler(new THREE.Euler(-this.look.y * 4 * D, this.look.x * 7 * D, 0));
       this.bones.head.quaternion.multiply(hq);
     }
 
@@ -568,10 +559,17 @@ class Character {
       add(MOOD_EXPR[this.mood] || {}); add(p.expr);
       const ke = snap ? 1 : 1 - Math.exp(-dt * 7);
       for (const n of EXPRS) { const c = this.exprCur[n] || 0, v = c + ((want[n] || 0) - c) * ke; this.exprCur[n] = v; this.expr.setValue(n, v); }
-      // blink
+      // blink: natural spacing with an occasional soft double blink, never on a fixed clock
       if (this.blinkT < 0 && t > this.blinkAt) { this.blinkT = 0; }
       let bl = 0;
-      if (this.blinkT >= 0) { this.blinkT += dt; bl = Math.sin(clamp(this.blinkT / 0.16, 0, 1) * Math.PI); if (this.blinkT > 0.16) { this.blinkT = -1; this.blinkAt = t + 2 + Math.random() * 4; } }
+      if (this.blinkT >= 0) {
+        this.blinkT += dt; bl = Math.sin(clamp(this.blinkT / 0.15, 0, 1) * Math.PI);
+        if (this.blinkT > 0.15) {
+          this.blinkT = -1;
+          if (!this.nextBlinkDouble && Math.random() < 0.14) { this.nextBlinkDouble = true; this.blinkAt = t + 0.14; }
+          else { this.nextBlinkDouble = false; this.blinkAt = t + 2.4 + Math.random() * 3.8; }
+        }
+      }
       this.expr.setValue('blink', Math.max(bl, (this.exprCur.happy || 0) > 0.8 ? 0.0 : 0));
       this.updateMouth(dt, t);
     }
@@ -580,55 +578,54 @@ class Character {
   updateMouth(dt, t) {
     const m = this.mouth, now = performance.now();
     const talking = this.mode === 'speaking';
-    let target = now < m.until ? m.target : 0;
-    const pm = this.poseMouth || 0;
+    // Real lip sync: the app sends the voice amplitude level (0..1) every audio block, valid for ~220 ms.
+    const real = now < m.until;
+    let target = real ? clamp(m.target, 0, 1) * 0.92 : 0;
     let fake = false;
-    if (m.script && now < m.until) { target = 0.35 + 0.65 * Math.abs(Math.sin(t * 7 * Math.PI)); fake = true; }
-    else if (talking && now >= m.until) { target = 0.3 + 0.55 * Math.abs(Math.sin(t * 8.5) * Math.sin(t * 2.7 + 1)); fake = true; }
-    if (now >= m.until) m.script = false;
+    if (!real && now < m.scriptUntil) {
+      target = 0.24 + 0.42 * Math.abs(Math.sin(t * 6.2 * Math.PI)); fake = true;   // text-only (say) lip rhythm
+    } else if (!real && talking) {
+      // Engines with no amplitude callback (Android TTS): quiet plausible mouth movement, not a loud scrawl.
+      target = 0.16 + 0.3 * Math.abs(Math.sin(t * 6.4) * Math.sin(t * 1.9 + 0.7)); fake = true;
+    }
 
-    // Energy and emphasis from the voice (real level when there is one, a plausible rhythm when there is not).
+    // Body energy: follows the real voice level. Emphasis gestures stay small and rare, not a random dance.
     const V = VOICE;
-    const talkingNow = talking || now < m.until;
     const rise = target - (m.prev || 0); m.prev = target;
-    V.e += (target - V.e) * Math.min(1, dt * (target > V.e ? 24 : 7));
-    // While she talks she keeps a steady conversational rhythm, so her body and hands move even between loud syllables.
-    if (talkingNow) {
-      const beatI = Math.floor(t * 2.6);
+    V.e += (target - V.e) * Math.min(1, dt * (target > V.e ? 18 : 6));
+    if (real) {
+      if (rise > 0.2 && target > 0.45 && now - V.lastBeat > 420) {
+        V.lastBeat = now;
+        const side = Math.random(), power = 0.28 + 0.3 * clamp(target, 0, 1);
+        if (side < 0.45) V.gR = Math.min(1, V.gR + power);
+        else if (side < 0.9) V.gL = Math.min(1, V.gL + power);
+        else { V.gR = Math.min(1, V.gR + power * 0.6); V.gL = Math.min(1, V.gL + power * 0.6); }
+      }
+    } else if (talking) {
+      // Slow left/right emphasis so her hands still answer the voice when the engine gives no level.
+      const beatI = Math.floor(t * 1.6);
       if (beatI !== V.beatI) {
         V.beatI = beatI;
-        V.beat = Math.max(V.beat, 0.35 + 0.4 * Math.min(1, target + 0.35));
-        if (target > 0.2 || Math.random() < 0.7) {
-          const side = Math.random(), power = 0.55 + 0.45 * Math.min(1, target + 0.25);
-          if (side < 0.42) V.gR = Math.min(1, V.gR + power);
-          else if (side < 0.84) V.gL = Math.min(1, V.gL + power);
-          else { V.gR = Math.min(1, V.gR + power * 0.8); V.gL = Math.min(1, V.gL + power * 0.8); }
-        }
-      }
-      V.e = Math.max(V.e, 0.22 + 0.18 * Math.sin(t * 2.6));
-    }
-    if (rise > (fake ? 0.12 : 0.18) && target > 0.5 && now - V.lastBeat > (fake ? 520 : 300) && (!fake || Math.random() < 0.55)) {
-      V.lastBeat = now; V.beat = 1;
-      if (target > 0.72 || Math.random() < 0.4) {
-        const side = Math.random();
-        if (side < 0.45) V.gR = Math.min(1, V.gR + 0.9); else if (side < 0.9) V.gL = Math.min(1, V.gL + 0.9); else { V.gR = Math.min(1, V.gR + 0.6); V.gL = Math.min(1, V.gL + 0.6); }
+        const pick = ((beatI % 4) + 4) % 4;
+        if (pick === 0) V.gR = Math.min(1, V.gR + 0.26);
+        else if (pick === 1) V.gL = Math.min(1, V.gL + 0.26);
       }
     }
-    V.beat *= Math.exp(-dt * 5); V.gR *= Math.exp(-dt * 1.7); V.gL *= Math.exp(-dt * 1.7);
-    if (!talking && now >= m.until) V.e *= Math.exp(-dt * 6);
+    V.beat *= Math.exp(-dt * 3.5); V.gR *= Math.exp(-dt * 1.4); V.gL *= Math.exp(-dt * 1.4);
+    if (!talking && !real) V.e *= Math.exp(-dt * 5);
 
     // Mouth shape follows how open the voice is: wide vowels when loud, narrow when soft.
-    const lvl = Math.max(target, pm);
+    const lvl = Math.max(target, this.poseMouth || 0);
     if (!m.vis) m.vis = 'aa';
-    const bIdx = Math.floor(t * (fake ? 7 : 9));
-    if (bIdx !== m.lastOnset && lvl > 0.22) {
+    const bIdx = Math.floor(t * (fake ? 6 : 8));
+    if (bIdx !== m.lastOnset && lvl > 0.2) {
       m.lastOnset = bIdx;
       m.vis = (m.queue.length && fake) ? m.queue.shift() : lvl > 0.72 ? (rise >= 0 ? 'aa' : 'oh') : lvl > 0.5 ? (bIdx % 2 ? 'ee' : 'ih') : (bIdx % 3 ? 'ou' : 'ih');
     }
-    m.level += (lvl - m.level) * Math.min(1, dt * 20);
+    m.level += (lvl - m.level) * Math.min(1, dt * 18);
     for (const v of VISEMES) {
-      const goal = v === m.vis ? m.level * (v === 'aa' ? 0.95 : 0.8) : 0;
-      this.mouthCur = this.mouthCur || {}; const c = this.mouthCur[v] || 0; const nv = c + (goal - c) * Math.min(1, dt * 22); this.mouthCur[v] = nv; this.expr.setValue(v, nv);
+      const goal = v === m.vis ? m.level * (v === 'aa' ? 0.9 : 0.75) : 0;
+      this.mouthCur = this.mouthCur || {}; const c = this.mouthCur[v] || 0; const nv = c + (goal - c) * Math.min(1, dt * 20); this.mouthCur[v] = nv; this.expr.setValue(v, nv);
     }
   }
 
@@ -638,10 +635,11 @@ class Character {
     const tick = (now) => {
       requestAnimationFrame(tick);
       if (this.paused || document.hidden || !this.vrm) return;
-      const busy = this.fast || this.active || this.accent || this.point || this.mode !== 'idle';
-      const fps = this.fast ? Math.max(this.fps, 50) : busy ? Math.max(this.fps, 45) : this.fps;
+      const busy = this.fast || this.active || this.point || this.mode !== 'idle';
+      const fps = this.fast ? Math.max(this.fps, 45) : busy ? Math.max(this.fps, 40) : Math.max(this.fps, 30);
       if (now - this.last < 1000 / fps - 2) return;
-      const dt = Math.min(0.1, (now - this.last) / 1000 || 0.033); this.last = now; this.t += dt;
+      // Clamp the step so a long WebView pause never swings the body or hair physics.
+      const dt = Math.min(0.05, (now - this.last) / 1000 || 0.033); this.last = now; this.t += dt;
       this.updateAccents(now);
       if (!this.active || !/dance|celebrate|cheer/.test(this.active.name)) this.fast = 0;
       this.applyPose(dt, false);
@@ -652,16 +650,31 @@ class Character {
     requestAnimationFrame(tick);
   }
 
+  // Gaze controller: the eyes hold a target, then glance to a new one on their own slower clock. This is the main
+  // "alive" signal in idle and replaces the old random gesture roulette.
   updateAccents(now) {
-    if (this.accent || this.active || this.point) return;
-    if (!this.nextAccent) this.nextAccent = now + 1200 + Math.random() * 1600;
-    if (now < this.nextAccent) return;
-    const speaking = this.mode === 'speaking', thinking = this.mode === 'thinking' || this.mode === 'acting';
-    const names = speaking ? SPEAK_ACCENTS : thinking ? THINK_ACCENTS : this.mode === 'listening' ? LISTEN_ACCENTS : LIFE_ACCENTS;
-    const name = names[Math.floor(Math.random() * names.length)];
-    const span = speaking ? 1400 + Math.random() * 700 : thinking ? 1600 + Math.random() * 700 : 1900 + Math.random() * 900;
-    this.accent = { name, t0: this.t, dur: Math.min(span / 1000, DURATION[name] || 2.8), w: speaking ? 0.9 : 1 };
-    this.nextAccent = now + (speaking ? 1100 + Math.random() * 1200 : thinking ? 1500 + Math.random() * 1300 : 2200 + Math.random() * 2300);
+    if (now < this.lookUntil) return;
+    if (now < this.nextGazeAt) return;
+    const mode = this.mode;
+    if (mode === 'speaking' || mode === 'listening') {
+      // Eye contact with the person, with a small drift and an occasional brief look aside.
+      const brief = Math.random() < 0.16;
+      this.look.tx = brief ? (Math.random() * 0.5 - 0.25) : (Math.random() * 0.16 - 0.08);
+      this.look.ty = brief ? 0.04 : (Math.random() * 0.1 - 0.05);
+      this.nextGazeAt = now + (brief ? 850 + Math.random() * 650 : 2300 + Math.random() * 2800);
+    } else if (mode === 'thinking' || mode === 'acting') {
+      this.look.tx = -0.45 + Math.random() * 0.35;
+      this.look.ty = 0.28 + Math.random() * 0.22;
+      this.nextGazeAt = now + 3000 + Math.random() * 3200;
+    } else if (mode === 'waiting') {
+      this.look.tx = (Math.random() * 2 - 1) * 0.2; this.look.ty = -0.1 + Math.random() * 0.12;
+      this.nextGazeAt = now + 3400 + Math.random() * 3600;
+    } else {
+      // Idle: relaxed looking around the room and back toward the person.
+      this.look.tx = (Math.random() * 2 - 1) * 0.42;
+      this.look.ty = (Math.random() * 2 - 1) * 0.14;
+      this.nextGazeAt = now + 3200 + Math.random() * 4600;
+    }
   }
 
   updateCamera(dt) {

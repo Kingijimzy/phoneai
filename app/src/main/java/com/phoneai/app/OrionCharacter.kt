@@ -286,13 +286,19 @@ internal object OrionCharacterBus {
             play(f.motion, f.seconds)
             return
         }
-        // No key word matched: she still answers with a fitting mood and a visible gesture, so she never stands frozen.
+        // No key word matched: a calm, predictable reply gesture. She should not pick a random dance or pose
+        // for an ordinary sentence; the model director still adds a fitting motion when the moment calls for one.
         val q = text.trimEnd().endsWith("?")
-        val spokeMove = if (q) "tilt" else if (text.length > 140) listOf("palmOut", "openArms", "handChest", "pose").random() else listOf("nod", "tilt", "palmOut", "handChest", "handChest", "glance", "sway", "pose").random()
+        val spokeMove = when {
+            q -> "tilt"
+            text.length > 220 -> "palmOut"
+            text.length > 90 -> "handChest"
+            else -> "nod"
+        }
         val spokeMood = if (q) "calm" else "happy"
         emit(JSONObject().put("a", "mood").put("v", spokeMood).put("ttl", 9_000))
         lastMood = spokeMood
-        play(spokeMove, if (spokeMove in setOf("palmOut", "openArms", "handChest", "pose")) 2.0f else 1.5f)
+        play(spokeMove, when (spokeMove) { "palmOut" -> 1.7f; "handChest" -> 1.5f; "tilt" -> 1.5f; else -> 1.1f })
     }
 
     private val handler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
@@ -421,11 +427,11 @@ internal object OrionCharacterBus {
             "greet" -> play("wave", 2.6f)
             "nod" -> play("nod", 1.4f)
             "tap" -> {
-                // Every tap picks a different living answer instead of the same small nod.
-                val picks = listOf("wave", "shy", "cheer", "giggle", "pose", "sass", "bounce", "spin", "dance", "nod")
+                // Every tap picks a different small answer instead of the same nod; no big performance for a tap.
+                val picks = listOf("nod", "tilt", "wave", "giggle", "pose", "shy")
                 val pick = picks[((tapCount++ + System.currentTimeMillis() / 1000L) % picks.size).toInt()]
-                mood(if (pick == "shy") "shy" else "happy", 6000)
-                play(pick, if (pick == "dance") 4.5f else if (pick == "spin") 1.8f else 2.6f)
+                mood(if (pick == "shy") "shy" else "happy", 5000)
+                play(pick, when (pick) { "wave" -> 2.2f; "giggle" -> 1.6f; "pose" -> 1.8f; else -> 1.3f })
             }
             else -> {}
         }

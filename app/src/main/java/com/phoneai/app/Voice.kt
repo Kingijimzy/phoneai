@@ -159,28 +159,45 @@ class Voice(private val ctx: Context) {
         }
     }
 
-    /** Voices of the phone's language that are installed, best first. */
-    fun voiceList(): List<android.speech.tts.Voice> {
-        val lang = Locale.getDefault().language
-        return try {
-            (tts?.voices ?: emptySet<android.speech.tts.Voice>())
-                .filter { it.locale.language == lang && !it.features.contains("notInstalled") }
-                .sortedWith(compareBy<android.speech.tts.Voice> { it.features.contains("networkTts") }.thenByDescending { it.quality }.thenBy { it.latency })
-        } catch (e: Exception) {
-            emptyList()
-        }
+    /** Every voice the engine reports as installed, for any language. */
+    private fun installedVoices(): List<android.speech.tts.Voice> = try {
+        (tts?.voices ?: emptySet<android.speech.tts.Voice>()).filter { !it.features.contains("notInstalled") }
+    } catch (e: Exception) {
+        emptyList()
     }
 
-    /** Applies the voice picked in settings, or the best one the phone has. */
+    /** Installed voices of the phone's language, best first. */
+    fun voiceList(): List<android.speech.tts.Voice> {
+        val lang = Locale.getDefault().language
+        return installedVoices()
+            .filter { it.locale.language == lang }
+            .sortedWith(compareBy<android.speech.tts.Voice> { it.features.contains("networkTts") }.thenByDescending { it.quality }.thenBy { it.latency })
+    }
+
+    /** Installed voices that speak without a network. Phone-language voices first, then any other local voice. */
+    private fun localVoices(): List<android.speech.tts.Voice> {
+        val loc = Locale.getDefault()
+        return installedVoices()
+            .filter { !it.features.contains("networkTts") }
+            .sortedWith(compareBy<android.speech.tts.Voice> { it.locale.language != loc.language }
+                .thenBy { it.locale.country != loc.country }.thenByDescending { it.quality })
+    }
+
+    private fun hasLocalVoice(): Boolean = localVoices().isNotEmpty()
+
+    /** Applies the voice picked in settings, or the best local one the phone has. */
     fun refreshVoice() {
         val engine = tts ?: return
         try {
-            val all = voiceList()
+            val loc = Locale.getDefault()
             val wanted = Prefs.voiceName(ctx)
-            val offline = all.firstOrNull { !it.features.contains("networkTts") }
-            val pick = all.firstOrNull { it.name == wanted && !it.features.contains("networkTts") }
-                ?: offline
-                ?: if (Prefs.offlineVoiceOnly(ctx)) null else all.firstOrNull { it.name == wanted }
+            val local = localVoices()
+            val all = installedVoices().sortedWith(compareBy<android.speech.tts.Voice> { it.locale.language != loc.language }.thenBy { it.features.contains("networkTts") })
+            // A phone whose UI language has no installed voice used to fall through to silence even when an
+            // English (or other) local voice was present. Any installed local voice is better than no voice.
+            val pick = local.firstOrNull { it.name == wanted }
+                ?: local.firstOrNull()
+                ?: if (Prefs.offlineVoiceOnly(ctx)) null else all.firstOrNull { it.name == wanted } ?: all.firstOrNull()
             if (pick != null) engine.voice = pick
         } catch (e: Exception) {
         }
@@ -229,7 +246,6 @@ class Voice(private val ctx: Context) {
             onDone?.invoke()
             return
         }
-        runCatching { OrionCharacterBus.feel(cleaned) }
 
         if (OrionGeminiVoice.available(ctx)) {
             speakGemini(chunks, onDone)
@@ -248,7 +264,7 @@ class Voice(private val ctx: Context) {
 
         // Offline-only mode fails closed if the Android engine has no local voice,
         // but never fail silently: tell the user exactly why speech was skipped.
-        if (Prefs.offlineVoiceOnly(ctx) && voiceList().none { !it.features.contains("networkTts") }) {
+        if (Prefs.offlineVoiceOnly(ctx) && !hasLocalVoice()) {
             main.post {
                 onProblem?.invoke("Orion cannot speak offline because no installed local voice is available. Install voice data in Android Text-to-speech settings, or turn off Offline-only voice.")
                 onSpeaking?.invoke(false)
@@ -275,8 +291,11 @@ class Voice(private val ctx: Context) {
         // OrionSpokenLine.plan computed: splitForSpeech only splits on raw length, so a short composed
         // line (almost always under its limit) went out as one TTS utterance with no gap between
         // sentences at all — it sounded like the whole reply dumped out at once instead of someone talking.
-        if (Prefs.offlineVoiceOnly(ctx) && voiceList().none { !it.features.contains("networkTts") }) {
-            main.post { onProblem?.invoke("Orion cannot speak offline because no installed local voice is available. Install voice data in Android Text-to-speech settings, or turn off Offline-only voice.") }
+        if (Prefs.offlineVoiceOnly(ctx) && !hasLocalVoice()) {
+            main.post {
+                onProblem?.invoke("Orion cannot speak offline because no installed local voice is available. Install voice data in Android Text-to-speech settings, or turn off Offline-only voice.")
+                onSpeaking?.invoke(false)
+            }
             onDone?.invoke()
             return
         }
@@ -287,8 +306,11 @@ class Voice(private val ctx: Context) {
     private fun speakWithAndroidTts(chunks: List<String>, onDone: (() -> Unit)?, pausesMs: List<Int>? = null) {
         // Kokoro-engine failure must not bypass the explicit no-network-TTS preference.
         // Report the missing local voice instead of silently dropping the assistant reply.
-        if (Prefs.offlineVoiceOnly(ctx) && voiceList().none { !it.features.contains("networkTts") }) {
-            main.post { onProblem?.invoke("Orion cannot speak offline because no installed local voice is available. Install voice data in Android Text-to-speech settings, or turn off Offline-only voice.") }
+        if (Prefs.offlineVoiceOnly(ctx) && !hasLocalVoice()) {
+            main.post {
+                onProblem?.invoke("Orion cannot speak offline because no installed local voice is available. Install voice data in Android Text-to-speech settings, or turn off Offline-only voice.")
+                onSpeaking?.invoke(false)
+            }
             onDone?.invoke()
             return
         }

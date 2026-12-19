@@ -2532,6 +2532,8 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             }
         }
         main.post { mainChatListener?.onMessage("ai", text) }
+        // Her body reacts once to the whole reply, not once per spoken sentence.
+        runCatching { OrionCharacterBus.feel(text.take(600)) }
         // Keep the full answer in chat; speech is a separate concise channel.
         if (Prefs.voice(this)) {
             if (speechStreamer.spokeAny) {

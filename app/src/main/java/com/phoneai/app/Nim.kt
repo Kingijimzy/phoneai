@@ -13,8 +13,10 @@ class AiException(message: String, val httpStatus: Int? = null) : RuntimeExcepti
 }
 
 /** Talks to the selected AI service, with bounded same-provider model recovery and cross-provider fallback. */
-internal class Nim internal constructor(private val ctx: Context, private val commandMode: Boolean = false, sharedBudget: CommandRequestBudget? = null) :
+internal class Nim internal constructor(private val ctx: Context, private val commandMode: Boolean = false, sharedBudget: CommandRequestBudget? = null, private val background: Boolean = false) :
     OrionModelProvider {
+    // Background side calls (her body-language director) must never make the route look dead,
+    // consume main chat rate budget, or overwrite the last successful model shown in chat.
     // Structured tool calls are scoped to one synchronous chatTurn invocation.
     private val activeNativeTools = ThreadLocal<List<ToolDefinition>?>()
     private val nativeToolCalls = ThreadLocal<List<OrionModelToolCall>>()
@@ -326,6 +328,10 @@ internal class Nim internal constructor(private val ctx: Context, private val co
 
     private val commandRequestBudget = sharedBudget ?: CommandRequestBudget(maxRequests = 1000)
 
+    /** Background side calls keep the route healthy for real chat: no cooldown and no dead marking. */
+    private fun coolDown(p: Provider, ms: Long) { if (!background) cooldown[p.id] = System.currentTimeMillis() + ms }
+    private fun markDeadFor(p: Provider, minutes: Long) { if (!background) markDead(p.id, minutes) }
+
     /** Starts a fresh request budget and identical-failure counter for one user command. */
     /** AI requests used by the current command (for the cost line). */
     override fun requestsUsed(): Int = commandRequestBudget.used()
@@ -355,7 +361,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
             throw AiException("Stopped before sending another request: this command reached Orion's 1000-request safety ceiling. No additional HTTP request was made.")
         }
         // Count every network attempt here, including model catalogues and requests that fail to connect.
-        noteHit(p.id)
+        if (!background) noteHit(p.id)
         val readMs = if (p.id == "local") 240000 else readMs0
         val conn = URL(url).openConnection() as HttpURLConnection
         if (!attachConnection(conn)) {
@@ -424,7 +430,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
         if (!commandRequestBudget.tryReserve()) {
             throw AiException("Stopped before sending another request: this command reached Orion's 1000-request safety ceiling. No additional HTTP request was made.")
         }
-        noteHit(p.id)
+        if (!background) noteHit(p.id)
         val conn = URL(url).openConnection() as HttpURLConnection
         if (!attachConnection(conn)) {
             try { conn.disconnect() } catch (_: Exception) { }
@@ -1095,7 +1101,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
         val now = System.currentTimeMillis()
         // Auto-switch may try eligible saved providers in order, but the shared 1000-request
         // command budget is the hard cap across model discovery, retries, and provider fallback.
-        val backups = if (Prefs.autoSwitch(ctx)) {
+        val backups = if (Prefs.autoSwitch(ctx) && !background) {
             Providers.all
                 .filter { it.id != primary.id && usable(it) && (cooldown[it.id] ?: 0L) <= now && (deadUntil[it.id] ?: 0L) <= now }
                 .let { list ->
@@ -1118,12 +1124,14 @@ internal class Nim internal constructor(private val ctx: Context, private val co
             var firstAt = 0L
             val timedDelta: ((String) -> Unit)? = delta?.let { d -> { part -> if (firstAt == 0L) firstAt = System.currentTimeMillis(); d(part) } }
             val answer = chatOne(p, messages, vision, maxTokens, temperature, hasBackup, fastResponse, timedDelta)
-            lastSuccess[mode] = p.label + " / " + selectedModel(p, vision)
-            lastFailure.remove(p.id)
-            OrionProviderHealth.record(ctx, p.id, true, "")
-            if (!vision) {
-                if (firstAt > 0L) OrionModelRegistry.recordLatency(ctx, p.label, selectedModel(p, vision), firstAt - startedAt)
-                if (failures.isNotEmpty()) OrionModelRegistry.record(ctx, p.label, selectedModel(p, vision), OrionModelRegistry.Dim.ERROR_RECOVERY, 1.0)
+            if (!background) {
+                lastSuccess[mode] = p.label + " / " + selectedModel(p, vision)
+                lastFailure.remove(p.id)
+                OrionProviderHealth.record(ctx, p.id, true, "")
+                if (!vision) {
+                    if (firstAt > 0L) OrionModelRegistry.recordLatency(ctx, p.label, selectedModel(p, vision), firstAt - startedAt)
+                    if (failures.isNotEmpty()) OrionModelRegistry.record(ctx, p.label, selectedModel(p, vision), OrionModelRegistry.Dim.ERROR_RECOVERY, 1.0)
+                }
             }
             return answer
         }
@@ -1140,9 +1148,11 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                     throw RuntimeException("Stopped.", e)
                 }
                 val msg = (e.message ?: "Unknown provider error").take(220)
-                lastFailure[p.id] = msg
-                OrionProviderHealth.record(ctx, p.id, false, msg)
-                if (!vision) OrionModelRegistry.record(ctx, p.label, selectedModel(p, vision), OrionModelRegistry.Dim.ERROR_RECOVERY, 0.0)
+                if (!background) {
+                    lastFailure[p.id] = msg
+                    OrionProviderHealth.record(ctx, p.id, false, msg)
+                    if (!vision) OrionModelRegistry.record(ctx, p.label, selectedModel(p, vision), OrionModelRegistry.Dim.ERROR_RECOVERY, 0.0)
+                }
                 failures.add(msg)
                 if (!ProviderFallbackPolicy.shouldTryBackup(e, Prefs.autoSwitch(ctx), OrionNetworkWait.isOnline(ctx)) || i == order.size - 1) {
                     val tried = if (order.size > 1) " Tried ${i + 1} provider(s): ${order.take(i + 1).joinToString { it.label }}." else
@@ -1333,7 +1343,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
             } catch (e: java.io.IOException) {
                 if (cancelled) throw RuntimeException("Stopped.")
                 val kind = OrionProviderFailure.classify(e, OrionNetworkWait.isOnline(ctx))
-                cooldown[p.id] = System.currentTimeMillis() + (if (p.noKey) 30000L else if (kind == OrionProviderFailure.Kind.BUSY) 15000L else 8000L)
+                coolDown(p, if (p.noKey) 30000L else if (kind == OrionProviderFailure.Kind.BUSY) 15000L else 8000L)
                 if (p.noKey) throw AiException("${p.label}: not running. In Termux run: ollama serve")
                 throw AiException(OrionProviderFailure.message(p.label, e, kind), OrionProviderFailure.status(kind))
             }
@@ -1384,7 +1394,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                     504
                 )
             }
-            if (keyBad(r)) { markDead(p.id, 30); throw AiException("${p.label}: key rejected (${r.code}). Save a new key.") }
+            if (keyBad(r)) { markDeadFor(p, 30); throw AiException("${p.label}: key rejected (${r.code}). Save a new key.") }
             if (r.code == 413) {
                 lastHttpStatus = 413
                 if (payloadRecoveryDepth < 3) {
@@ -1398,7 +1408,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                         )
                     }
                 }
-                cooldown[p.id] = System.currentTimeMillis() + 5000L
+                coolDown(p, 5000L)
                 throw AiException(
                     "${p.label}: request payload is still too large (HTTP 413) after bounded context recovery. Orion preserved your latest request and will try another eligible provider if Auto-switch is enabled.",
                     413
@@ -1439,7 +1449,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                     queue.add(0, model)
                     continue
                 }
-                cooldown[p.id] = System.currentTimeMillis() + wait.coerceIn(8, 60) * 1000L
+                coolDown(p, wait.coerceIn(8, 60) * 1000L)
                 throw AiException("${p.label}: rate limit reached (429); waited/retried when the provider supplied a short delay. ${if (hasBackup) "Trying another eligible provider." else "Retry after about ${wait.coerceIn(8, 60)} seconds or add another provider."}", 429)
             }
             if (r.code == 402) {
@@ -1453,7 +1463,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                         continue
                     }
                 }
-                markDead(p.id, 30); throw AiException("${p.label}: out of credit (402).")
+                markDeadFor(p, 30); throw AiException("${p.label}: out of credit (402).")
             }
             val modelProblem = r.code == 404 || r.code == 410 || r.code == 422 ||
                 (r.code == 400 && r.body.isNotEmpty())
@@ -1488,7 +1498,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                     // Show what the provider actually said, so a wrong model name or bad parameter is visible instead of guessed at.
                     val said = OrionChatFlood.cleanError(r.body).take(220).takeUnless { r.body.isBlank() }.orEmpty()
                     val why = if (said.isNotEmpty()) " Provider said: $said." else ""
-                    if (ProviderModelCapabilityPolicy.isEndpointMismatch(r.body)) markDead(p.id, 10)
+                    if (ProviderModelCapabilityPolicy.isEndpointMismatch(r.body)) markDeadFor(p, 10)
                     val fix = " Open the model picker and choose a model this provider lists (\"$model\" may not exist there)."
                     throw AiException(
                         if (Prefs.autoSwitch(ctx)) "${p.label}: selected model $model returned HTTP ${r.code}; no eligible alternate model was available.$why$fix"
