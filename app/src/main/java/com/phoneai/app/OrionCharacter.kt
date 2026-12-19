@@ -77,6 +77,8 @@ internal object OrionAppearance {
     var frame by mutableStateOf("full"); private set
     /** Keep her on screen over other apps when Orion's own screens are closed. */
     var floating by mutableStateOf(true); private set
+    /** Stage mode: the chat is hidden, so she stands large in the middle of her own scene. */
+    var stage by mutableStateOf(false)
     /** Bumped when the model file changes so every view reloads it. */
     var modelVersion by mutableStateOf(0); private set
 
@@ -235,6 +237,8 @@ internal object OrionCharacterBus {
     val attached: Boolean get() = sinks.isNotEmpty()
 
     private fun emit(o: JSONObject) { val j = o.toString(); sinks.forEach { runCatching { it.send(j) } } }
+
+    fun moodNow(): String = lastMood
 
     fun state(mode: OrbView.Mode) {
         val n = modeName(mode)
@@ -596,12 +600,13 @@ internal fun OrionCharacterOverlay(mode: OrbView.Mode, speech: Float) {
         val density = LocalDensity.current
         val screenW = constraints.maxWidth.toFloat()
         val screenH = constraints.maxHeight.toFloat()
-        val w = OrionAppearance.widthPx(OrionAppearance.widthDp, density.density, screenW.toInt()).toFloat()
+        val stage = OrionAppearance.stage
+        val w = if (stage) minOf(screenW * 0.96f, screenH * 0.66f / OrionAppearance.aspect()) else OrionAppearance.widthPx(OrionAppearance.widthDp, density.density, screenW.toInt()).toFloat()
         val h = w * OrionAppearance.aspect()
         var controls by remember { mutableStateOf(false) }
-        val cx = (OrionAppearance.fx * screenW).coerceIn(w * 0.35f, screenW - w * 0.35f)
-        val cy = (OrionAppearance.fy * screenH).coerceIn(h * 0.35f, screenH - h * 0.35f)
-        LaunchedEffect(OrionAppearance.fx, OrionAppearance.fy, OrionAppearance.widthDp) { delay(500); OrionAppearance.persist(ctx) }
+        val cx = if (stage) screenW / 2f else (OrionAppearance.fx * screenW).coerceIn(w * 0.35f, screenW - w * 0.35f)
+        val cy = if (stage) screenH * 0.5f else (OrionAppearance.fy * screenH).coerceIn(h * 0.35f, screenH - h * 0.35f)
+        LaunchedEffect(OrionAppearance.fx, OrionAppearance.fy, OrionAppearance.widthDp) { delay(500); if (!OrionAppearance.stage) OrionAppearance.persist(ctx) }
         LaunchedEffect(controls) { if (controls) { delay(4500); controls = false } }
         Box(
             Modifier.offset { IntOffset((cx - w / 2f).roundToInt(), (cy - h / 2f).roundToInt()) }
@@ -633,8 +638,8 @@ internal fun OrionCharacterOverlay(mode: OrbView.Mode, speech: Float) {
                             onLongPress = { controls = !controls }
                         )
                     }
-                    .pointerInput(screenW, screenH) {
-                        detectTransformGestures { _, pan, zoom, _ ->
+                    .pointerInput(screenW, screenH, stage) {
+                        if (!stage) detectTransformGestures { _, pan, zoom, _ ->
                             val nx = (OrionAppearance.fx * screenW + pan.x) / screenW
                             val ny = (OrionAppearance.fy * screenH + pan.y) / screenH
                             OrionAppearance.setPlaceLive(nx, ny)

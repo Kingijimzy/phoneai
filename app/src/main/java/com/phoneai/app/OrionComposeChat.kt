@@ -805,8 +805,11 @@ internal fun OrionComposeChatScreen(
             }
         }
 
-        if (!showTranscript && OrionAppearance.character) {
-            Spacer(Modifier.weight(1f).fillMaxWidth())
+        val stageOn = !showTranscript && OrionAppearance.character
+        androidx.compose.runtime.SideEffect { OrionAppearance.stage = stageOn }
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { OrionAppearance.stage = false } }
+        if (stageOn) {
+            OrionCompanionStage(lines = lines, busy = busy, modifier = Modifier.weight(1f).fillMaxWidth())
         } else if (!showTranscript) {
             OrionNetworkStage(
                 linked = linked, busy = busy, orbMode = effectiveOrbMode,
