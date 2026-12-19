@@ -237,6 +237,7 @@ internal object OrionBrain {
         "note" -> OrionMindStore.addSelfNote(c, a.optString("text"))
         "self" -> OrionSelf.describe(c)
         "world", "world_learn", "world_forget" -> OrionWorldview.run(c, a)
+        "beliefs", "belief_list", "belief_hold", "belief_revise", "belief_drop" -> OrionBeliefs.run(c, a)
         "strategy" -> "Ranked routes (measured):\n" + OrionStrategy.summary(OrionWorldState.build(c))
         "foresight" -> a.optString("name").trim().let { n ->
             if (n.isBlank()) "Predictions vs outcomes:\n" + OrionForesight.calibration()
@@ -260,6 +261,6 @@ internal object OrionBrain {
         "chronos" -> OrionChronos.status(c)
         "dream" -> dream(c, force = true).ifBlank { "Nothing to consolidate yet." }
         "status" -> summary(registry(c)) + "\n" + OrionProviderHealth.report(c) + "\n" + OrionCerebro.status(c) + "\n" + OrionPrometheus.status(c) + "\n" + OrionChronos.status(c) + "\nRecent actions:\n" + whyReport(c, 5)
-        else -> "error: action must be status, capabilities, check, providers, selftest, why, dream, graph, cerebro, prometheus, chronos, context, missions, plan, speed, facts, loop, models, evaluate, errors, platform, world, foresight or strategy."
+        else -> "error: action must be status, capabilities, check, providers, selftest, why, dream, graph, cerebro, prometheus, chronos, context, missions, plan, speed, facts, loop, models, evaluate, errors, platform, world, beliefs, foresight or strategy."
     }
 }

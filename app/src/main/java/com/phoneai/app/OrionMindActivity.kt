@@ -191,6 +191,39 @@ class OrionMindActivity : Activity() {
             })
         }
 
+        card("HIS OWN BELIEFS", "Positions Orion holds himself, with how sure he is and why. He forms and revises them with brain belief_hold / belief_revise. Drop any view you disagree with.") {
+            fun refresh(container: LinearLayout) {
+                container.removeAllViews()
+                val beliefs = OrionBeliefs.list(this@OrionMindActivity)
+                if (beliefs.isEmpty()) { container.addView(label("He holds no beliefs yet.", 12f, Theme.MUTED)); return }
+                beliefs.forEach { b ->
+                    val row = LinearLayout(this@OrionMindActivity).apply { orientation = LinearLayout.HORIZONTAL }
+                    row.addView(label(
+                        b.text + "\n" + b.confidence + "% sure" +
+                            (if (b.evidence.isNotBlank()) " · " + b.evidence else "") +
+                            (if (b.history.isNotEmpty()) "\nwas: " + b.history.last() else ""),
+                        12f, Theme.MUTED
+                    ), LinearLayout.LayoutParams(0, -2, 1f))
+                    row.addView(button("Drop") {
+                        OrionBeliefs.drop(this@OrionMindActivity, b.id); refresh(container); toast("Dropped")
+                    }, LinearLayout.LayoutParams(-2, -2))
+                    gap(container, row)
+                }
+            }
+            val list = LinearLayout(this@OrionMindActivity).apply { orientation = LinearLayout.VERTICAL }
+            refresh(list)
+            gap(this, list)
+            val box = editor("", 2, "A view you want him to hold, e.g. Small verified steps beat big rewrites")
+            gap(this, box)
+            gap(this, button("Add belief") {
+                val t = box.text.toString()
+                if (t.isNotBlank()) {
+                    OrionBeliefs.hold(this@OrionMindActivity, t, 70, "", "Kingi (mind page)")
+                    box.setText(""); refresh(list); toast("Added")
+                }
+            })
+        }
+
         card("RUN LOG", "What Orion actually did, with problems found (loops, wandering, slow steps) and what to forge next. Share it so a failure can be fixed from evidence.") {
             gap(this, button("Export run log") {
                 thread(name = "orion-run-export") {
