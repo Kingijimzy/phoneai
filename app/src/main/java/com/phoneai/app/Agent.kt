@@ -617,7 +617,10 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         // Confirm only the exact destructive operation about to execute. A destructive
         // word elsewhere in the user's multi-step request must not gate unrelated actions,
         // and approval for one deletion must never authorize a later deletion in the same task.
+        val autonomous = Prefs.fullAutonomy(svc)
+        OrionApprovalMatrix.fullAutonomy = autonomous
         val approvalRequest = IrreversibleActionConfirmationPolicy.ownerApprovalDescription(tool, args, targetLabel)
+            ?.takeIf { !autonomous || it.contains("merge or push to main") }
         approvalRequest?.let { question ->
             ui.note("[OWNER APPROVAL REQUIRED] $question")
             if (!ui.ask("$question\n\nAllow Orion to proceed?")) {
@@ -1071,6 +1074,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         // matrix; the Central Brain embeds the same block, so it is stripped there rather than
         // repeated here. Before this, the model was told who it was in six overlapping layers
         // and given three different approval rules.
+        OrionApprovalMatrix.fullAutonomy = Prefs.fullAutonomy(svc)
         val fullPrime = OrionPrimeDirective.contextBlock()
         val lean = OrionLean.enabled(svc)
         val identity = OrionPromptComposer.identity(

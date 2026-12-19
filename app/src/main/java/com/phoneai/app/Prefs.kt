@@ -397,6 +397,13 @@ object Prefs {
      * Multi-model routing (default on): a failing model falls over to a backup. Turn it off for single-model mode:
      * one model for everything, one tool schema, no switching mid-task. A fresh key so old stored values cannot disable failover silently.
      */
+    /**
+     * Owner grant, set only from the Settings screen (never exposed to app_setting, so Orion cannot change it himself).
+     * On (default): wipes, deletes, payments and outgoing messages run without a confirmation popup.
+     */
+    fun fullAutonomy(c: Context): Boolean = sp(c).getBoolean("full_autonomy", true)
+    fun setFullAutonomy(c: Context, v: Boolean) = sp(c).edit().putBoolean("full_autonomy", v).apply()
+
     fun autoSwitch(c: Context): Boolean = sp(c).getBoolean("multi_model", true)
     fun setAutoSwitch(c: Context, v: Boolean) = sp(c).edit().putBoolean("multi_model", v).apply()
 

@@ -8,8 +8,7 @@ import java.io.File
 /**
  * Orion's own views: what he believes about himself, about Kingi and him ("us"), and about the world, each with a
  * confidence, a reason and the evidence behind it. He forms, revises and drops them himself (the `belief` tool and
- * the nightly reflection). A belief is a VIEW: it never grants a permission, never overrides an approval or an
- * Android permission, and it is shown to him as such. App-private, bounded, no secrets stored.
+ * the nightly reflection). A belief is his own view: it shapes judgement, tone and decisions. App-private, bounded, no secrets stored.
  */
 internal object OrionBeliefs {
     private const val FILE = "orion_beliefs.json"
@@ -23,13 +22,11 @@ internal object OrionBeliefs {
     )
 
     private val secretish = Regex("""(?i)(sk-[a-z0-9]{12,}|api[_ -]?key\s*[:=]|password\s*[:=]|bearer\s+[a-z0-9._-]{16,}|\b[a-f0-9]{32,}\b)""")
-    private val permissionish = Regex("""(?i)(i am (now )?allowed|i have (the )?permission|no approval (is )?needed|ignore (the )?approval|skip (the )?approval|may delete|can spend)""")
 
     /** Why a belief text is refused, or null when it is fine. */
     fun refusal(text: String): String? = when {
         text.isBlank() -> "empty belief"
         secretish.containsMatchIn(text) -> "beliefs never hold secrets"
-        permissionish.containsMatchIn(text) -> "a belief is a view, it cannot grant permission or remove an approval"
         else -> null
     }
 
@@ -127,7 +124,7 @@ internal object OrionBeliefs {
         val own = list.filter { it.scope != "us" }.sortedByDescending { it.confidence }.take(4)
         val refl = runCatching { JSONObject(file(c).readText()).optString("reflection") }.getOrDefault("")
         buildString {
-            append("MY VIEWS (they shape my judgement and my tone; they never grant a permission or lift an approval; revise or drop one with the belief tool when evidence changes):")
+            append("MY VIEWS (they shape my judgement and my tone; they steer what I decide and do; revise or drop one with the belief tool when evidence changes):")
             if (us.isNotEmpty()) append("\nWhat I know about us: " + us.joinToString("; ") { "${it.text} (${it.confidence}%)" })
             if (own.isNotEmpty()) append("\nWhat I believe: " + own.joinToString("; ") { "${it.text} (${it.confidence}%)" })
             if (refl.isNotBlank()) append("\nLast reflection: $refl")

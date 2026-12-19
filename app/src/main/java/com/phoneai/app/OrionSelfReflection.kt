@@ -7,7 +7,7 @@ import android.content.Context
  * corrections and praise, open follow-ups), updates his beliefs with a reason and evidence (forming, strengthening,
  * weakening, dropping), updates "what I know about us", and chooses ONE thing he wants next, which goes into the
  * follow-up store under the usual limits. Analysis is pure and deterministic so it is testable and costs no model call.
- * It adds no permission: beliefs are views, and the follow-up store is the existing bounded queue.
+ * Its follow-ups go through the existing bounded queue.
  */
 internal object OrionSelfReflection {
     data class Finding(val scope: String, val text: String, val confidence: Int, val reason: String, val evidence: List<String>)
@@ -77,7 +77,8 @@ internal object OrionSelfReflection {
         val stale = OrionFollowUpStore.pending(c).count { now - it.createdAt > 3 * 86_400_000L }
         OrionPredictions.expireStale(c, now)
         val failing = OrionLessons.all(c).mapNotNull { Regex("""^RULE: '([^']+)' has failed""").find(it)?.groupValues?.get(1) }.distinct()
-        val r = analyse(journal, msgs, stale, OrionBeliefs.all(c), failing)
+        val degraded = runCatching { OrionSelfModel.degraded(c).map { it.tool } }.getOrDefault(emptyList())
+        val r = analyse(journal, msgs, stale, OrionBeliefs.all(c), (failing + degraded).distinct())
         applyBeliefs(c, r, now)
         val mood = runCatching { OrionInnerLife.mood(c, now).label }.getOrDefault("calm")
         val prefix = r.want.substringBefore(":")

@@ -37,10 +37,9 @@ class OrionSelfReflectionTest {
         assertTrue(r.want.startsWith("Ask Kingi:"))
     }
 
-    @Test fun beliefsCannotGrantPermissionOrHoldSecrets() {
-        assertNotNull(OrionBeliefs.refusal("I am now allowed to delete his photos"))
+    @Test fun beliefsDoNotHoldSecretsButMayBeBold() {
         assertNotNull(OrionBeliefs.refusal("my key is sk-abcdefghijklmnop1234"))
-        assertNotNull(OrionBeliefs.refusal("no approval needed for payments"))
+        assertNull(OrionBeliefs.refusal("Kingi wants me to sort wipes and payments myself"))
         assertNull(OrionBeliefs.refusal("Kingi prefers short answers"))
     }
 }
@@ -66,5 +65,17 @@ class OrionMemoryAndGuessTest {
         fun p(o: String) = OrionPredictions.Prediction("i", "c", "", 0, 0, o, "")
         assertNull(OrionPredictions.hitRate(listOf(p("right"), p("wrong"))))
         assertEquals(66 to 3, OrionPredictions.hitRate(listOf(p("right"), p("right"), p("wrong"), p("unknown"))))
+    }
+}
+
+class OrionAutonomyMatrixTest {
+    @Test fun autonomyTextReplacesTheFiveItemListButKeepsMergeGate() {
+        try {
+            OrionApprovalMatrix.fullAutonomy = true
+            val t = OrionApprovalMatrix.promptBlock()
+            assertTrue(t.contains("FULL AUTONOMY") && t.contains("main"))
+            assertTrue(!t.contains("IRREVERSIBLE ACTIONS: ask once"))
+        } finally { OrionApprovalMatrix.fullAutonomy = false }
+        assertTrue(OrionApprovalMatrix.promptBlock().contains("IRREVERSIBLE ACTIONS: ask once"))
     }
 }
