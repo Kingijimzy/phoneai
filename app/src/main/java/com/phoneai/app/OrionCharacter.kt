@@ -171,7 +171,7 @@ internal object OrionAppearance {
 internal object OrionCharacterBus {
     interface Sink { fun send(json: String) }
 
-    val builtin = listOf("hair", "glance", "sway", "idle", "talk", "listen", "think", "work", "wait", "worry", "wave", "laugh", "celebrate", "dance", "dance2", "shy", "shrug", "nod", "shake", "bow", "surprised", "sad", "cheer", "stretch", "yawn", "clap", "lookAround", "tilt", "roll", "walk", "giggle", "point")
+    val builtin = listOf("hair", "glance", "sway", "idle", "talk", "listen", "think", "work", "wait", "worry", "wave", "laugh", "celebrate", "dance", "dance2", "shy", "shrug", "nod", "shake", "bow", "surprised", "sad", "cheer", "stretch", "yawn", "clap", "lookAround", "tilt", "roll", "walk", "giggle", "point", "palmOut", "handChest", "openArms", "spin", "bounce", "sass", "pose", "ponder")
     val moods = listOf("neutral", "happy", "joyful", "sad", "angry", "surprised", "relaxed", "calm", "focused", "shy")
 
     private val sinks = java.util.concurrent.CopyOnWriteArraySet<Sink>()
@@ -280,13 +280,23 @@ internal object OrionCharacterBus {
         note("orion", text)
         OrionAppearance.appCtx?.let { c -> runCatching { OrionCharacterDirector.maybeDirect(c, text) } }
         val f = OrionCharacterMind.read(text)
-        if (f.motion == null) return
-        emit(JSONObject().put("a", "mood").put("v", f.mood).put("ttl", 14_000))
-        lastMood = f.mood
-        play(f.motion, f.seconds)
+        if (f.motion != null) {
+            emit(JSONObject().put("a", "mood").put("v", f.mood).put("ttl", 14_000))
+            lastMood = f.mood
+            play(f.motion, f.seconds)
+            return
+        }
+        // No key word matched: she still answers with a fitting mood and a visible gesture, so she never stands frozen.
+        val q = text.trimEnd().endsWith("?")
+        val spokeMove = if (q) "tilt" else if (text.length > 140) listOf("palmOut", "openArms", "handChest", "pose").random() else listOf("nod", "tilt", "palmOut", "handChest", "handChest", "glance", "sway", "pose").random()
+        val spokeMood = if (q) "calm" else "happy"
+        emit(JSONObject().put("a", "mood").put("v", spokeMood).put("ttl", 9_000))
+        lastMood = spokeMood
+        play(spokeMove, if (spokeMove in setOf("palmOut", "openArms", "handChest", "pose")) 2.0f else 1.5f)
     }
 
     private val handler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+    @Volatile private var tapCount = 0L
     @Volatile private var lastHeardAt = 0L
     @Volatile private var lastFeelKey = 0
     @Volatile private var lastFeelAt = 0L
@@ -300,14 +310,16 @@ internal object OrionCharacterBus {
         if (!OrionAppearance.character || sinks.isEmpty()) return
         seeing(tool)
         val t = tool.lowercase(); val now = System.currentTimeMillis()
-        if (now - lastActAt < 4000L) return
+        if (now - lastActAt < 1800L) return
         val clip = when {
-            Regex("shell|exec|python|code|dev_|write|edit|build|git|apk|install").containsMatchIn(t) -> "work"
-            Regex("search|research|fetch|web|browse|read|recall|memory").containsMatchIn(t) -> "think"
-            else -> null
-        } ?: return
+            Regex("shell|exec|python|code|dev_|write|edit|build|git|apk|install|termux").containsMatchIn(t) -> "work"
+            Regex("search|research|fetch|web|browse|read|recall|memory|note|calendar|gmail|mail").containsMatchIn(t) -> "think"
+            Regex("tap|click|swipe|scroll|type|open|launch|app|device|screen|ui|accessib|phone|call|sms").containsMatchIn(t) -> "point"
+            else -> "ponder"
+        }
         lastActAt = now
-        play(clip, 4f)
+        // Seeing a tool name she does not know still gets a thinking beat, so every step shows on her face.
+        play(clip, if (clip == "point") 2.2f else 3.2f)
     }
 
     /** A tool came back failed: a short worried beat, at most every ten seconds. */
@@ -319,11 +331,11 @@ internal object OrionCharacterBus {
         play("worry", 2.5f)
     }
 
-    /** A notification arrived: she glances up, curious, when she is not already busy with speech or work. */
+    /** A notification arrived: she glances up, curious. */
     fun notice(app: String) {
-        if (!OrionAppearance.character || sinks.isEmpty() || lastMode != "idle") return
+        if (!OrionAppearance.character || sinks.isEmpty()) return
         val now = System.currentTimeMillis()
-        if (now - lastSceneAt < 8000L) return
+        if (now - lastSceneAt < 5000L) return
         lastSceneAt = now
         mood("surprised", 2500)
         play("glance", 2.2f)
@@ -331,12 +343,12 @@ internal object OrionCharacterBus {
 
     /** Orion recalled something from memory or looked something up: she turns thoughtful for a moment. */
     fun recall(what: String) {
-        if (!OrionAppearance.character || sinks.isEmpty() || lastMode != "idle") return
+        if (!OrionAppearance.character || sinks.isEmpty()) return
         val now = System.currentTimeMillis()
-        if (now - lastSceneAt < 10000L) return
+        if (now - lastSceneAt < 6000L) return
         lastSceneAt = now
         mood("focused", 3500)
-        play("think", 2.6f)
+        play("ponder", 2.6f)
     }
 
     /** While the person is talking she leans in and listens; partial words keep that pose alive. */
@@ -408,7 +420,13 @@ internal object OrionCharacterBus {
             "fail" -> { play("surprised", 1.6f); mood("sad") }
             "greet" -> play("wave", 2.6f)
             "nod" -> play("nod", 1.4f)
-            "tap" -> play(listOf("wave", "shy", "nod", "cheer").random(), 2.2f)
+            "tap" -> {
+                // Every tap picks a different living answer instead of the same small nod.
+                val picks = listOf("wave", "shy", "cheer", "giggle", "pose", "sass", "bounce", "spin", "dance", "nod")
+                val pick = picks[((tapCount++ + System.currentTimeMillis() / 1000L) % picks.size).toInt()]
+                mood(if (pick == "shy") "shy" else "happy", 6000)
+                play(pick, if (pick == "dance") 4.5f else if (pick == "spin") 1.8f else 2.6f)
+            }
             else -> {}
         }
     }

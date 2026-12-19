@@ -22,15 +22,15 @@ internal object OrionCharacterDirector {
     val MOTIONS = setOf(
         "wave", "laugh", "celebrate", "dance", "shy", "shrug", "nod", "shake", "bow", "surprised", "sad", "think",
         "hair", "glance", "sway", "cheer", "worry", "stretch", "yawn", "clap", "lookAround", "tilt", "roll", "walk",
-        "giggle", "point"
+        "giggle", "point", "palmOut", "handChest", "openArms", "spin", "bounce", "sass", "pose", "ponder"
     )
     val MOODS = setOf("neutral", "happy", "joyful", "sad", "angry", "surprised", "relaxed", "calm", "focused", "shy")
 
     const val SYSTEM = "You direct the body language of a living companion character while she says what is written below. " +
         "You also know who she is and what Orion remembers about the person; use that to choose how she moves. " +
         "Reply with ONE JSON object and nothing else: {\"mood\":\"<neutral|happy|joyful|sad|angry|surprised|relaxed|calm|focused|shy>\"," +
-        "\"steps\":[{\"play\":\"<wave|laugh|celebrate|dance|shy|shrug|nod|shake|bow|surprised|sad|think|hair|glance|sway|cheer|worry|stretch|yawn|clap|lookAround|tilt|roll|walk|giggle|point>\",\"seconds\":2}]}. " +
-        "Give 2 to 5 steps that follow the feeling of the text in order, like a real person would move; use quiet motions (nod, glance, sway, think, tilt, lookAround) most of the time " +
+        "\"steps\":[{\"play\":\"<wave|laugh|celebrate|dance|shy|shrug|nod|shake|bow|surprised|sad|think|hair|glance|sway|cheer|worry|stretch|yawn|clap|lookAround|tilt|roll|walk|giggle|point|palmOut|handChest|openArms|spin|bounce|sass|pose|ponder>\",\"seconds\":2}]}. " +
+        "Give 2 to 5 steps that follow the feeling of the text in order, like a real anime companion would move; mix quiet motions (nod, glance, sway, tilt, lookAround, palmOut, handChest) with lively ones (openArms, pose, sass, bounce, giggle, walk) " +
         "and big ones (dance, celebrate, laugh, cheer, clap) only when the moment really is joyful; use stretch or yawn when the talk is slow or tired, " +
         "and walk when she moves somewhere. seconds is 1 to 5. Steps play one after another."
 
@@ -56,9 +56,10 @@ internal object OrionCharacterDirector {
     @Volatile private var failures = 0
 
     fun maybeDirect(c: Context, text: String) {
-        if (text.length < 24 || !OrionAppearance.character || !OrionCharacterBus.attached) return
+        if (text.length < 12 || !OrionAppearance.character || !OrionCharacterBus.attached) return
         val now = System.currentTimeMillis()
-        if (now - lastAt < 12_000L + failures.coerceAtMost(5) * 30_000L) return
+        // Quick enough to answer each new line, with a short backoff when the model is busy or down.
+        if (now - lastAt < 5_000L + failures.coerceAtMost(4) * 12_000L) return
         if (!busy.compareAndSet(false, true)) return
         lastAt = now
         val app = c.applicationContext

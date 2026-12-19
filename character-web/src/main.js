@@ -28,49 +28,56 @@ function noise(t, seed) { return Math.sin(t * 1.3 + seed) * 0.5 + Math.sin(t * 2
 const CLIPS = {
   idle: (t) => ({
     bones: {
-      chest: [Math.sin(t * 1.5) * 1.2, 0, 0], spine: [Math.sin(t * 1.5 + 0.4) * 0.8, noise(t, 1) * 1.5, 0],
-      hips: [0, noise(t * 0.3, 9) * 2.2, Math.sin(t * 0.5) * 1.8], neck: [noise(t * 0.4, 5) * 1.5, noise(t * 0.35, 6) * 3, 0],
-      head: [noise(t * 0.45, 7) * 2, noise(t * 0.3, 8) * 4, noise(t * 0.5, 2) * 1.5],
-      leftShoulder: [0, 0, Math.sin(t * 1.5) * 0.8], rightShoulder: [0, 0, -Math.sin(t * 1.5 + 0.3) * 0.8],
-      leftUpperArm: [Math.sin(t * 1.5) * 1.2, noise(t * 0.5, 3) * 2, noise(t * 0.4, 4) * 1.5], rightUpperArm: [Math.sin(t * 1.5 + 0.3) * 1.2, -noise(t * 0.5, 5) * 2, -noise(t * 0.4, 6) * 1.5],
-      leftLowerArm: [0, noise(t * 0.6, 1) * 3, 0], rightLowerArm: [0, noise(t * 0.6, 2) * 3, 0],
-    }, hipsY: Math.sin(t * 1.5) * 0.002, expr: { relaxed: 0.16 },
+      chest: [Math.sin(t * 1.5) * 2.2, 0, Math.sin(t * 0.8) * 1.5], spine: [Math.sin(t * 1.5 + 0.4) * 1.6, noise(t, 1) * 3, noise(t * 0.5, 12) * 2.2],
+      hips: [0, noise(t * 0.3, 9) * 5, Math.sin(t * 0.9) * 3.2], neck: [noise(t * 0.4, 5) * 2.5, noise(t * 0.35, 6) * 5, 0],
+      head: [noise(t * 0.45, 7) * 3.5, noise(t * 0.3, 8) * 8, noise(t * 0.5, 2) * 3],
+      leftShoulder: [0, 0, Math.sin(t * 1.5) * 1.2 + 1], rightShoulder: [0, 0, -Math.sin(t * 1.5 + 0.3) * 1.2 - 1],
+      leftUpperArm: [Math.sin(t * 1.5) * 2.5, noise(t * 0.5, 3) * 4, noise(t * 0.4, 4) * 3 + 2], rightUpperArm: [Math.sin(t * 1.5 + 0.3) * 2.5, -noise(t * 0.5, 5) * 4, -noise(t * 0.4, 6) * 3 - 2],
+      leftLowerArm: [0, noise(t * 0.6, 1) * 6 - 4, 0], rightLowerArm: [0, noise(t * 0.6, 2) * 6 + 4, 0],
+      leftUpperLeg: [0, 0, noise(t * 0.5, 13) * 2], rightUpperLeg: [0, 0, -noise(t * 0.5, 14) * 2],
+    }, hipsY: Math.sin(t * 1.9) * 0.004 + 0.001, expr: { relaxed: 0.2 },
   }),
   talk: (t) => {
-    const e = VOICE.e, bt = VOICE.beat, gr = VOICE.gR, gl = VOICE.gL;
+    const e = VOICE.e, bt = VOICE.beat, gr = VOICE.gR, gl = VOICE.gL, g = Math.max(gr, gl);
+    const s = Math.sin(t * 2.6), b = Math.sin(t * 1.3);
     return {
       bones: {
-        chest: [Math.sin(t * 1.5) * 1.2 + e * 1.6, 0, 0], spine: [bt * 1.6, noise(t, 2) * 2.2, 0],
-        neck: [bt * 3.2 - e * 1, noise(t * 1.2, 3) * 2.5, 0],
-        head: [bt * 5 - e * 1.5, noise(t * 1.6, 4) * 3.5 + (gr - gl) * 2, noise(t, 6) * 1.8 + (gl - gr) * 2],
-        // Hands wait low and lift only on an emphasis, the elbow opening forward, then settle back.
-        rightUpperArm: [-4 - gr * 16, 6 + gr * 14, -4 - gr * 26 + noise(t * 1.4, 9) * 2.5], rightLowerArm: [0, 28 + gr * 46 + bt * 6, 0], rightHand: [noise(t * 2, 8) * 8 + gr * 10, 0, gr * 8],
-        leftUpperArm: [-3 - gl * 14, -5 - gl * 12, 4 + gl * 24 + noise(t * 1.3, 10) * 2.5], leftLowerArm: [0, -26 - gl * 44 - bt * 6, 0], leftHand: [noise(t * 2, 11) * 8 + gl * 10, 0, -gl * 8],
-      }, hipsY: bt * 0.004,
+        chest: [b * 2.2 + e * 3, 0, s * 1.5], spine: [bt * 3 + b * 1.4, noise(t, 2) * 4 + s * 2.5, noise(t, 3) * 2.5],
+        neck: [bt * 5 - e * 2, noise(t * 1.2, 3) * 4, 0],
+        head: [bt * 8 - e * 2.5 + noise(t * 0.6, 4) * 2, noise(t * 1.6, 4) * 7 + (gr - gl) * 5, noise(t, 6) * 3.5 + (gl - gr) * 5 + s * 2],
+        // Both arms carry the speech: they lift and open on each beat, then settle back to her sides.
+        rightUpperArm: [-6 - gr * 30 - e * 8, 8 + gr * 20, -4 - gr * 52 - e * 6 + noise(t * 1.4, 9) * 4], rightLowerArm: [0, 32 + gr * 62 + bt * 10, 0], rightHand: [noise(t * 2, 8) * 14 + gr * 16, 0, gr * 12],
+        leftUpperArm: [-5 - gl * 28 - e * 8, -6 - gl * 18, 4 + gl * 48 + e * 6 + noise(t * 1.3, 10) * 4], leftLowerArm: [0, -30 - gl * 58 - bt * 10, 0], leftHand: [noise(t * 2, 11) * 14 + gl * 16, 0, -gl * 12],
+        leftUpperLeg: [0, 0, noise(t * 0.9, 21) * 2], rightUpperLeg: [0, 0, -noise(t * 0.9, 22) * 2],
+      }, hipsY: bt * 0.009 + b * 0.003,
     };
   },
   listen: (t) => ({
     bones: {
-      head: [Math.max(0, Math.sin(t * 1.1)) * 5, 0, 5 + Math.sin(t * 0.6) * 1.5], neck: [2, 0, 2],
-      chest: [Math.sin(t * 1.5) * 1.2, 0, 0], spine: [2, 0, 0],
-    }, hipsY: 0,
+      head: [Math.max(0, Math.sin(t * 1.1)) * 8 - 1, noise(t * 0.4, 4) * 5, 7 + Math.sin(t * 0.6) * 2.5], neck: [3, noise(t * 0.4, 5) * 2, 3],
+      chest: [Math.sin(t * 1.5) * 2, 0, Math.sin(t * 0.7) * 1.2], spine: [3, noise(t * 0.4, 6) * 2, 0],
+      leftUpperArm: [0, 0, 6 + noise(t * 0.5, 1) * 2], rightUpperArm: [0, 0, -6 - noise(t * 0.5, 2) * 2],
+      leftLowerArm: [0, -12 - Math.sin(t * 1.1) * 4, 0], rightLowerArm: [0, 12 + Math.sin(t * 1.1) * 4, 0],
+    }, hipsY: Math.sin(t * 1.5) * 0.002,
   }),
   think: (t) => ({
     bones: {
-      head: [-4, 9 + Math.sin(t * 0.5) * 3, -7], neck: [0, 5, -3], spine: [0, 3, 0],
-      rightUpperArm: [-30, 30, -62], rightLowerArm: [0, 104, 0], rightHand: [0, 0, 10],
-      leftUpperArm: [-15, -10, 14], leftLowerArm: [0, -58, 0],
-      chest: [Math.sin(t * 1.5) * 1, 0, 0],
-    }, hipsY: 0, expr: { relaxed: 0.2 }, look: [-0.5, 0.6],
+      head: [-5 + Math.sin(t * 0.7) * 3, 9 + Math.sin(t * 0.5) * 5, -9 + Math.sin(t * 0.9) * 3], neck: [0, 5, -4], spine: [1, 5, Math.sin(t * 0.8) * 2],
+      hips: [0, 0, Math.sin(t * 0.6) * 3],
+      rightUpperArm: [-34, 32, -64 + Math.sin(t * 0.8) * 3], rightLowerArm: [0, 112 + Math.sin(t * 1.3) * 6, 0], rightHand: [0, 0, 10],
+      leftUpperArm: [-22, -16, 20], leftLowerArm: [0, -92, 0], leftHand: [0, 0, -8],
+      chest: [Math.sin(t * 1.5) * 2, 0, 0],
+    }, hipsY: Math.sin(t * 1.5) * 0.003, expr: { relaxed: 0.2 }, look: [-0.5, 0.6],
   }),
   work: (t) => {
-    const k1 = Math.sin(t * 13) * 5, k2 = Math.sin(t * 11 + 1) * 5;
+    const k1 = Math.sin(t * 13) * 8, k2 = Math.sin(t * 11 + 1) * 8, cyc = Math.sin(t * 0.5);
     return {
       bones: {
-        head: [14, noise(t, 2) * 5, 0], neck: [6, 0, 0], spine: [6, 0, 0], chest: [4, 0, 0],
-        leftUpperArm: [0, -34, 12], leftLowerArm: [0, -72 + k1, 0], leftHand: [k1, 0, 0],
-        rightUpperArm: [0, 34, -12], rightLowerArm: [0, 72 + k2, 0], rightHand: [k2, 0, 0],
-      }, hipsY: 0, look: [0, -0.45],
+        head: [14 + cyc * 4, noise(t, 2) * 8, 0], neck: [6, 0, 0], spine: [6 + Math.sin(t * 1.2) * 1.5, 0, 0], chest: [4, 0, 0],
+        leftUpperArm: [-4, -36, 16], leftLowerArm: [-6, -78 + k1, 0], leftHand: [k1, 0, k1 * 0.5],
+        rightUpperArm: [-4, 36, -16], rightLowerArm: [-6, 78 + k2, 0], rightHand: [k2, 0, -k2 * 0.5],
+        leftShoulder: [0, 0, 2 + Math.sin(t * 6.5) * 1.5], rightShoulder: [0, 0, -2 - Math.sin(t * 6.5) * 1.5],
+      }, hipsY: Math.sin(t * 1.5) * 0.003, look: [0, -0.45],
     };
   },
   wait: (t) => ({
@@ -226,11 +233,79 @@ const CLIPS = {
     const s = Math.sin(t * 4.4), c = Math.cos(t * 4.4);
     return {
       bones: {
-        hips: [0, s * 5, s * 3], spine: [1, -s * 3, 0], chest: [0, -s * 2, 0], head: [0, s * 4, -s * 2],
-        leftUpperArm: [s * 20, 0, 2], rightUpperArm: [-s * 20, 0, -2], leftLowerArm: [0, -18 - Math.max(0, s) * 16, 0], rightLowerArm: [0, 18 + Math.max(0, -s) * 16, 0],
-        leftUpperLeg: [-s * 22, 0, 0], rightUpperLeg: [s * 22, 0, 0], leftLowerLeg: [Math.max(0, s) * 30, 0, 0], rightLowerLeg: [Math.max(0, -s) * 30, 0, 0],
-      }, hipsY: Math.abs(c) * 0.012 - 0.006, expr: { relaxed: 0.15 },
+        hips: [0, s * 7, s * 4], spine: [1, -s * 4, 0], chest: [0, -s * 3, 0], head: [0, s * 5, -s * 2],
+        leftUpperArm: [s * 28, 0, 4], rightUpperArm: [-s * 28, 0, -4], leftLowerArm: [0, -22 - Math.max(0, s) * 22, 0], rightLowerArm: [0, 22 + Math.max(0, -s) * 22, 0],
+        leftUpperLeg: [-s * 26, 0, 0], rightUpperLeg: [s * 26, 0, 0], leftLowerLeg: [Math.max(0, s) * 36, 0, 0], rightLowerLeg: [Math.max(0, -s) * 36, 0, 0],
+      }, hipsY: Math.abs(c) * 0.014 - 0.007, rootX: Math.sin(t * 1.6) * 0.18 * smooth(clamp((4 - t) / 0.6, 0, 1)), expr: { relaxed: 0.15 },
     };
+  },
+  palmOut: (t) => {
+    const k = smooth(clamp(Math.min(t / 0.3, (2.6 - t) / 0.45), 0, 1)), s = Math.sin(t * 3.2) * 0.5 + 0.5;
+    return { bones: {
+      rightUpperArm: [-18 * k, 18 * k, -34 * k], rightLowerArm: [0, 72 * k + s * 10 * k, 0], rightHand: [0, 0, -18 * k],
+      leftUpperArm: [-8 * k, -12 * k, 42 * k], leftLowerArm: [0, -92 * k, 0], leftHand: [0, 0, 10 * k],
+      head: [2 * k, -4 * k + Math.sin(t * 2.6) * 2 * k, 4 * k], chest: [Math.sin(t * 2.2) * 1.4 * k, 0, 2 * k], spine: [k, 0, 0],
+    }, hipsY: Math.sin(t * 2.2) * 0.003 * k, expr: { happy: 0.35 * k, relaxed: 0.1 } };
+  },
+  handChest: (t) => {
+    const k = smooth(clamp(Math.min(t / 0.35, (2.4 - t) / 0.5), 0, 1)), b = Math.sin(t * 2.0);
+    return { bones: {
+      rightUpperArm: [-26 * k, 16 * k, -22 * k], rightLowerArm: [0, 98 * k + b * 4 * k, 0], rightHand: [0, 0, 14 * k],
+      leftUpperArm: [b * 2 * k, -4 * k, 4 * k], leftLowerArm: [0, -16 * k, 0],
+      chest: [b * 1.2 * k, 0, 0], head: [3 * k, 0, 7 * k + Math.sin(t * 1.7) * 2 * k], neck: [k, 0, 2 * k],
+    }, hipsY: 0, expr: { happy: 0.4 * k, relaxed: 0.15 }, look: [0.1, 0.05] };
+  },
+  openArms: (t) => {
+    const k = smooth(clamp(Math.min(t / 0.32, (3.0 - t) / 0.5), 0, 1)), b = Math.sin(t * 2.4) * k;
+    return { bones: {
+      leftUpperArm: [-10 * k, -10 * k, 92 * k + b * 4], leftLowerArm: [0, -22 * k, 0], leftHand: [0, 0, -8 * k],
+      rightUpperArm: [-10 * k, 10 * k, -92 * k - b * 4], rightLowerArm: [0, 22 * k, 0], rightHand: [0, 0, 8 * k],
+      chest: [-2 * k, 0, 0], head: [-3 * k, Math.sin(t * 1.9) * 4 * k, 0],
+    }, hipsY: Math.abs(b) * 0.006, expr: { happy: 0.55 * k, surprised: 0.1 * k } };
+  },
+  spin: (t) => {
+    const k = clamp(t / 1.5, 0, 1), e = smooth(k), hop = Math.sin(k * Math.PI), s = Math.sin(t * 10);
+    return { bones: {
+      hips: [0, 360 * e, 0],
+      leftUpperArm: [0, -8, 92 - 20 * hop], rightUpperArm: [0, 8, -92 + 20 * hop],
+      leftLowerArm: [0, -18, 0], rightLowerArm: [0, 18, 0], head: [0, 0, s * 2 * hop],
+      leftLowerLeg: [hop * 18, 0, 0], rightLowerLeg: [hop * 18, 0, 0],
+    }, hipsY: hop * 0.07, expr: { happy: 0.9 } };
+  },
+  bounce: (t) => {
+    const b = Math.abs(Math.sin(t * 6.2)), e = smooth(clamp(t / 0.3, 0, 1));
+    return { bones: {
+      leftUpperLeg: [-b * 16 * e, 0, 0], rightUpperLeg: [-b * 16 * e, 0, 0], leftLowerLeg: [b * 30 * e, 0, 0], rightLowerLeg: [b * 30 * e, 0, 0],
+      spine: [b * 4 * e, 0, Math.sin(t * 3.1) * 4 * e], chest: [b * 2 * e, 0, 0], head: [-b * 4 * e, Math.sin(t * 3.1) * 7 * e, Math.sin(t * 3.1) * 4 * e],
+      leftUpperArm: [-10 * e, -14 * e, 38 * e + b * 22 * e], rightUpperArm: [-10 * e, 14 * e, -38 * e - b * 22 * e],
+      leftLowerArm: [0, -70 * e - b * 20 * e, 0], rightLowerArm: [0, 70 * e + b * 20 * e, 0],
+    }, hipsY: -b * 0.025 * e, expr: { happy: 0.75 * e }, mouth: (0.15 + 0.2 * b) * e };
+  },
+  sass: (t) => {
+    const e = smooth(clamp(Math.min(t / 0.32, (3.2 - t) / 0.5), 0, 1)), s = Math.sin(t * 3.4);
+    return { bones: {
+      hips: [0, s * 6 * e, s * 10 * e], spine: [0, -s * 5 * e, -s * 6 * e], chest: [0, -s * 3 * e, s * 3 * e],
+      head: [Math.sin(t * 1.7) * 3 * e, -s * 8 * e, s * 5 * e],
+      rightUpperArm: [-6 * e, 12 * e, 12 * e], rightLowerArm: [0, 104 * e, 0], rightHand: [0, 0, 18 * e],
+      leftUpperArm: [-6 * e, -12 * e, 12 * e], leftLowerArm: [0, -104 * e, 0], leftHand: [0, 0, -18 * e],
+      leftUpperLeg: [-4 * e, 0, 6 * e + s * 4 * e], rightUpperLeg: [-4 * e, 0, -6 * e + s * 4 * e],
+    }, hipsY: 0, expr: { happy: 0.5 * e, relaxed: 0.15 }, look: [0.2, 0.05] };
+  },
+  pose: (t) => {
+    const e = smooth(clamp(Math.min(t / 0.3, (2.4 - t) / 0.45), 0, 1)), s = Math.sin(t * 2.6);
+    return { bones: {
+      rightUpperArm: [-28 * e, 22 * e, -128 * e], rightLowerArm: [0, 126 * e, 0], rightHand: [0, 0, 12 * e],
+      leftUpperArm: [0, 0, 20 * e], leftLowerArm: [0, -96 * e, 0], leftHand: [0, 0, 12 * e],
+      head: [-2 * e, 8 * e + s * 3 * e, -9 * e], neck: [0, 3 * e, -3 * e], spine: [0, 4 * e, s * 3 * e], hips: [0, -20 * e + s * 3 * e, s * 5 * e],
+    }, hipsY: 0, expr: { happy: 0.6 * e }, look: [0.3, 0.15] };
+  },
+  ponder: (t) => {
+    const e = smooth(clamp(Math.min(t / 0.35, (2.8 - t) / 0.45), 0, 1)), s = Math.sin(t * 1.6);
+    return { bones: {
+      rightUpperArm: [-32 * e, 30 * e, -62 * e], rightLowerArm: [0, 110 * e, 0], rightHand: [0, 0, 10 * e],
+      leftUpperArm: [-6 * e, -10 * e, 34 * e], leftLowerArm: [0, -96 * e, 0], leftHand: [0, 0, 12 * e],
+      head: [-6 * e, 6 * e + s * 6 * e, -10 * e + s * 3 * e], neck: [0, 4 * e, -4 * e], spine: [0, 4 * e, s * 2 * e],
+    }, hipsY: 0, expr: { relaxed: 0.25 }, look: [-0.2 + s * 0.4, 0.5] };
   },
   giggle: (t) => {
     const b = Math.sin(t * 14), e = smooth(clamp(t / 0.22, 0, 1));
@@ -245,7 +320,12 @@ const CLIPS = {
   },
 };
 const LOOPING = new Set(['idle', 'talk', 'listen', 'think', 'work', 'wait', 'worry', 'dance', 'dance2', 'shy', 'sad', 'celebrate', 'cheer', 'wave', 'clap', 'walk']);
-const DURATION = { hair: 3.2, glance: 2.4, sway: 3, laugh: 2.6, shrug: 1.6, nod: 1.4, shake: 1.4, bow: 2.4, surprised: 1.6, wave: 3.2, celebrate: 4.5, cheer: 3.5, shy: 3.5, dance: 9, dance2: 9, stretch: 4, yawn: 3.4, clap: 3, lookAround: 4.2, tilt: 2.2, roll: 2.4, walk: 4, giggle: 2, point: 2.4 };
+const DURATION = { hair: 3.2, glance: 2.4, sway: 3, laugh: 2.6, shrug: 1.6, nod: 1.4, shake: 1.4, bow: 2.4, surprised: 1.6, wave: 3.2, celebrate: 4.5, cheer: 3.5, shy: 3.5, dance: 9, dance2: 9, stretch: 4, yawn: 3.4, clap: 3, lookAround: 4.2, tilt: 2.2, roll: 2.4, walk: 4, giggle: 2, point: 2.4,
+  palmOut: 2.6, handChest: 2.4, openArms: 3.0, spin: 1.8, bounce: 3.0, sass: 3.2, pose: 2.4, ponder: 2.8 };
+const SPEAK_ACCENTS = ['palmOut', 'handChest', 'openArms', 'tilt', 'nod', 'shrug', 'sway', 'pose', 'handChest', 'palmOut', 'nod', 'glance'];
+const THINK_ACCENTS = ['tilt', 'ponder', 'glance', 'nod', 'handChest', 'lookAround', 'tilt'];
+const LISTEN_ACCENTS = ['nod', 'tilt', 'glance'];
+const LIFE_ACCENTS = ['glance', 'hair', 'sway', 'tilt', 'lookAround', 'nod', 'roll', 'handChest', 'palmOut', 'pose', 'sass', 'bounce', 'giggle', 'glance', 'tilt']; 
 
 const MODE_CLIP = { idle: 'idle', listening: 'listen', thinking: 'think', speaking: 'talk', acting: 'work', waiting: 'wait', error: 'worry' };
 const MODE_EXPR = { idle: {}, listening: { relaxed: 0.15 }, thinking: {}, speaking: { happy: 0.12 }, acting: {}, waiting: { relaxed: 0.2 }, error: { sad: 0.5 } };
@@ -300,6 +380,7 @@ class Character {
     this.mode = 'idle'; this.mood = 'neutral'; this.frame = 'bust'; this.frameCur = { ...FRAMES.bust };
     this.clips = { ...CLIPS }; this.custom = {};
     this.active = null; // { name, t0, until, loop }
+    this.accent = null; this.nextAccent = 0; this.sceneX = 0; // small automatic gestures between commands
     this.moodUntil = 0; this.poseMouth = 0; this.exprCur = {}; this.mouth = { level: 0, target: 0, vis: 0, visW: 0, queue: [], lastOnset: 0, until: 0 };
     this.look = { x: 0, y: 0, tx: 0, ty: 0 };
     this.point = null; // { x, y, until }
@@ -345,10 +426,10 @@ class Character {
   cmd(c) {
     try {
       switch (c.a) {
-        case 'state': this.mode = MODE_CLIP[c.mode] ? c.mode : 'idle'; if (this.mode === 'speaking') { this.mouth.until = 0; } break;
+        case 'state': this.mode = MODE_CLIP[c.mode] ? c.mode : 'idle'; this.nextAccent = 0; if (this.mode === 'speaking') { this.mouth.until = 0; } break;
         case 'mood': this.mood = MOOD_EXPR[c.v] ? c.v : 'neutral'; this.moodUntil = c.ttl ? performance.now() + c.ttl : 0; break;
         case 'play': this.play(c.v, c.seconds, c.loop); break;
-        case 'stop': this.active = null; this.point = null; break;
+        case 'stop': this.active = null; this.accent = null; this.point = null; break;
         case 'mouth': this.mouth.target = clamp(+c.v || 0, 0, 1); this.mouth.until = performance.now() + 220; break;
         case 'speak': this.speak(c.text || '', c.ms); break;
         case 'look': this.look.tx = clamp(+c.x || 0, -1, 1); this.look.ty = clamp(+c.y || 0, -1, 1); break;
@@ -398,8 +479,24 @@ class Character {
       return o;
     };
     const base = (this.clips[MODE_CLIP[this.mode]] || this.clips.idle)(t);
-    const out = { bones: base.bones || {}, hipsY: base.hipsY || 0, expr: { ...(base.expr || {}) }, look: base.look || null, mouth: base.mouth || 0 };
+    const out = { bones: base.bones || {}, hipsY: base.hipsY || 0, rootX: base.rootX || 0, expr: { ...(base.expr || {}) }, look: base.look || null, mouth: base.mouth || 0 };
     if (this.mode !== 'idle') for (const e in MODE_EXPR[this.mode]) out.expr[e] = Math.max(out.expr[e] || 0, MODE_EXPR[this.mode][e]);
+    // Small automatic accents keep her body moving between commands: while she talks, thinks, listens or rests.
+    const ac = this.accent;
+    if (ac) {
+      const el = t - ac.t0, left = ac.dur - el;
+      if (left <= 0 || el < 0) this.accent = null;
+      else {
+        const w = smooth(clamp(Math.min(el / 0.32, left / 0.45), 0, 1)) * (ac.w || 1);
+        const ov = this.clips[ac.name](el, 1);
+        out.bones = mix(out.bones, ov.bones, w);
+        out.hipsY += ((ov.hipsY || 0) - out.hipsY) * w;
+        out.rootX += ((ov.rootX || 0) - (out.rootX || 0)) * w;
+        for (const e in (ov.expr || {})) out.expr[e] = Math.max(out.expr[e] || 0, ov.expr[e] * w);
+        if (ov.look && w > 0.5) out.look = ov.look;
+        if (ov.mouth) out.mouth = Math.max(out.mouth, ov.mouth * w);
+      }
+    }
     const a = this.active;
     if (a) {
       const el = t - a.t0, left = a.until - t;
@@ -410,6 +507,7 @@ class Character {
         const ov = this.clips[a.name](el, 1);
         out.bones = mix(out.bones, ov.bones, w);
         out.hipsY += ((ov.hipsY || 0) - out.hipsY) * w;
+        out.rootX += ((ov.rootX || 0) - (out.rootX || 0)) * w;
         for (const e in (ov.expr || {})) out.expr[e] = Math.max(out.expr[e] || 0, ov.expr[e] * w);
         if (ov.look && w > 0.5) out.look = ov.look;
         if (ov.mouth) out.mouth = Math.max(out.mouth, ov.mouth * w);
@@ -446,6 +544,12 @@ class Character {
       cur.slerp(q, snap ? 1 : 1 - Math.exp(-dt * rate(name))); this.bones[name].quaternion.copy(cur);
     }
     if (this.bones.hips) { const target = this.restY + p.hipsY; this.bones.hips.position.y += (target - this.bones.hips.position.y) * (snap ? 1 : 1 - Math.exp(-dt * 6 * speed)); }
+    // A clip can step her sideways; the movement eases so she never snaps back to the center.
+    if (this.vrm && this.vrm.scene) {
+      const tx = p.rootX || 0;
+      this.sceneX += (tx - this.sceneX) * (snap ? 1 : 1 - Math.exp(-dt * 5));
+      this.vrm.scene.position.x = this.sceneX;
+    }
 
     // look: eyes through the VRM look-at target, a little head follows
     const lk = p.look || [this.look.tx, this.look.ty];
@@ -485,8 +589,24 @@ class Character {
 
     // Energy and emphasis from the voice (real level when there is one, a plausible rhythm when there is not).
     const V = VOICE;
+    const talkingNow = talking || now < m.until;
     const rise = target - (m.prev || 0); m.prev = target;
     V.e += (target - V.e) * Math.min(1, dt * (target > V.e ? 24 : 7));
+    // While she talks she keeps a steady conversational rhythm, so her body and hands move even between loud syllables.
+    if (talkingNow) {
+      const beatI = Math.floor(t * 2.6);
+      if (beatI !== V.beatI) {
+        V.beatI = beatI;
+        V.beat = Math.max(V.beat, 0.35 + 0.4 * Math.min(1, target + 0.35));
+        if (target > 0.2 || Math.random() < 0.7) {
+          const side = Math.random(), power = 0.55 + 0.45 * Math.min(1, target + 0.25);
+          if (side < 0.42) V.gR = Math.min(1, V.gR + power);
+          else if (side < 0.84) V.gL = Math.min(1, V.gL + power);
+          else { V.gR = Math.min(1, V.gR + power * 0.8); V.gL = Math.min(1, V.gL + power * 0.8); }
+        }
+      }
+      V.e = Math.max(V.e, 0.22 + 0.18 * Math.sin(t * 2.6));
+    }
     if (rise > (fake ? 0.12 : 0.18) && target > 0.5 && now - V.lastBeat > (fake ? 520 : 300) && (!fake || Math.random() < 0.55)) {
       V.lastBeat = now; V.beat = 1;
       if (target > 0.72 || Math.random() < 0.4) {
@@ -518,17 +638,11 @@ class Character {
     const tick = (now) => {
       requestAnimationFrame(tick);
       if (this.paused || document.hidden || !this.vrm) return;
-      const busy = this.fast || this.active || this.point || this.mode !== 'idle';
+      const busy = this.fast || this.active || this.accent || this.point || this.mode !== 'idle';
       const fps = this.fast ? Math.max(this.fps, 50) : busy ? Math.max(this.fps, 45) : this.fps;
-      if (!busy && !this.fidgetAt) this.fidgetAt = now + 4000 + Math.random() * 5000;
-      if (!busy && this.fidgetAt && now > this.fidgetAt) {
-        this.fidgetAt = now + 5000 + Math.random() * 7000;
-        const pick = ['glance', 'hair', 'sway', 'tilt', 'lookAround', 'nod', 'roll', 'glance', 'sway', 'tilt'][Math.floor(Math.random() * 10)];
-        if (pick === 'glance') { this.look.tx = (Math.random() - 0.5) * 1.2; this.look.ty = (Math.random() - 0.3) * 0.6; setTimeout(() => { this.look.tx = 0; this.look.ty = 0; }, 1800); }
-        this.play(pick, DURATION[pick] || 2.4, false);
-      }
       if (now - this.last < 1000 / fps - 2) return;
       const dt = Math.min(0.1, (now - this.last) / 1000 || 0.033); this.last = now; this.t += dt;
+      this.updateAccents(now);
       if (!this.active || !/dance|celebrate|cheer/.test(this.active.name)) this.fast = 0;
       this.applyPose(dt, false);
       this.vrm.update(dt);
@@ -536,6 +650,18 @@ class Character {
       this.renderer.render(this.scene, this.camera);
     };
     requestAnimationFrame(tick);
+  }
+
+  updateAccents(now) {
+    if (this.accent || this.active || this.point) return;
+    if (!this.nextAccent) this.nextAccent = now + 1200 + Math.random() * 1600;
+    if (now < this.nextAccent) return;
+    const speaking = this.mode === 'speaking', thinking = this.mode === 'thinking' || this.mode === 'acting';
+    const names = speaking ? SPEAK_ACCENTS : thinking ? THINK_ACCENTS : this.mode === 'listening' ? LISTEN_ACCENTS : LIFE_ACCENTS;
+    const name = names[Math.floor(Math.random() * names.length)];
+    const span = speaking ? 1400 + Math.random() * 700 : thinking ? 1600 + Math.random() * 700 : 1900 + Math.random() * 900;
+    this.accent = { name, t0: this.t, dur: Math.min(span / 1000, DURATION[name] || 2.8), w: speaking ? 0.9 : 1 };
+    this.nextAccent = now + (speaking ? 1100 + Math.random() * 1200 : thinking ? 1500 + Math.random() * 1300 : 2200 + Math.random() * 2300);
   }
 
   updateCamera(dt) {
