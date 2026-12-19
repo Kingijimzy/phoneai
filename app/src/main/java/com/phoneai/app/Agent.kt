@@ -1780,6 +1780,13 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 if (!announced) Thread.sleep(OrionRetryPolicy.delayMs(transientRetries, 0))
                 if (!stopped) { runConversationBody("Continue exactly where you left off; the connection dropped for a moment. Original request: " + command.take(400)); return }
             }
+            val emptyModel = Regex("""selected model (\S+) returned an empty response""").find(e.message.orEmpty())?.groupValues?.get(1)
+            if (emptyModel != null) {
+                ui.say("$emptyModel answered with nothing twice, so the model is the problem, not your connection." +
+                    (if (toolRounds > 0) " Everything done so far is saved." else "") +
+                    " Turn on Auto-switch and I will move to a working model myself, or pick another model and say continue.")
+                return
+            }
             ui.say("I couldn't reach the AI just now after retrying. " + OrionNetworkWait.explain(OrionNetworkWait.isOnline(svc), e.message) + " (" + OrionChatFlood.cleanError(e.message) + ")" +
                 (if (toolRounds > 0) " Everything done so far is saved; say continue and I will pick up from there." else ""))
             return
