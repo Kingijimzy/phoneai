@@ -626,30 +626,15 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
         when (action) {
             "palette" -> showCommandPalette()
             "live_call" -> startActivity(Intent(this, LiveConversationActivity::class.java))
-            "new_chat" -> {
-                PhoneAiService.instance?.startNewChat() ?: run {
-                    ChatHistoryStore.archiveAndClearStructured(this, composeLines.toList())
-                    composeLines.clear()
-                    composeAttachments.value = emptyList()
-                }
-                composeChatTitle.value = "Orion"
-                getSharedPreferences("orion_chat_history", MODE_PRIVATE).edit().remove("active_title").apply()
-            }
+            "new_chat" -> startFreshChat()
+            "share_chat" -> shareActiveTranscript()
             "rename_chat" -> showRenameChatDialog()
             "model" -> showChatModelPicker()
             "clear_chat" -> AlertDialog.Builder(this)
                 .setTitle("Clear this chat?")
                 .setMessage("The current conversation will be archived and a fresh chat will open. Other saved chats and memories remain.")
                 .setNegativeButton("CANCEL", null)
-                .setPositiveButton("CLEAR CHAT") { _, _ ->
-                    PhoneAiService.instance?.startNewChat() ?: run {
-                        ChatHistoryStore.archiveAndClearStructured(this, composeLines.toList())
-                        composeLines.clear()
-                        composeAttachments.value = emptyList()
-                    }
-                    composeChatTitle.value = "Orion"
-                    getSharedPreferences("orion_chat_history", MODE_PRIVATE).edit().remove("active_title").apply()
-                }.show()
+                .setPositiveButton("CLEAR CHAT") { _, _ -> startFreshChat() }.show()
             "terminal" -> startActivity(Intent(this, CodeSpaceActivity::class.java).putExtra("page", "terminal"))
             "browser" -> startActivity(Intent(this, BrowserActivity::class.java))
             "chat_files" -> {
@@ -698,11 +683,66 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
             "alerts" -> startActivity(Intent(this, ProactiveActivity::class.java))
             "mcps" -> showMcpSessionDialog()
             "memories" -> startActivity(Intent(this, MemoryActivity::class.java))
-            "token_usage" -> AlertDialog.Builder(this)
-                .setTitle("Token usage")
-                .setMessage("Per-session token accounting is not yet exposed by Orion's chat provider layer. The app does not have reliable token totals to show here yet.")
-                .setPositiveButton("OK", null).show()
+            "token_usage" -> showUsageDialog()
         }
+    }
+
+    /** Local, honest usage summary: real message counts and a simple text-length token estimate. */
+    private fun showUsageDialog() {
+        val turns = composeLines.filter { it.kind == "me" || it.kind == "ai" }
+        val userTurns = turns.count { it.kind == "me" }
+        val replyTurns = turns.count { it.kind == "ai" }
+        val chars = turns.sumOf { it.text.length }
+        val estimate = (chars + 3) / 4
+        val message = buildString {
+            appendLine("This conversation")
+            appendLine("• " + turns.size + " messages (" + userTurns + " from you, " + replyTurns + " from Orion)")
+            appendLine("• " + chars + " characters")
+            appendLine("• about " + estimate + " tokens, estimated from text length")
+            appendLine()
+            append("The app does not receive exact billed token counts from every provider, so this is an estimate from the saved transcript on this device.")
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Usage this chat")
+            .setMessage(message)
+            .setPositiveButton("OK", null).show()
+    }
+
+    /** Share the visible conversation text through Android's share sheet. Nothing is uploaded by Orion. */
+    private fun shareActiveTranscript() {
+        val body = composeLines.filter { it.kind == "me" || it.kind == "ai" }
+            .joinToString("\n\n") { line -> (if (line.kind == "me") "YOU" else "ORION") + "\n" + line.text }
+        if (body.isBlank()) {
+            Toast.makeText(this, "This chat has no messages to share yet.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, composeChatTitle.value.ifBlank { "Orion conversation" })
+            putExtra(Intent.EXTRA_TEXT, body.take(100_000))
+        }
+        try {
+            startActivity(Intent.createChooser(send, "Share conversation"))
+        } catch (_: Exception) {
+            Toast.makeText(this, "No compatible app is available to share this conversation.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** A new chat clears at once, then the service archives the old transcript. A running task is never touched. */
+    private fun startFreshChat() {
+        val service = PhoneAiService.instance
+        if (service != null && service.isTaskRunning()) {
+            Toast.makeText(this, "Let Orion finish or stop the current task first.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val outgoing = composeLines.toList().ifEmpty { ChatHistoryStore.loadStructured(this) }
+        composeLines.clear()
+        composeAttachments.value = emptyList()
+        composeActivityEvents.value = emptyList()
+        composeChatTitle.value = "Orion"
+        getSharedPreferences("orion_chat_history", MODE_PRIVATE).edit().remove("active_title").apply()
+        if (service != null) service.startNewChat() else ChatHistoryStore.archiveAndClearStructured(this, outgoing)
+        Toast.makeText(this, "New chat ready", Toast.LENGTH_SHORT).show()
     }
 
     /** Shows the actual registered tool contracts so chat capabilities are discoverable, not implied. */
@@ -1637,16 +1677,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                     onModelClick = { showChatModelPicker() },
                     onBack = { finish() },
                     onHistory = { showChatHistory() },
-                    onNewChat = {
-                        val service = PhoneAiService.instance
-                        if (service != null) service.startNewChat()
-                        else {
-                            ChatHistoryStore.archiveAndClearStructured(this@MainChatActivity, composeLines.toList())
-                            composeLines.clear()
-                            composeAttachments.value = emptyList()
-                            Toast.makeText(this@MainChatActivity, "New chat ready", Toast.LENGTH_SHORT).show()
-                        }
-                    },
+                    onNewChat = { startFreshChat() },
                     onModeChange = { enabled -> commandMode = enabled; composeCommandMode.value = enabled },
                     onSend = { message -> input.setText(message); sendMessage() },
                     onPickImage = { val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type = "*/*"; addCategory(Intent.CATEGORY_OPENABLE); putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) }; startActivityForResult(Intent.createChooser(picker, "Attach images or files"), 44) }, onRemoveImage = { index -> if (index in selectedImageUris.indices) selectedImageUris.removeAt(index); composeSelectedImages.value = selectedImageUris.toList(); refreshImagePreview(selectedImageUris.firstOrNull()) }, onVoice = { toggleInChatVoice() }, onBrowser = { url -> showChatBrowserPopup(url) }, onTasks = { startActivity(Intent(this@MainChatActivity, TaskCenterActivity::class.java)) }, onMenuAction = { action -> handleChatMenuAction(action) }, onStop = { if (::stop.isInitialized) stop.performClick() },

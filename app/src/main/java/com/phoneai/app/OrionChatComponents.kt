@@ -593,8 +593,25 @@ internal fun ChatBubble(
                     }
                 }
             }
+            if (!note) {
+                val timeLabel = remember(item.id) { orionMessageTime(item.id) }
+                if (timeLabel != null) Text(
+                    timeLabel, color = ChatMuted, fontSize = 10.sp,
+                    modifier = Modifier.padding(top = 4.dp, start = if (mine) 0.dp else 2.dp, end = if (mine) 2.dp else 0.dp)
+                )
+            }
         }
     }
+}
+
+/** Small local time under a message; only real epoch ids (new messages and saved history) show it. */
+internal fun orionMessageTime(id: Long): String? {
+    if (id !in 1_000_000_000_000L..4_000_000_000_000L) return null
+    return runCatching {
+        val fmt = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault())
+        val sameDay = fmt.format(java.util.Date(id)) == fmt.format(java.util.Date(System.currentTimeMillis()))
+        java.text.SimpleDateFormat(if (sameDay) "HH:mm" else "d MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(id))
+    }.getOrNull()
 }
 
 @Composable

@@ -62,6 +62,8 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Bolt
@@ -662,7 +664,13 @@ internal fun OrionComposeChatScreen(
     // users who are reading earlier messages.
     // Long conversations are processed in a window: folding and merging thousands of lines on every streamed word is what made the chat lag.
     var lineWindow by remember { mutableStateOf(400) }
-    val visibleLines by remember(lines) { androidx.compose.runtime.derivedStateOf { OrionImageGroups.merge(OrionChatFlood.fold(OrionChatFlood.mergeDuplicates(lines.takeLast(lineWindow)).filterNot(::isCompactExecutionNote))) } }
+    // Keyed on lineWindow too: "Show earlier messages" must rebuild the visible list.
+    val allVisibleLines by remember(lines, lineWindow) { androidx.compose.runtime.derivedStateOf { OrionImageGroups.merge(OrionChatFlood.fold(OrionChatFlood.mergeDuplicates(lines.takeLast(lineWindow)).filterNot(::isCompactExecutionNote))) } }
+    var showSearch by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val searching = showSearch && searchQuery.isNotBlank()
+    val searchNeedle = searchQuery.trim()
+    val visibleLines = if (searching) allVisibleLines.filter { it.text.contains(searchNeedle, ignoreCase = true) } else allVisibleLines
     var showJumpToBottom by remember { mutableStateOf(false) }
     val chatScrollScope = rememberCoroutineScope()
     LaunchedEffect(listState) {
@@ -730,6 +738,13 @@ internal fun OrionComposeChatScreen(
         }
     }
     var showTranscript by remember { mutableStateOf(false) }
+    var viewChosen by remember { mutableStateOf(false) }
+    // Saved conversations open on their messages, not on the character stage.
+    LaunchedEffect(lines.isNotEmpty()) {
+        if (!viewChosen && lines.isNotEmpty()) { showTranscript = true; viewChosen = true }
+    }
+    // A cleared chat starts clean: no search left over from the old conversation.
+    LaunchedEffect(lines.isEmpty()) { if (lines.isEmpty()) { showSearch = false; searchQuery = "" } }
     var showRunSheet by remember { mutableStateOf(false) }
     var showEverything by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { OrionPopup.enabled = true; onDispose { OrionPopup.enabled = false; OrionPopup.close() } }
@@ -773,7 +788,7 @@ internal fun OrionComposeChatScreen(
             Spacer(Modifier.width(8.dp))
             Text(if (showTranscript) "Stage" else "Chat", color = OrionUiPalette.secondaryText, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.pressScale(0.94f).clip(RoundedCornerShape(50)).background(Color(0x0FFFFFFF))
-                    .clickable(role = Role.Button) { showTranscript = !showTranscript }.padding(horizontal = 13.dp, vertical = 8.dp))
+                    .clickable(role = Role.Button) { viewChosen = true; showTranscript = !showTranscript }.padding(horizontal = 13.dp, vertical = 8.dp))
             Box {
                 Box(
                     Modifier.size(40.dp).clip(CircleShape).semantics { contentDescription = "More options"; role = Role.Button }.clickable { menuExpanded = true },
@@ -792,6 +807,8 @@ internal fun OrionComposeChatScreen(
                     item(if (commandMode) "Talk mode" else "Command mode", Icons.Rounded.Bolt) { onModeChange(!commandMode) }
                     item("New chat", Icons.Rounded.Add) { onNewChat() }
                     item("History", Icons.Rounded.History) { onHistory() }
+                    item("Search chat", Icons.Rounded.Search) { showSearch = !showSearch; if (!showSearch) searchQuery = "" }
+                    item("Share transcript", Icons.Rounded.Share) { onMenuAction("share_chat") }
                     item("Rename", Icons.Rounded.Edit) { onMenuAction("rename_chat") }
                     item("Model", Icons.Rounded.Tune) { onMenuAction("model") }
                     item("Theme", Icons.Rounded.Bolt) { onMenuAction("theme") }
@@ -800,6 +817,35 @@ internal fun OrionComposeChatScreen(
                     item("Everything", Icons.Rounded.Apps) { showEverything = true }
                     item("Clear chat", Icons.Rounded.Delete, danger = true) { onMenuAction("clear_chat") }
                 }
+            }
+        }
+
+        if (showTranscript && showSearch) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 8.dp)
+                    .clip(RoundedCornerShape(14.dp)).background(OrionUiPalette.panel)
+                    .border(1.dp, OrionUiPalette.border, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Rounded.Search, null, tint = ChatMuted, modifier = Modifier.size(17.dp))
+                Box(Modifier.weight(1f).padding(vertical = 9.dp)) {
+                    if (searchQuery.isEmpty()) Text("Search this conversation", color = ChatMuted, fontSize = 13.sp)
+                    BasicTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = ChatCopy, fontSize = 13.sp),
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search messages in this chat" }
+                    )
+                }
+                if (searchQuery.isNotEmpty()) Text("Clear", color = OrionUiPalette.secondaryText, fontSize = 11.sp, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button) { searchQuery = "" }.padding(horizontal = 8.dp, vertical = 9.dp))
+                Text("Close", color = ChatMuted, fontSize = 11.sp,
+                    modifier = Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button) { showSearch = false; searchQuery = "" }.padding(horizontal = 8.dp, vertical = 9.dp))
             }
         }
 
@@ -827,6 +873,16 @@ internal fun OrionComposeChatScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 14.dp, bottom = 22.dp)
             ) {
+                if (lines.isEmpty() && !searching) item(key = "orion-chat-welcome") {
+                    OrionChatWelcome(onPrompt = onSend, modifier = Modifier.fillParentMaxHeight(0.82f))
+                }
+                if (searching) item(key = "orion-search-summary") {
+                    Text(
+                        if (visibleLines.isEmpty()) "No message matches \"" + searchNeedle.take(40) + "\""
+                        else "${visibleLines.size} matching message${if (visibleLines.size == 1) "" else "s"}",
+                        color = ChatMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium
+                    )
+                }
                 if (lines.size > lineWindow) item(key = "orion-earlier-messages") {
                     Text(
                         "Show earlier messages (${lines.size - lineWindow})", color = ChatMint, fontSize = 13.sp, fontWeight = FontWeight.Medium,
@@ -1041,6 +1097,48 @@ internal fun OrionComposeChatScreen(
             onDismiss = { inlineBrowserUrl = null },
             onOpenFullBrowser = { target -> onBrowser(target) }
         )
+    }
+}
+
+/** Empty chat: one quiet heading and a few things to try, so a fresh conversation is never a blank screen. */
+@Composable
+private fun OrionChatWelcome(onPrompt: (String) -> Unit, modifier: Modifier = Modifier) {
+    val starters = listOf(
+        Triple("Plan", "Turn a goal into clear steps", "Help me create a practical step-by-step plan. Ask what I want to achieve."),
+        Triple("Phone action", "Open apps and run tasks on this phone", "Help me open an app or perform a phone action. Ask which app or action I want."),
+        Triple("Look it up", "Search the web and sum up the answer", "Search the web for something I ask about and summarize the answer with sources."),
+        Triple("Memory", "Recall what you saved before", "Recall my saved memories and summarize the relevant entries.")
+    )
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text("ORION", color = ChatMint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        Spacer(Modifier.height(8.dp))
+        Text("What shall we do today?", color = ChatCopy, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, lineHeight = 28.sp)
+        Spacer(Modifier.height(6.dp))
+        Text("Ask once. Orion can plan, use tools and bring the result back here.", color = ChatMuted, fontSize = 12.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(18.dp))
+        starters.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { s ->
+                    Column(
+                        Modifier.weight(1f).heightIn(min = 78.dp).clip(RoundedCornerShape(16.dp)).background(OrionUiPalette.panel)
+                            .border(1.dp, OrionUiPalette.border, RoundedCornerShape(16.dp))
+                            .clickable(role = Role.Button) { onPrompt(s.third) }
+                            .semantics { contentDescription = "Start with " + s.first; role = Role.Button }
+                            .padding(horizontal = 13.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(s.first, color = ChatCopy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(s.second, color = ChatMuted, fontSize = 10.5.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
+        }
     }
 }
 
