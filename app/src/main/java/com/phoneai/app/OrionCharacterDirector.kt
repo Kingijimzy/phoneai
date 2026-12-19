@@ -45,10 +45,12 @@ internal object OrionCharacterDirector {
         return JSONObject().put("mood", mood).put("steps", steps)
     }
 
+    @Volatile private var failures = 0
+
     fun maybeDirect(c: Context, text: String) {
-        if (text.length < 50 || !OrionAppearance.character) return
+        if (text.length < 50 || !OrionAppearance.character || !OrionCharacterBus.attached) return
         val now = System.currentTimeMillis()
-        if (now - lastAt < 25_000L) return
+        if (now - lastAt < 25_000L + failures.coerceAtMost(5) * 30_000L) return
         if (!busy.compareAndSet(false, true)) return
         lastAt = now
         val app = c.applicationContext
@@ -58,11 +60,12 @@ internal object OrionCharacterDirector {
                     .put(JSONObject().put("role", "system").put("content", SYSTEM))
                     .put(JSONObject().put("role", "user").put("content", text.take(700)))
                 val plan = parse(Nim(app).chat(messages, false, 220, 0.6))
+                failures = if (plan == null) failures + 1 else 0
                 if (plan != null) main.post {
                     OrionCharacterBus.mood(plan.getString("mood"), 9000)
                     OrionCharacterBus.perform(app, plan.getJSONArray("steps"))
                 }
-            } catch (_: Throwable) {
+            } catch (_: Throwable) { failures++
             } finally { busy.set(false) }
         }.apply { isDaemon = true; name = "orion-character-director" }.start()
     }

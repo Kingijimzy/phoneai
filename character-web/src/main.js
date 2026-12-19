@@ -19,6 +19,8 @@ const BASE = {
 };
 
 // ---------------------------------------------------------------- small noise for non-repeating life
+// Voice energy shared by the mouth and the body: she gestures on emphasis, not on a timer.
+const VOICE = { e: 0, beat: 0, gR: 0, gL: 0, lastBeat: 0 };
 function noise(t, seed) { return Math.sin(t * 1.3 + seed) * 0.5 + Math.sin(t * 2.1 + seed * 2.7) * 0.3 + Math.sin(t * 0.7 + seed * 5.1) * 0.2; }
 
 // ---------------------------------------------------------------- built-in motions: (t, k) => { bones, hipsY, expr }
@@ -32,16 +34,19 @@ const CLIPS = {
       leftShoulder: [0, 0, Math.sin(t * 1.5) * 0.8], rightShoulder: [0, 0, -Math.sin(t * 1.5 + 0.3) * 0.8],
       leftUpperArm: [Math.sin(t * 1.5) * 1.2, noise(t * 0.5, 3) * 2, noise(t * 0.4, 4) * 1.5], rightUpperArm: [Math.sin(t * 1.5 + 0.3) * 1.2, -noise(t * 0.5, 5) * 2, -noise(t * 0.4, 6) * 1.5],
       leftLowerArm: [0, noise(t * 0.6, 1) * 3, 0], rightLowerArm: [0, noise(t * 0.6, 2) * 3, 0],
-    }, hipsY: Math.sin(t * 1.5) * 0.002,
+    }, hipsY: Math.sin(t * 1.5) * 0.002, expr: { relaxed: 0.16 },
   }),
   talk: (t) => {
-    const a = Math.max(0, noise(t, 3)) * 28, b = Math.max(0, noise(t + 2, 7)) * 22;
+    const e = VOICE.e, bt = VOICE.beat, gr = VOICE.gR, gl = VOICE.gL;
     return {
       bones: {
-        chest: [Math.sin(t * 1.5) * 1.2, 0, 0], spine: [0, noise(t, 2) * 3, 0], head: [noise(t * 1.6, 4) * 3, noise(t, 5) * 4, noise(t, 6) * 2],
-        rightUpperArm: [-a * 0.7, a * 0.5, -a * 0.9], rightLowerArm: [0, 14 + a * 1.2, 0], rightHand: [noise(t * 2, 8) * 12, 0, 0],
-        leftUpperArm: [-b * 0.5, -b * 0.4, b * 0.7], leftLowerArm: [0, -14 - b * 0.9, 0],
-      }, hipsY: 0,
+        chest: [Math.sin(t * 1.5) * 1.2 + e * 1.6, 0, 0], spine: [bt * 1.6, noise(t, 2) * 2.2, 0],
+        neck: [bt * 3.2 - e * 1, noise(t * 1.2, 3) * 2.5, 0],
+        head: [bt * 5 - e * 1.5, noise(t * 1.6, 4) * 3.5 + (gr - gl) * 2, noise(t, 6) * 1.8 + (gl - gr) * 2],
+        // Hands wait low and lift only on an emphasis, the elbow opening forward, then settle back.
+        rightUpperArm: [-4 - gr * 16, 6 + gr * 14, -4 - gr * 26 + noise(t * 1.4, 9) * 2.5], rightLowerArm: [0, 28 + gr * 46 + bt * 6, 0], rightHand: [noise(t * 2, 8) * 8 + gr * 10, 0, gr * 8],
+        leftUpperArm: [-3 - gl * 14, -5 - gl * 12, 4 + gl * 24 + noise(t * 1.3, 10) * 2.5], leftLowerArm: [0, -26 - gl * 44 - bt * 6, 0], leftHand: [noise(t * 2, 11) * 8 + gl * 10, 0, -gl * 8],
+      }, hipsY: bt * 0.004,
     };
   },
   listen: (t) => ({
@@ -266,6 +271,7 @@ class Character {
     const h = vrm.humanoid;
     for (const name of Object.keys(h.humanBones || {})) { const n = h.getNormalizedBoneNode(name); if (n) this.bones[name] = n; }
     this.restY = this.bones.hips ? this.bones.hips.position.y : 0.9;
+    try { const hd = vrm.humanoid.getRawBoneNode('head'); if (hd) hd.scale.setScalar(0.95); } catch (e) {}
     if (vrm.lookAt) { vrm.lookAt.target = this.lookTarget; }
     this.expr = vrm.expressionManager;
     this.applyPose(0, true);
@@ -409,22 +415,34 @@ class Character {
     const talking = this.mode === 'speaking';
     let target = now < m.until ? m.target : 0;
     const pm = this.poseMouth || 0;
-    if (m.script && now < m.until) {
-      // scripted by text: syllable beat around 7 per second
-      const beat = Math.floor(t * 7);
-      target = 0.35 + 0.65 * Math.abs(Math.sin(t * 7 * Math.PI));
-      if (beat !== m.lastOnset) { m.lastOnset = beat; m.vis = (m.queue.length ? m.queue.shift() : VISEMES[(Math.random() * VISEMES.length) | 0]); }
-    } else if (talking && now >= m.until) {
-      // no audio level: still look like talking
-      target = 0.3 + 0.55 * Math.abs(Math.sin(t * 8.5) * Math.sin(t * 2.7 + 1));
-      const beat = Math.floor(t * 6.5); if (beat !== m.lastOnset) { m.lastOnset = beat; m.vis = VISEMES[(Math.random() * VISEMES.length) | 0]; }
-    } else if (now < m.until) {
-      const beat = Math.floor(t * 8); if (beat !== m.lastOnset && target > 0.25) { m.lastOnset = beat; m.vis = VISEMES[(Math.random() * VISEMES.length) | 0]; }
+    let fake = false;
+    if (m.script && now < m.until) { target = 0.35 + 0.65 * Math.abs(Math.sin(t * 7 * Math.PI)); fake = true; }
+    else if (talking && now >= m.until) { target = 0.3 + 0.55 * Math.abs(Math.sin(t * 8.5) * Math.sin(t * 2.7 + 1)); fake = true; }
+    if (now >= m.until) m.script = false;
+
+    // Energy and emphasis from the voice (real level when there is one, a plausible rhythm when there is not).
+    const V = VOICE;
+    const rise = target - (m.prev || 0); m.prev = target;
+    V.e += (target - V.e) * Math.min(1, dt * (target > V.e ? 24 : 7));
+    if (rise > (fake ? 0.12 : 0.18) && target > 0.5 && now - V.lastBeat > (fake ? 520 : 300) && (!fake || Math.random() < 0.55)) {
+      V.lastBeat = now; V.beat = 1;
+      if (target > 0.72 || Math.random() < 0.4) {
+        const side = Math.random();
+        if (side < 0.45) V.gR = Math.min(1, V.gR + 0.9); else if (side < 0.9) V.gL = Math.min(1, V.gL + 0.9); else { V.gR = Math.min(1, V.gR + 0.6); V.gL = Math.min(1, V.gL + 0.6); }
+      }
     }
-    if (!now || now >= m.until) m.script = m.script && now < m.until;
-    target = Math.max(target, pm);
-    m.level += (target - m.level) * Math.min(1, dt * 18);
+    V.beat *= Math.exp(-dt * 5); V.gR *= Math.exp(-dt * 1.7); V.gL *= Math.exp(-dt * 1.7);
+    if (!talking && now >= m.until) V.e *= Math.exp(-dt * 6);
+
+    // Mouth shape follows how open the voice is: wide vowels when loud, narrow when soft.
+    const lvl = Math.max(target, pm);
     if (!m.vis) m.vis = 'aa';
+    const bIdx = Math.floor(t * (fake ? 7 : 9));
+    if (bIdx !== m.lastOnset && lvl > 0.22) {
+      m.lastOnset = bIdx;
+      m.vis = (m.queue.length && fake) ? m.queue.shift() : lvl > 0.72 ? (rise >= 0 ? 'aa' : 'oh') : lvl > 0.5 ? (bIdx % 2 ? 'ee' : 'ih') : (bIdx % 3 ? 'ou' : 'ih');
+    }
+    m.level += (lvl - m.level) * Math.min(1, dt * 20);
     for (const v of VISEMES) {
       const goal = v === m.vis ? m.level * (v === 'aa' ? 0.95 : 0.8) : 0;
       this.mouthCur = this.mouthCur || {}; const c = this.mouthCur[v] || 0; const nv = c + (goal - c) * Math.min(1, dt * 22); this.mouthCur[v] = nv; this.expr.setValue(v, nv);

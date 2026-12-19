@@ -993,7 +993,7 @@ fun ThinkingIndicator(status: String = "Thinking", mode: OrbView.Mode = OrbView.
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        OrionOrb(Modifier.size(44.dp), busy = true, mode = mode)
+        if (!OrionAppearance.character) OrionOrb(Modifier.size(44.dp), busy = true, mode = mode)
         OrionThinkingText(phrase, ChatMint)
         Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
             repeat(3) { index ->

@@ -803,7 +803,9 @@ internal fun OrionComposeChatScreen(
             }
         }
 
-        if (!showTranscript) {
+        if (!showTranscript && OrionAppearance.character) {
+            Spacer(Modifier.weight(1f).fillMaxWidth())
+        } else if (!showTranscript) {
             OrionNetworkStage(
                 linked = linked, busy = busy, orbMode = effectiveOrbMode,
                 orbMicLevel = orbMicLevel, orbSpeechAmplitude = orbSpeechAmplitude, orbWordPulse = orbWordPulse,

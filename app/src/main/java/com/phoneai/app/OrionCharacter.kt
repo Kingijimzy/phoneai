@@ -242,7 +242,8 @@ internal object OrionCharacterBus {
     }
     fun speak(text: String, ms: Int = 0) { emit(JSONObject().put("a", "speak").put("text", text.take(400)).put("ms", ms)) }
     fun play(name: String, seconds: Float = 0f) { emit(JSONObject().put("a", "play").put("v", name).apply { if (seconds > 0f) put("seconds", seconds.toDouble()) }) }
-    fun stop() { emit(JSONObject().put("a", "stop")) }
+    @Volatile private var perfGen = 0
+    fun stop() { perfGen++; emit(JSONObject().put("a", "stop")) }
     fun look(x: Float, y: Float) { emit(JSONObject().put("a", "look").put("x", x.toDouble()).put("y", y.toDouble())) }
     fun point(x: Float, y: Float, ms: Int = 3500) { emit(JSONObject().put("a", "point").put("x", x.toDouble()).put("y", y.toDouble()).put("ms", ms)) }
 
@@ -340,10 +341,12 @@ internal object OrionCharacterBus {
     fun perform(c: Context, steps: JSONArray): String {
         if (steps.length() == 0 || steps.length() > 40) return "error: steps must hold 1 to 40 entries"
         var at = 0L
+        val gen = ++perfGen
         for (i in 0 until steps.length()) {
             val s = steps.optJSONObject(i) ?: return "error: step $i is not an object"
             val delay = at
             handler.postDelayed({
+                if (gen != perfGen || sinks.isEmpty()) return@postDelayed
                 s.optString("mood").takeIf { it.isNotEmpty() }?.let { mood(it) }
                 s.optString("frame").takeIf { it.isNotEmpty() }?.let { OrionAppearance.setFrame(c, it) }
                 s.optJSONObject("look")?.let { look(it.optDouble("x").toFloat(), it.optDouble("y").toFloat()) }
@@ -407,9 +410,9 @@ internal object OrionCharacterBus {
                 pointAtPx(c, a.optDouble("x", 0.5).toFloat().coerceIn(0f, 1f) * m.widthPixels, a.optDouble("y", 0.5).toFloat().coerceIn(0f, 1f) * m.heightPixels, a.optInt("ms", 3500))
                 "pointing at (${a.optDouble("x", 0.5)}, ${a.optDouble("y", 0.5)}) of the screen" + (need()?.let { "; $it" } ?: "")
             }
-            "frame" -> { OrionAppearance.setFrame(c, a.optString("value", "bust")); "framing ${OrionAppearance.frame}" }
+            "frame" -> { OrionAppearance.setFrame(c, a.optString("value", OrionAppearance.frame)); "framing ${OrionAppearance.frame}" }
             "size" -> { OrionAppearance.setWidthLive(a.optInt("value", 150)); OrionAppearance.persist(c); OrionSystemOverlay.relayout(); "width ${OrionAppearance.widthDp} dp (the screen width is the largest she can be)" }
-            "move" -> { OrionAppearance.setPlaceLive(a.optDouble("x", 0.84).toFloat(), a.optDouble("y", 0.74).toFloat()); OrionAppearance.persist(c); "moved to (${OrionAppearance.fx}, ${OrionAppearance.fy}) of the screen" }
+            "move" -> { OrionAppearance.setPlaceLive(a.optDouble("x", 0.84).toFloat(), a.optDouble("y", 0.74).toFloat()); OrionAppearance.persist(c); OrionSystemOverlay.relayout(); "moved to (${OrionAppearance.fx}, ${OrionAppearance.fy}) of the screen" }
             "reset" -> { OrionAppearance.reset(c); "size and place reset" }
             "float" -> { val on = a.optString("value", "on").lowercase() !in setOf("off", "false", "no", "0"); OrionAppearance.setFloating(c, on); if (on) "she floats over other apps while Orion's own screens are closed (needs the accessibility service on)" else "she stays inside Orion's screens" }
             "model" -> if (a.optString("value") == "default") { OrionAppearance.useDefaultModel(c); "back to the default model" } else "the person picks their own .vrm from the chat menu (Use my own model); value=default returns to the bundled one. Now: ${if (OrionAppearance.hasOwnModel(c)) "their own model" else "default model"}"
@@ -506,6 +509,11 @@ internal class OrionCharacterView(context: Context) : WebView(context), OrionCha
         super.onWindowVisibilityChanged(visibility)
         if (released) return
         if (visibility == View.VISIBLE) { onResume(); if (ready) run("""{"a":"resume"}""") } else { if (ready) run("""{"a":"pause"}"""); onPause() }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        if (!released && parent == null) release()
     }
 
     fun release() {

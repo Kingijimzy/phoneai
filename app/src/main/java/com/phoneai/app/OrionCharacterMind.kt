@@ -17,6 +17,8 @@ internal object OrionCharacterMind {
     private val surprise = Regex("""(?i)\b(wow|whoa|unexpected(ly)?|surprising(ly)?|didn't expect|no way)\b|\?!|!\?""")
     private val sadWords = Regex("""(?i)\b(sad|unfortunately|miss(ed)? you|lost|gone|sorry to hear)\b""")
 
+    private val angry = Regex("""(?i)\b(angry|furious|annoyed|annoying|pissed|hate|unacceptable|ridiculous|fed up|frustrat\w*)\b""")
+
     fun read(text: String): Feel {
         val t = text.trim()
         if (t.isEmpty()) return Feel("neutral", null, 0f, 0f)
@@ -28,6 +30,7 @@ internal object OrionCharacterMind {
             hello.containsMatchIn(t) -> Feel("happy", "wave", 2.6f, 0.6f)
             thanks.containsMatchIn(t) -> Feel("shy", "bow", 2.4f, 0.5f)
             win.containsMatchIn(t) && !trouble.containsMatchIn(t) -> Feel(if (bangs >= 2) "joyful" else "happy", if (bangs >= 2) "celebrate" else "nod", if (bangs >= 2) 3.2f else 1.4f, strength)
+            angry.containsMatchIn(t) -> Feel("angry", "shrug", 1.8f, 0.6f)
             trouble.containsMatchIn(t) -> Feel("focused", "shrug", 1.6f, 0.5f)
             sadWords.containsMatchIn(t) -> Feel("sad", "sad", 3f, 0.6f)
             unsure.containsMatchIn(t) -> Feel("calm", "think", 3f, 0.4f)

@@ -33,6 +33,7 @@ import kotlin.math.roundToInt
 internal fun OrionCharacterSettings(onDismiss: () -> Unit, onPickModel: () -> Unit) {
     val ctx = LocalContext.current
     OrionAppearance.ensure(ctx)
+    val maxDp = (ctx.resources.displayMetrics.widthPixels / ctx.resources.displayMetrics.density).coerceIn(200f, 800f)
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(24.dp), color = Color(0xFF14151C)) {
             Column(
@@ -42,6 +43,7 @@ internal fun OrionCharacterSettings(onDismiss: () -> Unit, onPickModel: () -> Un
                 Text("Her body", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 SettingSwitch("Show the character instead of the orb", OrionAppearance.character) { OrionAppearance.setCharacter(ctx, it) }
                 SettingSwitch("Float over other apps", OrionAppearance.floating) { OrionAppearance.setFloating(ctx, it) }
+                if (OrionAppearance.floating && PhoneAiService.instance == null) Text("Floating needs the Orion accessibility service switched on in Android settings.", color = Color(0xFFFFB86B), fontSize = 12.sp)
 
                 SettingLabel("Framing")
                 val names = mapOf("full" to "Full body", "bust" to "Bust", "face" to "Face", "wide" to "Wide")
@@ -56,7 +58,7 @@ internal fun OrionCharacterSettings(onDismiss: () -> Unit, onPickModel: () -> Un
                     value = OrionAppearance.widthDp.toFloat(),
                     onValueChange = { OrionAppearance.setWidthLive(it.roundToInt()); OrionSystemOverlay.relayout() },
                     onValueChangeFinished = { OrionAppearance.persist(ctx) },
-                    valueRange = 48f..420f
+                    valueRange = 48f..maxDp
                 )
 
                 SettingLabel("Try a motion")
