@@ -47,7 +47,7 @@ internal object OrionCharacterDirector {
     @Volatile private var failures = 0
 
     fun maybeDirect(c: Context, text: String) {
-        if (text.length < 50 || !OrionAppearance.character || !OrionCharacterBus.attached) return
+        if (text.length < 50 || !OrionAppearance.alive || !OrionCharacterBus.attached) return
         val now = System.currentTimeMillis()
         if (now - lastAt < 25_000L + failures.coerceAtMost(5) * 30_000L) return
         if (!busy.compareAndSet(false, true)) return

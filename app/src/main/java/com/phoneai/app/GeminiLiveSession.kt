@@ -466,7 +466,19 @@ internal class GeminiLiveSession(
 
     /** The voice model asked Orion's agent to do something; run it and speak the result through the model. */
     private fun handleToolCalls(message: JSONObject) {
-        GeminiLivePolicy.toolRequests(message).forEach { (id, name, request) ->
+        message.optJSONObject("toolCall")?.optJSONArray("functionCalls")?.let { calls ->
+            for (i in 0 until calls.length()) {
+                val c = calls.optJSONObject(i) ?: continue
+                if (c.optString("name") != GeminiLivePolicy.EXPRESS) continue
+                val a = c.optJSONObject("args")
+                runCatching {
+                    a?.optString("mood")?.takeIf { it.isNotBlank() }?.let { OrionCharacterBus.mood(it.lowercase(), 9000) }
+                    a?.optString("gesture")?.takeIf { it.isNotBlank() }?.let { g -> OrionCharacterBus.play(OrionCharacterBus.builtin.firstOrNull { it.equals(g, true) } ?: return@let, 3f) }
+                }
+                socket?.send(GeminiLivePolicy.toolResponse(c.optString("id"), GeminiLivePolicy.EXPRESS, "ok", "SILENT").toString())
+            }
+        }
+        GeminiLivePolicy.toolRequests(message).filter { it.second != GeminiLivePolicy.EXPRESS }.forEach { (id, name, request) ->
             if (name != GeminiLivePolicy.ASK_ORION || request.isBlank()) {
                 socket?.send(GeminiLivePolicy.toolResponse(id, name, "Nothing to do.").toString())
                 return@forEach
