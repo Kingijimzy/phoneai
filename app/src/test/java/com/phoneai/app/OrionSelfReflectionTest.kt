@@ -44,3 +44,27 @@ class OrionSelfReflectionTest {
         assertNull(OrionBeliefs.refusal("Kingi prefers short answers"))
     }
 }
+
+class OrionMemoryAndGuessTest {
+    @Test fun failingToolBecomesAnExtensionGoal() {
+        val r = OrionSelfReflection.analyse(emptyList(), emptyList(), 0, emptyList(), listOf("python_exec"))
+        assertTrue(r.want.startsWith("Extend:"))
+    }
+
+    @Test fun indexJoinsFactsAcrossStores() {
+        val docs = listOf(
+            OrionMemoryIndex.Doc("journal", "build failed in Markdown.kt compile error", 1_000L),
+            OrionMemoryIndex.Doc("note", "Kingi complained about Markdown.kt rendering last week", 900L),
+            OrionMemoryIndex.Doc("lesson", "keep screenshots small", 800L)
+        )
+        val hits = OrionMemoryIndex.rank(docs, "why does the build fail on markdown.kt", 2_000L, 3)
+        assertEquals(2, hits.size)
+        assertTrue(hits.map { it.doc.source }.toSet() == setOf("journal", "note"))
+    }
+
+    @Test fun hitRateNeedsThreeCheckedGuesses() {
+        fun p(o: String) = OrionPredictions.Prediction("i", "c", "", 0, 0, o, "")
+        assertNull(OrionPredictions.hitRate(listOf(p("right"), p("wrong"))))
+        assertEquals(66 to 3, OrionPredictions.hitRate(listOf(p("right"), p("right"), p("wrong"), p("unknown"))))
+    }
+}

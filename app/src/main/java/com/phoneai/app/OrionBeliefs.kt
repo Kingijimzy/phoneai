@@ -113,6 +113,8 @@ internal object OrionBeliefs {
             args.optString("evidence").split("|").map { it.trim() })
         "revise", "update" -> revise(c, args.optString("id"), if (args.has("confidence")) args.optInt("confidence") else null, args.optString("reason"),
             args.optString("evidence").split("|").map { it.trim() })
+        "recall" -> OrionMemoryIndex.recall(c, args.optString("text").ifBlank { args.optString("query") })
+        "story" -> OrionStory.write(c, args.optString("text"))
         "drop", "remove" -> drop(c, args.optString("id"), args.optString("reason"))
         else -> all(c).sortedByDescending { it.confidence }.joinToString("\n") { "${it.id} [${it.scope} ${it.confidence}%] ${it.text} (why: ${it.reason})" }.ifBlank { "no beliefs yet" }
     }

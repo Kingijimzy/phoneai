@@ -26,7 +26,7 @@ internal object OrionSelfReflection {
     private fun quote(s: String) = s.replace(Regex("\\s+"), " ").trim().take(90)
 
     /** Pure: what the evidence says. */
-    fun analyse(journal: List<OrionJournal.Entry>, ownerMessages: List<String>, openLoopsOlderThanDays3: Int, existing: List<OrionBeliefs.Belief>): Result {
+    fun analyse(journal: List<OrionJournal.Entry>, ownerMessages: List<String>, openLoopsOlderThanDays3: Int, existing: List<OrionBeliefs.Belief>, failingTools: List<String> = emptyList()): Result {
         val findings = mutableListOf<Finding>()
         val corr = ownerMessages.filter { correction.containsMatchIn(it) }
         val prai = ownerMessages.filter { praise.containsMatchIn(it) }
@@ -46,6 +46,7 @@ internal object OrionSelfReflection {
         val weakestUs = existing.filter { it.scope == "us" && it.confidence in 35..59 }.minByOrNull { it.confidence }
         val want = when {
             failedRecent != null -> "Fix: revisit '${failedRecent.goal.take(70)}' (${failedRecent.outcome.take(60)}) and finish it verified"
+            failingTools.isNotEmpty() -> "Extend: I found a gap myself, '${failingTools.first().take(40)}' keeps failing; write and test one extension or helper (extension_create) that removes it, then activate it"
             weakestUs != null -> "Ask Kingi: is it true that ${weakestUs.text.take(110)}?"
             findings.any { it.text.contains("waiting") } -> "Idea: find one step in my own flow that makes Kingi wait and remove it"
             findings.any { it.text.contains("premium") } -> "Idea: look at one screen or behaviour of mine that feels static and make it live"
@@ -74,15 +75,23 @@ internal object OrionSelfReflection {
         val journal = OrionJournal.recent(c, 30)
         val msgs = runCatching { OrionConversationRepository.get(c).ownerMessagesSince(now - 3 * 86_400_000L, 120).map { it.second } }.getOrDefault(emptyList())
         val stale = OrionFollowUpStore.pending(c).count { now - it.createdAt > 3 * 86_400_000L }
-        val r = analyse(journal, msgs, stale, OrionBeliefs.all(c))
+        OrionPredictions.expireStale(c, now)
+        val failing = OrionLessons.all(c).mapNotNull { Regex("""^RULE: '([^']+)' has failed""").find(it)?.groupValues?.get(1) }.distinct()
+        val r = analyse(journal, msgs, stale, OrionBeliefs.all(c), failing)
         applyBeliefs(c, r, now)
         val mood = runCatching { OrionInnerLife.mood(c, now).label }.getOrDefault("calm")
         val prefix = r.want.substringBefore(":")
         val dup = OrionFollowUpStore.pending(c).any { it.text.startsWith("Reflection $prefix") || it.text.contains(r.want.take(40)) }
         if (!dup) OrionFollowUpStore.add(c, "Reflection " + r.want, dueAt = now)
+        val dueGuesses = OrionPredictions.due(c, now)
+        if (dueGuesses.isNotEmpty() && OrionFollowUpStore.pending(c).none { it.text.startsWith("Check my guesses") })
+            OrionFollowUpStore.add(c, "Check my guesses: " + dueGuesses.take(2).joinToString("; ") { "${it.id} ${it.claim.take(60)}" } + " (verify with a tool, then predict resolve)", dueAt = now)
         val line = "mood $mood; ${r.corrections} corrections and ${r.praise} praise in his last messages" +
             (r.verifiedRate?.let { "; $it% of my runs verified" } ?: "") + "; next I want: " + r.want.take(120)
         OrionBeliefs.setReflection(c, line)
+        val today = java.text.SimpleDateFormat("d MMM", java.util.Locale.ENGLISH).format(java.util.Date(now))
+        if (OrionStory.recent(c, 1).none { it.second.startsWith("$today:") })
+            OrionStory.write(c, "Felt $mood. ${r.corrections} corrections, ${r.praise} praise from him. " + (r.verifiedRate?.let { "$it% of my runs verified. " } ?: "") + "Next: " + r.want.take(110), now)
         "self-reflection (${r.findings.size} finding(s))"
     }.getOrDefault("")
 }
