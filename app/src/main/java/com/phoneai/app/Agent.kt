@@ -1494,6 +1494,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
         var verifyNudges = 0
         var claimNudges = 0
         var pushbackNudges = 0
+        var possibilityNudges = 0
         var reviewNudges = 0
         val commandStartedAt = System.currentTimeMillis()
         var bareAckNudges = 0
@@ -1518,6 +1519,19 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 messages.put(msg("assistant", turn.text))
                 messages.put(msg("user", OrionBareAcknowledgmentCheck.PROMPT))
                 turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
+            }
+            if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && possibilityNudges < 2) {
+                val firstNudge = when {
+                    OrionPossibilityGuard.claimsImpossibleWithoutTrying(turn.text, calledThisCommand.size) -> OrionPossibilityGuard.POSSIBILITY_PROMPT
+                    OrionPossibilityGuard.asksUnneededPermission(turn.text) -> OrionPossibilityGuard.PROCEED_PROMPT
+                    else -> ""
+                }
+                if (firstNudge.isNotEmpty()) {
+                    possibilityNudges++
+                    messages.put(msg("assistant", turn.text))
+                    messages.put(msg("user", firstNudge))
+                    turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
+                }
             }
             progress.beginIfNew(command, OrionProgressTracker.interactiveBudgetMs)
             while (turn.toolCalls.isNotEmpty() && !stopped && toolRounds < OrionNativeToolDispatcher.maxRoundsPerCommand) {
@@ -1704,6 +1718,19 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                         messages.put(msg("assistant", turn.text))
                         messages.put(msg("user", OrionCognitivePushback.PROMPT))
                         turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
+                    }
+                    if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && possibilityNudges < 2) {
+                        val nudge = when {
+                            OrionPossibilityGuard.claimsImpossibleWithoutTrying(turn.text, calledThisCommand.size) -> OrionPossibilityGuard.POSSIBILITY_PROMPT
+                            OrionPossibilityGuard.asksUnneededPermission(turn.text) -> OrionPossibilityGuard.PROCEED_PROMPT
+                            else -> ""
+                        }
+                        if (nudge.isNotEmpty()) {
+                            possibilityNudges++
+                            messages.put(msg("assistant", turn.text))
+                            messages.put(msg("user", nudge))
+                            turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
+                        }
                     }
                     if (!turn.toolCallingAvailable) {
                         preserveToolTranscript("The provider lost native tool capability after partial execution. Inspect completed tool results before continuing; do not repeat side effects.")
