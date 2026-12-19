@@ -1089,6 +1089,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
             OrionTemperament.block(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
             OrionAppraisal.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
             OrionRelationshipMemory.promptBlock(svc, q).let { if (it.isBlank()) "" else "\n\n" + it } +
+            OrionBeliefs.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
             OrionReasoningEffort.promptBlock(svc) +
             OrionPresence.promptBlock(svc) +
             OrionSelfMap.build(svc).let { if (it.isBlank()) "" else "\n\n" + it } +

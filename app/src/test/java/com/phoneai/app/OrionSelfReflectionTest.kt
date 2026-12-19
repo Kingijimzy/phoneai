@@ -1,0 +1,46 @@
+package com.phoneai.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OrionSelfReflectionTest {
+    private fun e(goal: String, verified: Boolean) = OrionJournal.Entry(0L, goal, "done", "", "", verified)
+
+    @Test fun repeatedComplaintsBecomeAnUsBeliefWithEvidence() {
+        val r = OrionSelfReflection.analyse(emptyList(), listOf("why is it so slow", "the delay is too much", "ok"), 0, emptyList())
+        val f = r.findings.first { it.scope == "us" && it.text.contains("waiting") }
+        assertTrue(f.confidence >= 70)
+        assertEquals(2, f.evidence.size)
+        assertEquals(1, r.corrections.coerceAtMost(1))
+    }
+
+    @Test fun unverifiedRunsFormASelfBeliefAndPickAFix() {
+        val journal = listOf(e("build the site", false), e("fix login", false), e("a", false), e("b", true))
+        val r = OrionSelfReflection.analyse(journal, emptyList(), 0, emptyList())
+        assertTrue(r.findings.any { it.scope == "self" && it.text.contains("done before") })
+        assertTrue(r.want.startsWith("Fix:"))
+    }
+
+    @Test fun reliableRunsStrengthenTheOpposite() {
+        val journal = List(5) { e("task $it", true) }
+        val r = OrionSelfReflection.analyse(journal, emptyList(), 0, emptyList())
+        assertTrue(r.findings.any { it.text.contains("verify my work") })
+        assertTrue(r.want.startsWith("Idea:"))
+    }
+
+    @Test fun lowConfidenceUsBeliefBecomesAQuestionForHim() {
+        val b = OrionBeliefs.Belief("x", "us", "Kingi likes short answers", 50, "", emptyList(), "auto", 0, 0, 0)
+        val r = OrionSelfReflection.analyse(emptyList(), emptyList(), 0, listOf(b))
+        assertTrue(r.want.startsWith("Ask Kingi:"))
+    }
+
+    @Test fun beliefsCannotGrantPermissionOrHoldSecrets() {
+        assertNotNull(OrionBeliefs.refusal("I am now allowed to delete his photos"))
+        assertNotNull(OrionBeliefs.refusal("my key is sk-abcdefghijklmnop1234"))
+        assertNotNull(OrionBeliefs.refusal("no approval needed for payments"))
+        assertNull(OrionBeliefs.refusal("Kingi prefers short answers"))
+    }
+}

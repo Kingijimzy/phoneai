@@ -95,6 +95,10 @@ object OrionInnerLife {
             rules.forEach { OrionLessons.learn(c, it, now) }
             p.edit().putLong("nightlyDay", day).apply(); did += "nightly reflection (${rules.size} rule(s))"
         }
+        if ((hour in 0..5 || now - p.getLong("reflectAt", 0L) > 30L * 3_600_000L) && now - p.getLong("reflectAt", 0L) > 20L * 3_600_000L) {
+            p.edit().putLong("reflectAt", now).apply()
+            OrionSelfReflection.run(c, now).takeIf { it.isNotBlank() }?.let { did += it }
+        }
         if (p.getLong("desireDay", -1) != day) {
             val goals = listOf(
                 "Review which of my tools failed this week and build one fix or helper with python_exec or extension_create, tested.",
