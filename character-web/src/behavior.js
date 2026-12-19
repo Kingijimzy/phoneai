@@ -278,6 +278,18 @@ export class Life {
     if (!speaking && this.say && ch.t - (this.sayIdleSince || (this.sayIdleSince = ch.t)) > 12) { this.say = null; }
     if (speaking) this.sayIdleSince = 0;
 
+    // ---- relaxed arms: hanging close to the body with soft elbows (the plain rest pose held them stiffly out like a mannequin)
+    const relaxedNow = !ch.active && !ch.point && (mode === 'idle' || mode === 'listening');
+    this.rx = (this.rx || 0) + ((relaxedNow ? 1 : 0) - (this.rx || 0)) * (1 - Math.exp(-dt * 2.5));
+    const rx = this.rx;
+    if (rx > 0.01) {
+      const br = Math.sin(t * 1.4) * 0.6;
+      add.rightUpperArm = [2 * rx, 5 * rx, 13 * rx]; add.leftUpperArm = [2 * rx, -5 * rx, -13 * rx];
+      add.rightLowerArm = [0, (12 + br) * rx, 0]; add.leftLowerArm = [0, -(12 + br) * rx, 0];
+      add.rightShoulder = [0, 0, 3 * rx]; add.leftShoulder = [0, 0, -3 * rx];
+      add.rightHand = [0, 0, 6 * rx]; add.leftHand = [0, 0, -6 * rx];
+    }
+
     // ---- weight shift: a slow lean from one hip to the other
     this.swT += dt;
     if (this.swT > this.swNext) {
