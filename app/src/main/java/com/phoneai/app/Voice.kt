@@ -246,7 +246,7 @@ class Voice(private val ctx: Context) {
             onDone?.invoke()
             return
         }
-        runCatching { OrionCharacterBus.feel(cleaned); OrionCharacterBus.said(cleaned) }
+        runCatching { OrionCharacterBus.said(cleaned) }
 
         if (OrionGeminiVoice.available(ctx)) {
             speakGemini(chunks, onDone)

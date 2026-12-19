@@ -292,6 +292,28 @@ internal object OrionCharacterBus {
         val t = text.take(900)
         emit(JSONObject().put("a", "say").put("text", t).put("ms", (t.length * 66).coerceAtMost(60_000)))
     }
+    @Volatile private var lastSceneAt = 0L
+
+    /** A notification arrived: she glances up, curious. */
+    fun notice(app: String) {
+        if (!OrionAppearance.alive || sinks.isEmpty()) return
+        val now = System.currentTimeMillis()
+        if (now - lastSceneAt < 5000L) return
+        lastSceneAt = now
+        mood("surprised", 2500)
+        play("glance", 2.2f)
+    }
+
+    /** Orion recalled something from memory or looked something up: she turns thoughtful for a moment. */
+    fun recall(what: String) {
+        if (!OrionAppearance.alive || sinks.isEmpty()) return
+        val now = System.currentTimeMillis()
+        if (now - lastSceneAt < 6000L) return
+        lastSceneAt = now
+        mood("focused", 3500)
+        play("think", 2.6f)
+    }
+
     @Volatile private var lastSignalAt = HashMap<String, Long>()
     /** Something happened around her (typing, a picture, another app, the battery): she notices it. */
     fun signal(kind: String, detail: String = "") {
