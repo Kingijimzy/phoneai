@@ -2036,6 +2036,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                 selectedImageUris.clear()
                 selectedImageUris.addAll(chosen.distinct().take(4))
                 composeSelectedImages.value = selectedImageUris.toList()
+                runCatching { OrionCharacterBus.signal("image") }
                 refreshImagePreview(selectedImageUris.firstOrNull())
                 val sessionId = runCatching { currentChatSessionId() }.getOrNull()
                 if (sessionId != null) Thread {

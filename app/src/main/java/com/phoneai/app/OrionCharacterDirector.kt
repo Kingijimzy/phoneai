@@ -17,12 +17,12 @@ internal object OrionCharacterDirector {
     @Volatile private var lastAt = 0L
     private val main by lazy { Handler(Looper.getMainLooper()) }
 
-    val MOTIONS = setOf("wave", "laugh", "celebrate", "dance", "shy", "shrug", "nod", "shake", "bow", "surprised", "sad", "think", "hair", "glance", "sway", "cheer", "worry")
+    val MOTIONS = setOf("openPalm", "present", "pointUp", "toChest", "headTilt", "leanIn", "smileGlance", "sigh", "waveSmall", "wave", "laugh", "celebrate", "dance", "shy", "shrug", "nod", "shake", "bow", "surprised", "sad", "think", "hair", "glance", "sway", "cheer", "worry")
     val MOODS = setOf("neutral", "happy", "joyful", "sad", "angry", "surprised", "relaxed", "calm", "focused", "shy")
 
     const val SYSTEM = "You direct the body language of a living companion character while she says what is written below. " +
         "Reply with ONE JSON object and nothing else: {\"mood\":\"<neutral|happy|joyful|sad|angry|surprised|relaxed|calm|focused|shy>\"," +
-        "\"steps\":[{\"play\":\"<wave|laugh|celebrate|dance|shy|shrug|nod|shake|bow|surprised|sad|think|hair|glance|sway|cheer|worry>\",\"seconds\":2}]}. " +
+        "\"steps\":[{\"play\":\"<wave|laugh|celebrate|dance|shy|shrug|nod|shake|bow|surprised|sad|think|hair|glance|sway|cheer|worry|openPalm|present|pointUp|toChest|headTilt|leanIn|smileGlance|sigh|waveSmall>\",\"seconds\":2}]}. " +
         "Give 2 to 4 steps that follow the feeling of the text in order, like a real person would move; use quiet motions (nod, glance, sway, think) most of the time " +
         "and big ones (dance, celebrate, laugh) only when the text really is joyful. seconds is 1 to 5."
 
@@ -36,8 +36,7 @@ internal object OrionCharacterDirector {
         val steps = JSONArray()
         for (i in 0 until minOf(src.length(), 4)) {
             val s = src.optJSONObject(i) ?: continue
-            val m = s.optString("play").lowercase()
-            if (m !in MOTIONS) continue
+            val m = MOTIONS.firstOrNull { it.equals(s.optString("play"), ignoreCase = true) } ?: continue
             val sec = s.optDouble("seconds", 2.0).coerceIn(1.0, 5.0)
             steps.put(JSONObject().put("play", m).put("seconds", sec).put("after", sec))
         }

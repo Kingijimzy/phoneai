@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+import { Layers, Life, GESTURES, GESTURE_NAMES, sampleSpline } from './behavior.js';
 
 const D = Math.PI / 180;
 const host = () => (window.OrionHost || { onReady() {}, onTap() {}, onError() {}, onClip() {} });
@@ -211,12 +212,20 @@ function customClip(def) {
   return (t) => {
     const tt = def.loop ? t % def.duration : Math.min(t, def.duration);
     const bones = {};
-    for (const b in def.tracks || {}) { const v = sampleTrack(def.tracks[b], tt, 3); if (v) bones[b] = v; }
-    const h = sampleTrack(def.hips, tt, 1);
+    for (const b in def.tracks || {}) { const v = sampleSpline(def.tracks[b], tt, 3); if (v) bones[b] = v; }
+    const h = sampleSpline(def.hips || [], tt, 1);
     const expr = {};
-    for (const e in def.expr || {}) { const v = sampleTrack(def.expr[e], tt, 1); if (v) expr[e] = v[0]; }
+    for (const e in def.expr || {}) { const v = sampleSpline(def.expr[e], tt, 1); if (v) expr[e] = v[0]; }
     return { bones, hipsY: h ? h[0] : 0, expr };
   };
+}
+
+// An Orion-authored motion with a "layer" plays on top of what she is doing: hands and arms take over, the rest is added.
+function customToGesture(def) {
+  const arm = {}, add = {};
+  for (const b in def.tracks || {}) (/Arm|Hand|Shoulder|Thumb|Index|Middle|Ring|Little/.test(b) ? arm : add)[b] = def.tracks[b];
+  const g = { dur: def.duration, arm, add, both: def.layer === 'both', hips: def.hips, expr: def.expr, mouth: def.mouth, look: def.look };
+  return g;
 }
 
 // ---------------------------------------------------------------- the character
@@ -241,7 +250,9 @@ class Character {
     this.look = { x: 0, y: 0, tx: 0, ty: 0 };
     this.point = null; // { x, y, until }
     this.blinkAt = 2; this.blinkT = -1; this.idleAt = 9;
+    this.layers = new Layers(); this.lifeOut = null; this.hipsX = 0;
     this.fps = 30; this.last = 0; this.running = false; this.t = 0; this.paused = false; this.fast = 0;
+    this.life = new Life(this);
     this.size();
     addEventListener('resize', () => this.size());
     this.renderer.domElement.addEventListener('pointerdown', () => host().onTap());
@@ -285,7 +296,10 @@ class Character {
         case 'state': this.mode = MODE_CLIP[c.mode] ? c.mode : 'idle'; if (this.mode === 'speaking') { this.mouth.until = 0; } break;
         case 'mood': this.mood = MOOD_EXPR[c.v] ? c.v : 'neutral'; this.moodUntil = c.ttl ? performance.now() + c.ttl : 0; break;
         case 'play': this.play(c.v, c.seconds, c.loop); break;
-        case 'stop': this.active = null; this.point = null; break;
+        case 'stop': this.active = null; this.point = null; this.layers.clear(this.t); this.life.stopSaying(); break;
+        case 'gesture': this.gesture(c.name || c.v, c); break;
+        case 'signal': this.life.signal(c.kind, c.detail); break;
+        case 'say': this.life.sayText(c.text, c.ms); break;
         case 'mouth': this.mouth.target = clamp(+c.v || 0, 0, 1); this.mouth.until = performance.now() + 220; break;
         case 'speak': this.speak(c.text || '', c.ms); break;
         case 'look': this.look.tx = clamp(+c.x || 0, -1, 1); this.look.ty = clamp(+c.y || 0, -1, 1); break;
@@ -307,7 +321,15 @@ class Character {
     this.custom[name] = def; this.clips[name] = customClip(def); host().onClip(JSON.stringify(Object.keys(this.custom)));
   }
 
+  gesture(name, o) {
+    if (GESTURES[name]) { this.life.gesture(name, { side: o && o.side === 'L' ? 'L' : o && o.side === 'R' ? 'R' : undefined, k: o && o.k, seconds: o && o.seconds }); return; }
+    const d = this.custom[name];
+    if (d && d.layer) { this.layers.start(customToGesture(d), this.t, { side: 'R', k: (o && o.k) || 1, seconds: o && o.seconds }); return; }
+    host().onError('unknown gesture ' + name);
+  }
+
   play(name, seconds, loop) {
+    if (GESTURES[name] || (this.custom[name] && this.custom[name].layer)) { this.gesture(name, { seconds }); return; }
     if (!this.clips[name]) { host().onError('unknown motion ' + name); return; }
     const isLoop = loop != null ? !!loop : (this.custom[name] ? !!this.custom[name].loop : LOOPING.has(name));
     const dur = seconds || (this.custom[name] ? this.custom[name].duration : (DURATION[name] || 4));
@@ -322,7 +344,7 @@ class Character {
     this.mouth.script = true;
   }
 
-  info() { return { bones: Object.keys(this.bones).length, expressions: this.expr ? Object.keys(this.expr.expressionMap || {}).length : 0, clips: Object.keys(this.clips) }; }
+  info() { return { bones: Object.keys(this.bones).length, expressions: this.expr ? Object.keys(this.expr.expressionMap || {}).length : 0, clips: Object.keys(this.clips).concat(GESTURE_NAMES) }; }
 
   // ---- pose
   pose(t) {
@@ -352,6 +374,9 @@ class Character {
         if (ov.mouth) out.mouth = Math.max(out.mouth, ov.mouth * w);
       }
     }
+    const lo = this.lifeOut;
+    if (lo) for (const b in lo.add) { const c = out.bones[b] || [0, 0, 0], v = lo.add[b]; out.bones[b] = [c[0] + v[0], c[1] + v[1], c[2] + v[2]]; }
+    this.layers.apply(out, t);
     this.poseMouthRaw = out.mouth;
     if (this.point && performance.now() < this.point.until) {
       // Arm toward a direction in the screen plane (x right, y up). Her right arm is on the viewer's left.
@@ -370,7 +395,9 @@ class Character {
   }
 
   applyPose(dt, snap) {
-    const t = this.t, p = this.pose(t), q = new THREE.Quaternion(), e = new THREE.Euler();
+    const t = this.t;
+    if (!snap && dt > 0) this.lifeOut = this.life.update(dt, t, this.mode, this.mode === 'speaking');
+    const p = this.pose(t), q = new THREE.Quaternion(), e = new THREE.Euler();
     this.poseMouth = p.mouth || 0;
     if (this.moodUntil && performance.now() > this.moodUntil) { this.mood = 'neutral'; this.moodUntil = 0; }
     const speed = this.fast ? 1.5 : 1;
@@ -382,12 +409,14 @@ class Character {
       const cur = this.cur[name] || (this.cur[name] = q.clone());
       cur.slerp(q, snap ? 1 : 1 - Math.exp(-dt * rate(name))); this.bones[name].quaternion.copy(cur);
     }
+    if (this.bones.hips && this.lifeOut) this.bones.hips.position.x += (this.lifeOut.hipsX - this.bones.hips.position.x) * (snap ? 1 : 1 - Math.exp(-dt * 2));
     if (this.bones.hips) { const target = this.restY + p.hipsY; this.bones.hips.position.y += (target - this.bones.hips.position.y) * (snap ? 1 : 1 - Math.exp(-dt * 6 * speed)); }
 
     // look: eyes through the VRM look-at target, a little head follows
-    const lk = p.look || [this.look.tx, this.look.ty];
-    this.look.x += (lk[0] - this.look.x) * Math.min(1, dt * 5); this.look.y += (lk[1] - this.look.y) * Math.min(1, dt * 5);
-    const drift = this.mode === 'idle' && !this.active ? [noise(t * 0.5, 1) * 0.35, noise(t * 0.4, 2) * 0.18] : [0, 0];
+    const lk0 = p.look || [this.look.tx, this.look.ty], gz = this.lifeOut ? this.lifeOut.gaze : [0, 0];
+    const lk = [lk0[0] + gz[0], lk0[1] + gz[1]];
+    this.look.x += (lk[0] - this.look.x) * Math.min(1, dt * 12); this.look.y += (lk[1] - this.look.y) * Math.min(1, dt * 12);
+    const drift = [noise(t * 0.5, 1) * 0.04, noise(t * 0.4, 2) * 0.03];
     this.lookTarget.position.set((this.look.x + drift[0]) * 0.6, 1.45 + (this.look.y + drift[1]) * 0.35, 1.2);
     if (this.bones.head && !snap) {
       const hq = new THREE.Quaternion().setFromEuler(new THREE.Euler(-(this.look.y + drift[1]) * 6 * D, (this.look.x + drift[0]) * 10 * D, 0));
@@ -404,7 +433,7 @@ class Character {
       // blink
       if (this.blinkT < 0 && t > this.blinkAt) { this.blinkT = 0; }
       let bl = 0;
-      if (this.blinkT >= 0) { this.blinkT += dt; bl = Math.sin(clamp(this.blinkT / 0.16, 0, 1) * Math.PI); if (this.blinkT > 0.16) { this.blinkT = -1; this.blinkAt = t + 2 + Math.random() * 4; } }
+      if (this.blinkT >= 0) { this.blinkT += dt; bl = Math.sin(clamp(this.blinkT / 0.16, 0, 1) * Math.PI); if (this.blinkT > 0.16) { this.blinkT = -1; this.blinkAt = Math.random() < 0.16 ? t + 0.28 : t + 1.8 + Math.random() * 4.6; } }
       this.expr.setValue('blink', Math.max(bl, (this.exprCur.happy || 0) > 0.8 ? 0.0 : 0));
       this.updateMouth(dt, t);
     }
@@ -426,10 +455,7 @@ class Character {
     V.e += (target - V.e) * Math.min(1, dt * (target > V.e ? 24 : 7));
     if (rise > (fake ? 0.12 : 0.18) && target > 0.5 && now - V.lastBeat > (fake ? 520 : 300) && (!fake || Math.random() < 0.55)) {
       V.lastBeat = now; V.beat = 1;
-      if (target > 0.72 || Math.random() < 0.4) {
-        const side = Math.random();
-        if (side < 0.45) V.gR = Math.min(1, V.gR + 0.9); else if (side < 0.9) V.gL = Math.min(1, V.gL + 0.9); else { V.gR = Math.min(1, V.gR + 0.6); V.gL = Math.min(1, V.gL + 0.6); }
-      }
+      if (talking) this.life.onBeat(target);
     }
     V.beat *= Math.exp(-dt * 5); V.gR *= Math.exp(-dt * 1.7); V.gL *= Math.exp(-dt * 1.7);
     if (!talking && now >= m.until) V.e *= Math.exp(-dt * 6);
@@ -455,15 +481,8 @@ class Character {
     const tick = (now) => {
       requestAnimationFrame(tick);
       if (this.paused || document.hidden || !this.vrm) return;
-      const busy = this.fast || this.active || this.point || this.mode !== 'idle';
+      const busy = this.fast || this.active || this.point || this.mode !== 'idle' || this.layers.items.length > 0;
       const fps = this.fast ? Math.max(this.fps, 50) : busy ? Math.max(this.fps, 45) : this.fps;
-      if (!busy && !this.fidgetAt) this.fidgetAt = now + 6000 + Math.random() * 6000;
-      if (!busy && this.fidgetAt && now > this.fidgetAt) {
-        this.fidgetAt = now + 7000 + Math.random() * 9000;
-        const pick = ['glance', 'hair', 'sway', 'glance', 'nod'][Math.floor(Math.random() * 5)];
-        if (pick === 'glance') { this.look.tx = (Math.random() - 0.5) * 1.2; this.look.ty = (Math.random() - 0.3) * 0.6; setTimeout(() => { this.look.tx = 0; this.look.ty = 0; }, 1800); }
-        this.play(pick, DURATION[pick] || 2.4, false);
-      }
       if (now - this.last < 1000 / fps - 2) return;
       const dt = Math.min(0.1, (now - this.last) / 1000 || 0.033); this.last = now; this.t += dt;
       if (!this.active || !/dance|celebrate|cheer/.test(this.active.name)) this.fast = 0;

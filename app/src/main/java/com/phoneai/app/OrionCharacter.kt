@@ -170,7 +170,8 @@ internal object OrionAppearance {
 internal object OrionCharacterBus {
     interface Sink { fun send(json: String) }
 
-    val builtin = listOf("hair", "glance", "sway", "idle", "talk", "listen", "think", "work", "wait", "worry", "wave", "laugh", "celebrate", "dance", "dance2", "shy", "shrug", "nod", "shake", "bow", "surprised", "sad", "cheer")
+    val builtin = listOf("hair", "glance", "sway", "idle", "talk", "listen", "think", "work", "wait", "worry", "wave", "laugh", "celebrate", "dance", "dance2", "shy", "shrug", "nod", "shake", "bow", "surprised", "sad", "cheer",
+        "openPalm", "present", "chop", "pointUp", "toChest", "flick", "count", "rockPalm", "reach", "circle", "fistPump", "tuckHair", "fidget", "yawn", "openBoth", "presentBoth", "bigBoth", "hugSelf", "stretch", "headTilt", "nodSmall", "nodDeep", "shakeSmall", "leanIn", "leanBack", "sigh", "shrugLight", "thinkAway", "smileGlance", "lookAround", "waveSmall")
     val moods = listOf("neutral", "happy", "joyful", "sad", "angry", "surprised", "relaxed", "calm", "focused", "shy")
 
     private val sinks = java.util.concurrent.CopyOnWriteArraySet<Sink>()
@@ -213,6 +214,15 @@ internal object OrionCharacterBus {
     fun attach(s: Sink, c: Context? = null) {
         if (c != null) ctx = c.applicationContext
         sinks.add(s)
+        runCatching {
+            val i = ctx?.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+            if (i != null) {
+                val level = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100 / i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+                val charging = i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0
+                if (level in 0..15 && !charging) handler.postDelayed({ signal("battery_low") }, 4000)
+                else if (charging) handler.postDelayed({ signal("charging") }, 4000)
+            }
+        }
         s.send(JSONObject().put("a", "mood").put("v", lastMood).toString())
         s.send(JSONObject().put("a", "state").put("mode", lastMode).toString())
         if (OrionAppearance.frame.isNotEmpty()) s.send(JSONObject().put("a", "frame").put("v", OrionAppearance.frame).toString())
@@ -240,6 +250,22 @@ internal object OrionCharacterBus {
         lastMouth = l; lastMouthAt = now
         emit(JSONObject().put("a", "mouth").put("v", l.toDouble()))
     }
+    /** The words she is saying: her hands and head follow the sentences (a question tilts the head, "I" goes to the chest, "no" chops). */
+    fun said(text: String) {
+        if (!OrionAppearance.character || sinks.isEmpty() || text.isBlank()) return
+        val t = text.take(900)
+        emit(JSONObject().put("a", "say").put("text", t).put("ms", (t.length * 66).coerceAtMost(60_000)))
+    }
+    @Volatile private var lastSignalAt = HashMap<String, Long>()
+    /** Something happened around her (typing, a picture, another app, the battery): she notices it. */
+    fun signal(kind: String, detail: String = "") {
+        if (!OrionAppearance.character || sinks.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val gap = if (kind == "typing") 700L else 4000L
+        synchronized(lastSignalAt) { if (now - (lastSignalAt[kind] ?: 0L) < gap) return; lastSignalAt[kind] = now }
+        emit(JSONObject().put("a", "signal").put("kind", kind).put("detail", detail.take(60)))
+    }
+    fun gesture(name: String, side: String = "", k: Double = 1.0) { emit(JSONObject().put("a", "gesture").put("name", name).apply { if (side.isNotEmpty()) put("side", side); put("k", k) }) }
     fun speak(text: String, ms: Int = 0) { emit(JSONObject().put("a", "speak").put("text", text.take(400)).put("ms", ms)) }
     fun play(name: String, seconds: Float = 0f) { emit(JSONObject().put("a", "play").put("v", name).apply { if (seconds > 0f) put("seconds", seconds.toDouble()) }) }
     @Volatile private var perfGen = 0
@@ -402,6 +428,12 @@ internal object OrionCharacterBus {
                 if (n !in builtin && n !in customNames(c)) "error: unknown motion '$n'. Motions: ${(builtin + customNames(c)).joinToString()}"
                 else { play(n, a.optDouble("seconds", 0.0).toFloat()); "playing $n" + (need()?.let { "; $it" } ?: "") }
             }
+            "gesture" -> {
+                val n = a.optString("name", a.optString("value"))
+                if (n !in builtin && n !in customNames(c)) "error: unknown gesture '$n'. Gestures: ${builtin.filter { it.first().isLowerCase() && it !in setOf("idle", "talk", "listen", "work", "wait") }.joinToString()}"
+                else { gesture(n, a.optString("side").uppercase().take(1), a.optDouble("intensity", 1.0).coerceIn(0.3, 1.4)); "gesturing $n" }
+            }
+            "say" -> { said(a.optString("text", a.optString("value"))); "her body follows those words" }
             "stop" -> { stop(); "stopped" }
             "react" -> { react(a.optString("value", "tap")); "reacted" }
             "look" -> { look(a.optDouble("x", 0.0).toFloat(), a.optDouble("y", 0.0).toFloat()); "looking" }
@@ -436,7 +468,7 @@ internal object OrionCharacterBus {
             "list" -> "character ${if (OrionAppearance.character) "shown" else "hidden"}; frame ${OrionAppearance.frame}; width ${OrionAppearance.widthDp} dp at (${"%.2f".format(OrionAppearance.fx)}, ${"%.2f".format(OrionAppearance.fy)}). " +
                 "Motions: ${builtin.joinToString()}; authored: ${customNames(c).joinToString().ifBlank { "none" }}. Moods: ${moods.joinToString()}. Frames: ${OrionAppearance.frames.joinToString()}. " +
                 "Bones for animate: hips spine chest upperChest neck head leftShoulder rightShoulder leftUpperArm rightUpperArm leftLowerArm rightLowerArm leftHand rightHand leftUpperLeg rightUpperLeg leftLowerLeg rightLowerLeg leftFoot rightFoot; arms hang at -68/+68 on z; expressions: happy sad angry surprised relaxed."
-            else -> "error: action must be show, hide, mood, play, stop, react, feel, hear, perform, sketch, look, point, frame, size, move, reset, float, model, animate or list"
+            else -> "error: action must be show, hide, mood, play, gesture, say, stop, react, feel, hear, perform, sketch, look, point, frame, size, move, reset, float, model, animate or list"
         }
     }
 }

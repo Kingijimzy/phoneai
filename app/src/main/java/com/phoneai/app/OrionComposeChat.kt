@@ -996,6 +996,7 @@ internal fun OrionComposeChatScreen(
                             val (kept, pasted) = OrionPaste.split(draft, v)
                             if (pasted != null) pastedBlocks = pastedBlocks + pasted
                             draft = kept
+                            if (kept.isNotEmpty()) OrionCharacterBus.signal("typing")
                         },
                         modifier = Modifier.fillMaxWidth().focusRequester(composerFocusRequester).semantics { contentDescription = if (commandMode) "Describe a task for Orion" else "Message Orion" },
                         textStyle = TextStyle(color = ChatCopy, fontSize = 15.sp, lineHeight = 21.sp),

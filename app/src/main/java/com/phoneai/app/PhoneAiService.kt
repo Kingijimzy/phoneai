@@ -306,6 +306,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
                 main.post { clearPointOverlay() }
                 if (orionRuntime?.snapshot()?.state == OrionRuntime.State.PAUSED) orionRuntime?.resume()
                 OrionChronosAwareness.onWindowChanged(this, event.packageName?.toString())
+                runCatching { OrionCharacterBus.signal("app", event.packageName?.toString().orEmpty()) }
                 decisionScheduler?.onWindowChanged()
                 requestContinuousWatcherObservation("window_changed")
                 scheduleRuntimeDrain()
