@@ -139,12 +139,13 @@ internal object OrionProviderContextPolicy {
             m.contains("deepseek-v3") -> 64_000
             m.contains("llama-3.3") -> 128_000
             p == "local" -> 8_192
-            else -> 32_768
+            else -> 131_072
         }
         val output = when {
-            m.contains("gemini") || m.startsWith("claude-") -> 8_192
-            m.contains("gpt-4.1") || m.contains("gpt-4o") -> 4_096
-            else -> 2_048
+            p == "local" -> 2_048
+            m.contains("gemini") || m.startsWith("claude-") -> 32_768
+            m.contains("gpt-4.1") || m.contains("gpt-4o") -> 16_384
+            else -> 32_768
         }
         val known = OrionModelLimits.resolve(providerId, modelId)
         return OrionModelCapabilities(

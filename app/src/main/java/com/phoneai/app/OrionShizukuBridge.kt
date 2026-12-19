@@ -115,7 +115,8 @@ internal object OrionShizukuBridge {
         val op = operation.trim()
         val allowed = setOf(
             "read_brightness", "read_screen_timeout", "read_airplane_mode", "read_battery",
-            "list_user_packages", "set_brightness", "set_screen_timeout", "exec"
+            "list_user_packages", "set_brightness", "set_screen_timeout", "exec",
+            "side_status", "side_start", "side_shot", "side_tap", "side_swipe", "side_text", "side_key", "side_stop"
         )
         if (op !in allowed) return "error: operation is not in Orion's Shizuku allowlist"
         val current = state()
@@ -130,7 +131,7 @@ internal object OrionShizukuBridge {
         }
         val target = remote ?: return "error: Shizuku UserService disconnected; retry the operation"
         return try {
-            target.execute(op, if (op == "exec") argument.take(8000) else argument.take(32))
+            target.execute(op, if (op == "exec") argument.take(8000) else if (op.startsWith("side_")) argument.take(400) else argument.take(32))
         } catch (failure: Throwable) {
             synchronized(this) { remote = null; binding = false }
             "error: Shizuku UserService call failed (" + failure.javaClass.simpleName + "); the next request will rebind"
@@ -188,6 +189,19 @@ internal object OrionShizukuBridge {
         }
     }
 
+    /**
+     * The one action that would actually unblock the shell. Reporting "not available" and stopping leaves the
+     * owner to guess which of four separate conditions failed; each one has a different fix, and only the
+     * owner can do any of them.
+     */
+    private fun nextStep(s: State): String = when {
+        !s.installedAndRunning -> "install Shizuku and start it from its own app (it needs to be started again after every reboot)."
+        !s.permissionGranted -> "grant Orion the Shizuku permission from the prompt in Orion's settings."
+        !s.supportedIdentity -> "Shizuku is running under an identity Orion cannot use; restart Shizuku as ADB shell or root."
+        !s.userServiceConnected -> "the Shizuku user service has not connected yet; wait a moment and re-check, or restart Shizuku."
+        else -> "nothing — the shell is usable."
+    }
+
     fun statusText(): String {
         val current = state()
         return buildString {
@@ -197,6 +211,7 @@ internal object OrionShizukuBridge {
                 if (it == 0) "root (UID 0)" else if (it == 2000) "ADB shell (UID 2000)" else "UID $it"
             } ?: "unavailable"))
             appendLine("UserService: " + if (current.userServiceConnected) "connected" else "not connected")
+            appendLine("Next step: " + nextStep(current))
             append(current.detail)
         }
     }

@@ -13,10 +13,11 @@ internal class OrionSseToolAccumulator {
         for (i in 0 until toolCallDeltas.length()) {
             val d = toolCallDeltas.optJSONObject(i) ?: continue
             val slot = slots.getOrPut(d.optInt("index", i)) { Slot() }
-            d.optString("id").takeIf { it.isNotBlank() && it != "null" }?.let { slot.id = it }
+            (d.opt("id") as? String)?.takeIf { it.isNotBlank() }?.let { slot.id = it }
             val fn = d.optJSONObject("function") ?: continue
-            fn.optString("name").takeIf { it.isNotEmpty() && it != "null" }?.let { slot.name.append(it) }
-            fn.optString("arguments").takeIf { it.isNotEmpty() && it != "null" }?.let { slot.args.append(it) }
+            (fn.opt("name") as? String)?.takeIf { it.isNotEmpty() }?.let { slot.name.append(it) }
+            // A JSON null means "no fragment", but the text `null` is real code the model is writing (car=null;) and must be kept.
+            (fn.opt("arguments") as? String)?.takeIf { it.isNotEmpty() }?.let { slot.args.append(it) }
         }
     }
 

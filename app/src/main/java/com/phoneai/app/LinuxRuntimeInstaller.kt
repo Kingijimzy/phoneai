@@ -207,6 +207,36 @@ internal class LinuxRuntimeInstaller(
     }
 
     /**
+     * Starts a guest command detached from any reply: no timeout, no stop hook, output appended to [log]. The caller keeps the
+     * Process and decides when to read its log or end it (see [LinuxJobs]).
+     */
+    fun startBackground(
+        manifest: LinuxRuntimePolicy.Manifest, command: String, log: File,
+        workspaceHostPath: String? = null, androidAppDataPath: String? = null, sharedStoragePath: String? = null
+    ): Result<Process> = runCatching {
+        check(isReady(manifest)) { "Alpine runtime is not installed or failed readiness checks." }
+        val workspace = workspaceHostPath?.let { File(it).canonicalFile }?.takeIf { it.isDirectory && it.canWrite() }?.absolutePath
+        val args = LinuxRuntimePolicy.prootArgs(
+            proot.absolutePath, rootfs.absolutePath, command, workspace,
+            androidAppDataPath, sharedStoragePath, linkEmulation = supportsLinkEmulation(proot)
+        ) ?: error("Linux command rejected by runtime policy.")
+        syncGuestDns()
+        check(prootTmp.mkdirs() || prootTmp.isDirectory && prootTmp.canWrite()) { "PRoot temporary directory is not writable." }
+        ProcessBuilder(args).directory(rootfs).redirectErrorStream(true)
+            .redirectOutput(ProcessBuilder.Redirect.appendTo(log)).apply {
+                environment().clear()
+                environment()["HOME"] = "/root"
+                environment()["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+                environment()["TERM"] = "dumb"
+                environment()["LANG"] = "C.UTF-8"
+                environment()["TMPDIR"] = "/tmp"
+                if (flavor == Flavor.UBUNTU) environment()["DEBIAN_FRONTEND"] = "noninteractive"
+                environment()["PROOT_TMP_DIR"] = prootTmp.absolutePath
+                environment()["PROOT_LOADER"] = prootLoader.absolutePath
+            }.start()
+    }
+
+    /**
      * Prepares the exact PRoot launch tuple for the maintained Termux terminal emulator.
      * The emulator owns PTY creation, VT parsing, keyboard translation and screen resizing.
      */

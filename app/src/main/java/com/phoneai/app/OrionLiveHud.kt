@@ -133,7 +133,7 @@ private fun OrionOrbitalMap(nodes: List<OrionHudNodes.Node>, busy: Boolean, modi
                 drawIntoCanvas { it.nativeCanvas.drawText(n.label, p.x, ly, paint) }
             }
         }
-        OrionOrb(Modifier.size(96.dp), busy = busy)
+        if (!OrionAppearance.character) OrionOrb(Modifier.size(96.dp), busy = busy)
     }
 }
 

@@ -52,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -236,6 +237,20 @@ internal fun SoulEngineComposeScreen(
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionTitle("WHAT ORION DID ON HIS OWN", "Between your chats · real events, newest first")
+                    val ctx = LocalContext.current
+                    val own = remember(status, metrics) { OrionOwnLog.recent(ctx, 12) }
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(EnginePanel)
+                            .border(1.dp, EngineLine, RoundedCornerShape(18.dp)).padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        if (own.isEmpty()) Text("Nothing yet. When Orion speaks first, keeps a memory, learns a skill or corrects himself, it shows here.", color = EngineMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                        else own.forEach { Text(it, color = EngineWhite, fontSize = 12.sp, lineHeight = 17.sp) }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionTitle("LIVE CAPABILITY SNAPSHOT", "From Orion's local registries and stores")
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(EnginePanel)
@@ -313,12 +328,12 @@ internal fun SoulEngineComposeScreen(
                 ) {
                     SectionTitle("WHAT THE SOUL ENGINE CAN DO", "Available local workflows, surfaced in one place")
                     Text(
-                        "• Audit registered tools, enabled capability packs and current blockers\\n" +
-                            "• Check accessibility and active-window screen-perception readiness\\n" +
-                            "• Review evidence-backed learning proposals before accepting or rejecting them\\n" +
-                            "• Review or pause memory suggestions; saved memories remain under your control\\n" +
-                            "• Manage read-only schedules and inspect their last outcomes and failures\\n" +
-                            "• Run dry-run probes, inspect composition drafts and coordinate bounded local subagents\\n" +
+                        "• Audit registered tools, enabled capability packs and current blockers\n" +
+                            "• Check accessibility and active-window screen-perception readiness\n" +
+                            "• Review evidence-backed learning proposals before accepting or rejecting them\n" +
+                            "• Review or pause memory suggestions; saved memories remain under your control\n" +
+                            "• Manage read-only schedules and inspect their last outcomes and failures\n" +
+                            "• Run dry-run probes, inspect composition drafts and coordinate bounded local subagents\n" +
                             "• Open the capability report to see setup requirements and limitations",
                         color = EngineSilver, fontSize = 11.sp, lineHeight = 17.sp
                     )

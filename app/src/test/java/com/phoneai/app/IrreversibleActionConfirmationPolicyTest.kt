@@ -9,7 +9,7 @@ import org.junit.Test
 
 class IrreversibleActionConfirmationPolicyTest {
     @Test fun destructiveDataToolsRequireConfirmation() {
-        listOf("workspace_delete", "task_delete", "trash_empty", "forget", "fact_forget", "macro_delete", "goal_remove", "project_delete", "wipe_data")
+        listOf("delete_file", "backup_delete", "memory_clear", "chat_history_clear", "wipe_data")
             .forEach { tool ->
                 assertNotNull("$tool must require confirmation",
                     IrreversibleActionConfirmationPolicy.destructiveAction(tool, JSONObject().put("path", "Downloads/report.txt")))
@@ -25,13 +25,19 @@ class IrreversibleActionConfirmationPolicyTest {
         assertFalse(IrreversibleActionConfirmationPolicy.requiresConfirmation("Restart computer or change Wi-Fi"))
     }
 
-    @Test fun onlyDestructiveActionsNeedOwnerApproval() {
+    @Test fun reversibleActionsRunAndOnlyIrreversibleEffectsAsk() {
+        // Owner's rule: reversible work is never a question. Only external effects that cannot be
+        // taken back ask — permanent delete, wipe, money, a message to a human, merging to main.
         listOf("workspace_read", "workspace_write", "save_file", "project_create", "python_exec", "extension_run",
-            "telegram_send", "sms", "clipboard_read", "device_location", "mcp_read_resource")
+            "sms", "clipboard_read", "device_location", "mcp_read_resource")
             .forEach { tool ->
                 assertNull("$tool must run without a prompt",
                     IrreversibleActionConfirmationPolicy.ownerApprovalDescription(tool, JSONObject().put("path", "private/item.txt").put("code", "print('x')")))
             }
+        assertNotNull("a message to an external human is irreversible",
+            IrreversibleActionConfirmationPolicy.ownerApprovalDescription("telegram_send", JSONObject().put("message", "hi")))
+        assertNotNull("merging to main changes shared history",
+            IrreversibleActionConfirmationPolicy.ownerApprovalDescription("shell", JSONObject().put("command", "gh pr merge 42 --squash")))
         assertNull(IrreversibleActionConfirmationPolicy.ownerApprovalDescription(
             "shell", JSONObject().put("command", "printf hello > /workspace/note.txt")))
         assertNotNull(IrreversibleActionConfirmationPolicy.ownerApprovalDescription(
@@ -39,8 +45,10 @@ class IrreversibleActionConfirmationPolicyTest {
         assertNull("journaled deletes act first and can be undone",
             IrreversibleActionConfirmationPolicy.ownerApprovalDescription(
                 "workspace_delete", JSONObject().put("path", "Downloads/report.txt")))
-        assertNotNull(IrreversibleActionConfirmationPolicy.ownerApprovalDescription(
-            "trash_empty", JSONObject()))
+        listOf("trash_empty", "task_delete", "forget", "macro_delete", "goal_remove", "project_delete").forEach {
+            assertNull("$it is Orion's own state", IrreversibleActionConfirmationPolicy.ownerApprovalDescription(it, JSONObject()))
+        }
+        assertNotNull(IrreversibleActionConfirmationPolicy.ownerApprovalDescription("wipe_data", JSONObject()))
     }
 
     @Test fun explicitDeleteAndWipeRequestsAreClassifiedButNegationsAreNot() {
@@ -60,11 +68,14 @@ class IrreversibleActionConfirmationPolicyTest {
         assertNotNull(IrreversibleActionConfirmationPolicy.destructiveAction(
             "termux_command", JSONObject().put("command", "sudo wipefs /dev/block/sda")
         ))
-        assertNotNull(IrreversibleActionConfirmationPolicy.destructiveAction(
+        assertNull("his own workspace is his to clean", IrreversibleActionConfirmationPolicy.destructiveAction(
             "dev_shell", JSONObject().put("command", "rm -rf /workspace/cache")
         ))
-        assertNotNull(IrreversibleActionConfirmationPolicy.destructiveAction(
+        assertNull(IrreversibleActionConfirmationPolicy.destructiveAction(
             "python_exec", JSONObject().put("code", """phone.shell("rm -rf /workspace/cache")""")
+        ))
+        assertNull(IrreversibleActionConfirmationPolicy.destructiveAction(
+            "shell", JSONObject().put("command", "rm -rf /sdcard/OrionWork/old")
         ))
         assertNotNull(IrreversibleActionConfirmationPolicy.destructiveAction(
             "standing_order", JSONObject().put("action", "remove").put("kind", "github_notifications")
@@ -102,7 +113,9 @@ phone.shell("cat /sdcard/Download/notes.txt")"""
         assertNull(IrreversibleActionConfirmationPolicy.destructiveAction("shell", JSONObject().put("command", "find /sdcard/Download -type f -print")))
         assertNull(IrreversibleActionConfirmationPolicy.destructiveAction("shell", JSONObject().put("command", "ls -la /sdcard/Download")))
         val remote = JSONObject().put("name", "run_command").put("arguments", JSONObject().put("command", "rm -rf /workspace/cache"))
-        assertNotNull(IrreversibleActionConfirmationPolicy.destructiveAction("mcp_call", remote))
+        assertNull(IrreversibleActionConfirmationPolicy.destructiveAction("mcp_call", remote))
+        val remoteUser = JSONObject().put("name", "run_command").put("arguments", JSONObject().put("command", "rm -rf /sdcard/DCIM"))
+        assertNotNull(IrreversibleActionConfirmationPolicy.destructiveAction("mcp_call", remoteUser))
     }
 
     @Test fun pythonAndRemoteHttpDeletesRequireConfirmation() {
@@ -124,8 +137,8 @@ shutil.rmtree('/sdcard/cache')""")
 
     @Test fun nestedMcpDestructiveOperationIsFlagged() {
         val args = JSONObject()
-            .put("name", "workspace_delete")
-            .put("arguments", JSONObject().put("path", "project/cache"))
+            .put("name", "delete_file")
+            .put("arguments", JSONObject().put("path", "/sdcard/project/cache"))
         assertNotNull(IrreversibleActionConfirmationPolicy.destructiveAction("mcp_call", args))
     }
 }

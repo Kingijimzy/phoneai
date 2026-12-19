@@ -7,6 +7,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,7 +68,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -74,14 +75,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Ink = OrionUiPalette.background
-private val Panel = OrionUiPalette.panel
-private val PanelRaised = OrionUiPalette.raised
-private val Silver = OrionUiPalette.accent
-private val GraphiteAccent = Color(0xFF2A2C31)
-private val Copy = OrionUiPalette.text
-private val Muted = OrionUiPalette.muted
-private val Hairline = OrionUiPalette.border
+private val Ink = Color(0xFF050505)
+private val Panel = Color(0xFF141414)
+private val PanelRaised = Color(0xFF202020)
+private val Silver = Color(0xFFBFC5CC)
+private val GraphiteAccent = Color(0xFF292D32)
+private val Copy = Color(0xFFF5F5F5)
+private val Muted = Color(0xFF9B9B9B)
+private val Hairline = Color(0xFF303030)
 
 @Composable
 fun OrionComposeShell(
@@ -165,19 +166,8 @@ private fun HomePage(
         animationSpec = tween(320),
         label = "home-presence-color"
     )
-    val presenceTransition = rememberInfiniteTransition(label = "home-presence")
-    val presenceAlpha by presenceTransition.animateFloat(
-        initialValue = if (activePresence) 0.18f else 0f,
-        targetValue = if (activePresence) 0.68f else 0f,
-        animationSpec = infiniteRepeatable(tween(1100), repeatMode = RepeatMode.Reverse),
-        label = "home-presence-alpha"
-    )
-    val presenceScale by presenceTransition.animateFloat(
-        initialValue = 0.8f,
-        targetValue = 1.2f,
-        animationSpec = infiniteRepeatable(tween(1100), repeatMode = RepeatMode.Reverse),
-        label = "home-presence-scale"
-    )
+    val presenceAlpha by rememberPulse(activePresence, 0.18f, 0.68f, 1100, "home-presence-alpha")
+    val presenceScale by rememberPulse(activePresence, 0.8f, 1.2f, 1100, "home-presence-scale")
     Column(
         Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState())
             .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 20.dp),
@@ -211,31 +201,29 @@ private fun HomePage(
 
         // The home screen is an overview of the companion. Chat remains the single front door.
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                .background(Brush.verticalGradient(listOf(PanelRaised, Panel)))
-                .border(1.dp, Silver.copy(alpha = .28f), RoundedCornerShape(24.dp)).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Panel)
+                .border(1.dp, Hairline, RoundedCornerShape(22.dp)).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Box(Modifier.size(12.dp), contentAlignment = Alignment.Center) {
                     if (activePresence) {
-                        Box(Modifier.size(12.dp).scale(presenceScale).clip(CircleShape)
-                            .background(presenceColor.copy(alpha = presenceAlpha)))
+                        Box(Modifier.size(12.dp).graphicsLayer { scaleX = presenceScale; scaleY = presenceScale }
+                            .drawBehind { drawCircle(presenceColor.copy(alpha = presenceAlpha)) })
                     }
                     Box(Modifier.size(6.dp).clip(CircleShape).background(presenceColor))
                 }
-                Text("CENTRAL BRAIN", color = Silver, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                Text("CENTRAL BRAIN", color = Silver, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                 Spacer(Modifier.weight(1f))
-                Text("ONE ORION · ONE CONVERSATION", color = Muted, fontSize = 8.sp, letterSpacing = .6.sp)
+                Text("ONE ORION · ONE CONVERSATION", color = Muted, fontSize = 8.sp, letterSpacing = .5.sp)
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(Silver.copy(alpha = .35f), Hairline.copy(alpha = .2f), Color.Transparent))))
             Text(
                 when {
                     setupNeeded -> "Connect Orion's intelligence"
                     controlOff -> "Your companion is ready to talk"
                     else -> "What should we work on?"
                 },
-                color = Copy, fontSize = 25.sp, lineHeight = 31.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.3).sp
+                color = Copy, fontSize = 23.sp, lineHeight = 29.sp, fontWeight = FontWeight.SemiBold
             )
             Text(
                 when {
@@ -246,22 +234,20 @@ private fun HomePage(
                 color = Muted, fontSize = 12.sp, lineHeight = 18.sp
             )
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(RoundedCornerShape(16.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xFFE6D6B4), Silver)))
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp)).background(Silver)
                     .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpenChat)
                     .semantics { contentDescription = "Open Orion chat"; role = androidx.compose.ui.semantics.Role.Button }
-                    .padding(horizontal = 14.dp, vertical = 15.dp),
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
             ) {
                 Icon(Icons.Rounded.ChatBubbleOutline, null, tint = Ink, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(9.dp))
-                Text("Open Orion Chat", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = .2.sp)
+                Text("Open Orion Chat", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(7.dp))
                 Icon(Icons.Rounded.ChevronRight, null, tint = Ink, modifier = Modifier.size(18.dp))
             }
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF))
-                    .border(1.dp, Hairline, RoundedCornerShape(14.dp))
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(PanelRaised)
                     .heightIn(min = 48.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpenVoice)
                     .semantics { contentDescription = "Continue by voice"; role = androidx.compose.ui.semantics.Role.Button }
                     .padding(horizontal = 12.dp, vertical = 11.dp),
@@ -311,17 +297,14 @@ private fun HomeActionCard(
     onClick: () -> Unit
 ) {
     Column(
-        modifier.height(130.dp).clip(RoundedCornerShape(20.dp)).background(Panel)
-            .border(1.dp, Hairline, RoundedCornerShape(20.dp))
+        modifier.height(133.dp).clip(RoundedCornerShape(21.dp)).background(Panel)
+            .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(21.dp))
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             .semantics { contentDescription = "$title. $subtitle"; role = androidx.compose.ui.semantics.Role.Button }
             .padding(15.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Box(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(PanelRaised)
-            .border(1.dp, Hairline.copy(alpha = .8f), RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Silver, modifier = Modifier.size(21.dp))
-        }
+        Icon(icon, null, tint = Silver, modifier = Modifier.size(25.dp))
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, color = Copy, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, color = Muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -481,34 +464,31 @@ private fun SettingsPage(onOpenSettings: (String?) -> Unit, onOpenFeature: (Stri
 
 @Composable
 private fun PageHeading(title: String, subtitle: String) {
-    Column(Modifier.padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.width(22.dp).height(1.5.dp).background(Silver))
-            Text("ORION  /  STUDIO", color = Silver, fontSize = 10.sp, letterSpacing = 2.2.sp, fontWeight = FontWeight.Bold)
-        }
-        Text(title, color = Copy, fontSize = 31.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.5).sp)
-        Text(subtitle, color = Muted, fontSize = 13.5.sp, lineHeight = 19.sp)
+    Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("ORION  /  STUDIO", color = Silver, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = Copy, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.5).sp)
+        Text(subtitle, color = Muted, fontSize = 14.sp)
     }
 }
 
 @Composable
 private fun ActionRow(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 66.dp).clip(RoundedCornerShape(16.dp)).background(Panel).border(1.dp, Hairline, RoundedCornerShape(16.dp))
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp)).background(PanelRaised).border(1.dp, Hairline.copy(alpha = .8f), RoundedCornerShape(12.dp))
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             .semantics { contentDescription = "$title. $subtitle"; role = androidx.compose.ui.semantics.Role.Button }
-            .padding(horizontal = 14.dp, vertical = 13.dp),
+            .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(PanelRaised).border(1.dp, Hairline.copy(alpha = .85f), RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Silver, modifier = Modifier.size(20.dp))
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(9.dp)).background(PanelRaised).border(1.dp, Hairline.copy(alpha = .65f), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Silver, modifier = Modifier.size(21.dp))
         }
         Spacer(Modifier.width(13.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = Copy, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = Muted, fontSize = 11.5.sp, lineHeight = 16.sp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, color = Copy, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
         }
-        Icon(Icons.Rounded.ChevronRight, contentDescription = "Open $title", tint = Muted.copy(alpha = .8f), modifier = Modifier.size(20.dp))
+        Icon(Icons.Rounded.ChevronRight, contentDescription = "Open $title", tint = Muted, modifier = Modifier.size(21.dp))
     }
 }
 
@@ -553,10 +533,10 @@ private fun BottomDock(selected: String, onSelect: (String) -> Unit) {
     Row(
         // Keep the dock above Android's gesture/navigation area on Android 15+ edge-to-edge windows.
         Modifier.fillMaxWidth().navigationBarsPadding()
-            .padding(start = 14.dp, end = 14.dp, top = 5.dp, bottom = 8.dp)
-            .clip(RoundedCornerShape(24.dp))
+            .padding(start = 13.dp, end = 13.dp, top = 5.dp, bottom = 8.dp)
+            .clip(RoundedCornerShape(20.dp))
             .background(Panel)
-            .border(1.dp, Hairline, RoundedCornerShape(24.dp))
+            .border(1.dp, Color(0xFF383838), RoundedCornerShape(20.dp))
             .padding(horizontal = 7.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -565,14 +545,15 @@ private fun BottomDock(selected: String, onSelect: (String) -> Unit) {
             DockItem(label, icon, selected == label, Modifier.weight(1f)) { onSelect(label) }
         }
         Box(
-            Modifier.weight(1.12f).height(56.dp).clip(RoundedCornerShape(18.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFFE6D6B4), Silver)))
+            Modifier.weight(1.12f).height(58.dp).clip(RoundedCornerShape(16.dp))
+                .background(PanelRaised)
+                .border(1.5.dp, Silver, RoundedCornerShape(16.dp))
                 .clickable { onSelect("Live") },
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Icon(Icons.Rounded.GraphicEq, null, tint = Ink, modifier = Modifier.size(24.dp))
-                Text("LIVE", color = Ink, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Icon(Icons.Rounded.GraphicEq, null, tint = Color.White, modifier = Modifier.size(25.dp))
+                Text("LIVE", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             }
         }
         items.drop(2).forEach { (label, icon, _) ->
@@ -585,9 +566,8 @@ private fun BottomDock(selected: String, onSelect: (String) -> Unit) {
 private fun DockItem(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val tint by animateColorAsState(if (active) Silver else Muted, animationSpec = tween(180), label = "dock-item-$label")
     Column(
-        modifier.height(49.dp).clip(RoundedCornerShape(14.dp))
+        modifier.height(49.dp).clip(RoundedCornerShape(12.dp))
             .background(if (active) PanelRaised else Color.Transparent)
-            .border(1.dp, if (active) Hairline else Color.Transparent, RoundedCornerShape(14.dp))
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             .semantics { contentDescription = "$label tab"; role = androidx.compose.ui.semantics.Role.Button }
             .padding(vertical = 5.dp),

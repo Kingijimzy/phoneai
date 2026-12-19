@@ -64,7 +64,12 @@ class MemoryActivity : Activity() {
         })
         setContentView(root); render()
     }
-    override fun onResume() { super.onResume(); if (::page.isInitialized) render() }
+    override fun onResume() {
+        super.onResume()
+        if (::page.isInitialized) render()
+        // Pending notes are approved on the spot, so this page is never a queue Kingi has to clear by hand.
+        Thread { if (runCatching { OrionMemoryAutoReview.sweep(applicationContext) }.getOrDefault(0) > 0) runOnUiThread { if (!isFinishing && ::page.isInitialized) render() } }.start()
+    }
     private val searchRun = Runnable { render() }
     private var gen = 0
     private var limit = 30

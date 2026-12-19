@@ -48,7 +48,6 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
     private fun round(fill: Int, stroke: Int, radius: Int) = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
         setColor(fill)
-        setStroke(dp(1), stroke)
         cornerRadius = dp(radius).toFloat()
     }
 
@@ -70,6 +69,7 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(22), dp(12), dp(22), dp(12))
+            // Our black canvas: the orb and the words are the whole screen.
             setBackgroundColor(android.graphics.Color.BLACK)
         }
 
@@ -78,7 +78,7 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             contentDescription = "Orion live conversation status"
             letterSpacing = .16f
         }
-        status.background = round(Theme.PANEL, Theme.LINE_STRONG, 18)
+        status.background = null
         status.setPadding(dp(16), dp(7), dp(16), dp(7))
         root.addView(status, LinearLayout.LayoutParams(-2, -2).apply {
             gravity = Gravity.CENTER_HORIZONTAL
@@ -104,7 +104,7 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
         stepChip = label("", 12f, Theme.SILVER, true).apply {
             gravity = Gravity.CENTER
             setPadding(dp(13), dp(7), dp(13), dp(7))
-            background = round(Theme.PANEL, Theme.LINE_STRONG, 18)
+            background = round(0x26FFFFFF, 0, 18)
             visibility = View.GONE
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -115,8 +115,8 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
         })
 
         caption = label("Ready when you are.", 27f, Theme.TEXT, true).apply {
-            gravity = Gravity.START or Gravity.TOP
-            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
             maxLines = 6
             isVerticalFadingEdgeEnabled = true
             setFadingEdgeLength(dp(46))
@@ -125,6 +125,13 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             alpha = .88f
             setPadding(dp(4), dp(8), dp(4), dp(9))
             contentDescription = "Live conversation captions"
+        }
+        // Older lines dim, the newest line bright, so the eye follows what is being said now.
+        caption.addOnLayoutChangeListener { v, _, top, _, bottom, _, _, _, _ ->
+            (v as TextView).paint.shader = android.graphics.LinearGradient(
+                0f, 0f, 0f, (bottom - top).toFloat().coerceAtLeast(1f),
+                intArrayOf(0x66FFFFFF, 0xFFFFFFFF.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
+            v.invalidate()
         }
         root.addView(caption, LinearLayout.LayoutParams(-1, dp(190)))
 
@@ -137,8 +144,7 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Theme.PANEL2)
-                setStroke(dp(1), Theme.LINE_STRONG)
+                setColor(0x26FFFFFF)
             }
             isClickable = true
             isFocusable = true
@@ -159,14 +165,18 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             finish()
         }, LinearLayout.LayoutParams(dp(56), dp(56)))
 
+        controls.addView(roundButton("edit", "Type to Orion instead") {
+            PhoneAiService.instance?.endLiveConversation()
+            listeningRequested = false
+            startActivity(Intent(this@LiveConversationActivity, MainChatActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            finish()
+        }, LinearLayout.LayoutParams(dp(56), dp(56)).apply { marginStart = dp(10) })
+
         micButton = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                setColor(Theme.SILVER)
-                cornerRadius = dp(30).toFloat()
-            }
-            elevation = dp(4).toFloat()
+            background = round(Theme.SILVER, 0, 30)
             isClickable = true
             isFocusable = true
             contentDescription = "Start voice input"
@@ -179,11 +189,11 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             }
             micIcon = OrionIconView(this@LiveConversationActivity).apply {
                 icon = "mic"
-                tint = Theme.PANEL
+                tint = android.graphics.Color.BLACK
                 contentDescription = null
             }
             addView(micIcon, LinearLayout.LayoutParams(dp(26), dp(26)))
-            micCaption = label("MIC", 12f, Theme.PANEL, true).apply {
+            micCaption = label("MIC", 12f, android.graphics.Color.BLACK, true).apply {
                 letterSpacing = .08f
                 setPadding(dp(8), 0, 0, 0)
             }
@@ -200,8 +210,38 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             listeningRequested = false
             finish()
         }, LinearLayout.LayoutParams(dp(56), dp(56)))
+        // Real actions only: record the screen (Android's own permission popup) and ask Orion to read the phone's sensors.
+        fun pill(iconName: String, text: String, description: String, action: () -> Unit) = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = round(0x26FFFFFF, 0, 22)
+            setPadding(dp(16), 0, dp(18), 0)
+            isClickable = true
+            isFocusable = true
+            contentDescription = description
+            addView(OrionIconView(this@LiveConversationActivity).apply { icon = iconName; tint = Theme.TEXT; contentDescription = null }, LinearLayout.LayoutParams(dp(20), dp(20)))
+            addView(label(text, 12f, Theme.TEXT, true).apply { setPadding(dp(8), 0, 0, 0) })
+            setOnClickListener { action() }
+        }
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        actions.addView(pill("record", "Record screen", "Record the screen") {
+            startActivity(Intent(this@LiveConversationActivity, RecordRequestActivity::class.java))
+        }, LinearLayout.LayoutParams(-2, dp(44)))
+        actions.addView(pill("radar", "Sensors", "Ask Orion to read the phone sensors") {
+            val service = PhoneAiService.instance
+            if (service == null) Toast.makeText(this@LiveConversationActivity, "Orion is not running yet.", Toast.LENGTH_SHORT).show()
+            else service.sendFromMainChat(
+                "Read my phone's sensors (light, motion, noise, battery, network) from what you can sense right now and tell me in two short spoken sentences what is going on around the phone.",
+                conversationOnly = false, autoRoute = false, shownText = "Check the sensors")
+        }, LinearLayout.LayoutParams(-2, dp(44)).apply { marginStart = dp(10) })
+        root.addView(actions, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(10) })
         root.addView(controls, LinearLayout.LayoutParams(-1, -2))
         setContentView(root)
+        runCatching {
+            OrionCharacterDock.attach(this, big = true)
+            // In a live call she replaces the orb: same state, same voice, her body.
+            if (OrionAppearance.character) { visual.visibility = View.INVISIBLE; visual.background = null }
+        }
     }
 
     private fun control(iconName: String, captionText: String, fill: Int, stroke: Int, action: () -> Unit): LinearLayout {
@@ -350,7 +390,8 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
     override fun onMessage(kind: String, message: String) {
         runOnUiThread {
             caption.animate().cancel()
-            caption.text = message
+            val spoken = OrionCaptionText.clean(message)
+            if (spoken.isNotBlank()) caption.text = spoken
             caption.alpha = 1f
             main.removeCallbacks(captionFade)
             main.postDelayed(captionFade, 7200L)

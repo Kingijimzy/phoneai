@@ -43,7 +43,8 @@ class AppVaultTest {
         assertEquals(ToolAccess.READ, ToolRegistry.access("vault_list"))
         assertEquals(ToolAccess.READ, ToolRegistry.access("vault_get"))
         assertEquals(ToolAccess.WRITE, ToolRegistry.access("vault_request"))
-        listOf("vault_list", "vault_request", "vault_get").forEach { assertEquals("orion_core", AgentPolicy.packForTool(it)) }
+        assertEquals(ToolAccess.WRITE, ToolRegistry.access("vault_send"))
+        listOf("vault_list", "vault_request", "vault_get", "vault_send").forEach { assertEquals("orion_core", AgentPolicy.packForTool(it)) }
     }
 
     @Test fun briefAlertsOncePerDayAndHeadlinesAreReadable() {

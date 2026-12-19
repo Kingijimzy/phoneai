@@ -430,6 +430,8 @@ class BrowserActivity : Activity(), PhoneAiService.MainChatListener {
     private fun configureWebView(web: WebView) {
             web.settings.apply {
                 javaScriptEnabled = true
+                useWideViewPort = true
+                loadWithOverviewMode = true
                 domStorageEnabled = true
                 cacheMode = WebSettings.LOAD_DEFAULT
                 loadsImagesAutomatically = true

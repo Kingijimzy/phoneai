@@ -4,9 +4,12 @@ import org.json.JSONObject
 
 /** Serializes native model tool calls through Central Brain's existing guarded executor. */
 internal object OrionNativeToolDispatcher {
-    const val MAX_CALLS_PER_TURN = 32
+    const val MAX_CALLS_PER_TURN = 128
+    /** Live values, set from Orion's own policy; the constants are the defaults. */
+    @Volatile var maxCallsPerTurn: Int = MAX_CALLS_PER_TURN
+    @Volatile var maxRoundsPerCommand: Int = 100_000
     const val MAX_RESULT_CHARS = 96_000
-    const val MAX_ROUNDS_PER_COMMAND = 1000
+    const val MAX_ROUNDS_PER_COMMAND = 100_000
 
     data class Outcome(val call: OrionModelToolCall, val content: String, val dispatched: Boolean)
 
@@ -42,7 +45,7 @@ internal object OrionNativeToolDispatcher {
         execute: (String, JSONObject) -> String
     ): List<Outcome> {
         val outcomes = ArrayList<Outcome>()
-        for (call in calls.take(MAX_CALLS_PER_TURN)) {
+        for (call in calls.take(maxCallsPerTurn)) {
             val args = JSONObject(call.arguments.toString())
             val outcome = when {
                 cancelled() -> Outcome(call, "error: cancelled before dispatch; no action was started.", false)

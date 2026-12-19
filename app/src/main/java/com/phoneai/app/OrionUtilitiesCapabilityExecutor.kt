@@ -9,8 +9,8 @@ import org.json.JSONObject
  */
 internal object OrionUtilitiesCapabilityExecutor {
     private val supportedTools = setOf(
-        "settings", "alarm", "timer", "volume", "flashlight", "copy", "clipboard_read", "self_edit", "brain", "mesh", "a2a", "plugin", "web_api", "fact_add", "fact_query", "fact_forget", "show_file", "present_chart", "call_status", "call_place", "call_answer", "call_end", "battery",
-        "time", "wait", "device_info", "device_location"
+        "settings", "alarm", "timer", "volume", "flashlight", "copy", "clipboard_read", "self_edit", "brain", "mesh", "a2a", "vps", "build_kit", "build_state", "character", "hub", "plugin", "web_api", "fact_add", "fact_query", "fact_forget", "show_file", "present_chart", "call_status", "call_place", "call_answer", "call_end", "battery",
+        "time", "wait", "device_info", "device_location", "render_ui", "capture_page"
     )
 
     fun supports(tool: String): Boolean = tool in supportedTools
@@ -49,11 +49,18 @@ internal object OrionUtilitiesCapabilityExecutor {
             "brain" -> tools.brain(args)
             "mesh" -> tools.mesh(args)
             "a2a" -> OrionA2A.run(args)
+            "vps" -> tools.vps(args)
+            "build_kit" -> OrionBuildKit.run(args)
+            "hub" -> tools.hub(args)
+            "build_state" -> tools.buildState(args)
+            "character" -> tools.character(args)
             "plugin" -> tools.plugin(args)
             "web_api" -> tools.webApi(args)
             "fact_add", "fact_query", "fact_forget" -> tools.factTool(tool, args)
             "show_file" -> tools.showFile(args.optString("path"))
             "present_chart" -> presentChart(args)
+            "render_ui" -> OrionGenUi.payload(args)
+            "capture_page" -> tools.capturePage(args)
             "call_status" -> tools.callStatus()
             "call_place" -> tools.callPlace(args.optString("number"))
             "call_answer" -> tools.callAnswer()

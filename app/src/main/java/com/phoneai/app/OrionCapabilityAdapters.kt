@@ -18,7 +18,7 @@ internal object OrionCapabilityAdapters {
     data class Route(val backend: Backend, val tool: String)
 
     private val toolsByBackend: Map<Backend, Set<String>> = mapOf(
-        Backend.SHELL to setOf("shell", "termux_command", "execute_system_op", "open_page", "devspace", "studio", "spawn_worker", "worker_list", "worker_result", "worker_cancel", "platform_selftest", "orion_look"),
+        Backend.SHELL to setOf("shell", "termux_command", "execute_system_op", "open_page", "devspace", "studio", "spawn_worker", "worker_list", "worker_result", "worker_cancel", "platform_selftest", "orion_look", "bg_job"),
         Backend.PYTHON to setOf(
             "python_exec", "workspace_list", "extension_list", "extension_policy", "extension_auto_activation", "extension_forge", "extension_create", "extension_update", "extension_test",
             "extension_enable", "extension_run", "extension_disable", "extension_history", "extension_rollback"
@@ -31,7 +31,7 @@ internal object OrionCapabilityAdapters {
             "browser_tabs", "browser_upload", "browser_close"
         ),
         Backend.DIAGNOSTICS to setOf("self_diagnose", "repair_apply"),
-        Backend.MCP to setOf("mcp_status", "mcp_list_tools", "mcp_call", "mcp_list_resources", "mcp_read_resource", "mcp_list_prompts", "mcp_get_prompt"),
+        Backend.MCP to setOf("mcp_status", "mcp_list_tools", "mcp_call", "mcp_list_resources", "mcp_read_resource", "mcp_list_prompts", "mcp_get_prompt", "mcp_connect", "mcp_disconnect"),
         Backend.DEVICE to setOf(
             "lookup_app", "open_app", "system_intent", "open_deep_link", "whatsapp_compose", "read_notifications",
             "media_status", "media_control", "play_media", "chrome_search", "resolve_contact",
@@ -43,22 +43,22 @@ internal object OrionCapabilityAdapters {
         ),
         Backend.SKILLS to setOf("skills_list"),
         Backend.INTEGRATIONS to setOf("integration_status", "service_status", "connect_service",
-            "github_account_read", "gmail_list_messages", "social", "google", "notion", "vault_list", "vault_request", "vault_get", "capability_note"),
+            "github_account_read", "gmail_list_messages", "social", "google", "notion", "vault_list", "vault_request", "vault_get", "vault_send", "capability_note"),
         Backend.COMMUNICATION to setOf("telegram_status", "telegram_inbox", "telegram_send", "dial", "sms", "notification_action"),
-        Backend.MEMORY to setOf("remember", "update_memory", "forget", "recall", "discussion_search", "decision_history", "record_decision", "knowledge_search",
+        Backend.MEMORY to setOf("remember", "update_memory", "forget", "recall", "discussion_search", "chat_list", "chat_read", "decision_history", "record_decision", "knowledge_search",
             "graph_link", "graph_query", "self_review", "undo_last", "undo_status"),
         Backend.TASKS to setOf("agent_jobs", "agent_cancel", "agent_reassign", "ask_agent", "queue_agent", "specialist_job_status", "create_agent", "task_list", "task_add", "task_update",
             "task_delete", "complete_objective", "ask_user", "morning_brief", "standing_order",
-            "goal_add", "goal_list", "goal_remove", "goal_toggle",
+            "goal_add", "goal_list", "goal_remove", "goal_toggle", "intent", "policy", "app_setting",
             "proactive_check", "proactive_status", "followup_add", "followup_list", "followup_done", "quiet_period_set"),
         Backend.RESEARCH to setOf("web_search", "live_news", "live_web_search", "fetch_url", "research_web",
             "weather", "github_public", "github_search_repositories", "bybit_public_ticker", "live_sports"),
-        Backend.UTILITIES to setOf("settings", "alarm", "timer", "volume", "flashlight", "copy", "clipboard_read", "self_edit", "brain", "mesh", "a2a", "plugin", "web_api", "fact_add", "fact_query", "fact_forget", "show_file", "present_chart", "call_status", "call_place", "call_answer", "call_end",
+        Backend.UTILITIES to setOf("settings", "alarm", "timer", "volume", "flashlight", "copy", "clipboard_read", "self_edit", "brain", "mesh", "a2a", "vps", "build_kit", "build_state", "character", "hub", "plugin", "web_api", "fact_add", "fact_query", "fact_forget", "show_file", "present_chart", "render_ui", "capture_page", "call_status", "call_place", "call_answer", "call_end",
             "battery", "time", "wait", "device_info", "device_location"),
         Backend.TRADING_READONLY to setOf("trade_history_summary"),
         Backend.TRADING_DESK to setOf("trading_calendar", "trading_sessions", "trade_risk_check", "setup_scan", "strategy_backtest", "market_forecast", "market_conditions", "strategy_list", "strategy_save", "strategy_record_result", "paper_trade", "trading_kill_switch", "positions_monitor", "bybit_sync", "habit_report", "crypto_derivatives", "memecoin_check", "memecoin_watch", "wallet_check", "wallet_watch", "chain_overview"),
         Backend.GAMING to setOf("gaming_session_summary", "gaming_session_note_add", "gaming_focus_preset"),
-        Backend.RUNTIME_STATE to setOf("model_decision_log", "model_decision_search", "model_status", "model_offline_mode", "soul_state", "capability_search", "capability_load"),
+        Backend.RUNTIME_STATE to setOf("model_decision_log", "model_decision_search", "model_status", "model_offline_mode", "soul_state", "capability_search", "capability_load", "capability_run"),
         Backend.DEV to setOf(
             "dev_understand", "dev_read", "dev_write", "dev_python", "dev_shell", "dev_plan", "dev_summary",
             "macro_save", "macro_run", "macro_list", "macro_delete"

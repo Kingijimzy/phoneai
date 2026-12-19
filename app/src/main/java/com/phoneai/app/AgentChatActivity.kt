@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Base64
 import android.view.Gravity
+import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
@@ -24,6 +25,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** Last turns per agent, kept on the phone. */
 internal object AgentChatStore {
@@ -31,13 +35,16 @@ internal object AgentChatStore {
 
     fun load(c: Context, id: String): MutableList<AgentRunner.Turn> = try {
         val a = JSONArray(file(c, id).readText())
-        (0 until a.length()).map { val o = a.getJSONObject(it); AgentRunner.Turn(o.getString("role"), o.getString("text")) }.toMutableList()
+        (0 until a.length()).map {
+            val o = a.getJSONObject(it)
+            AgentRunner.Turn(o.getString("role"), o.getString("text"), o.optLong("at", 0L))
+        }.toMutableList()
     } catch (_: Exception) { mutableListOf() }
 
     fun save(c: Context, id: String, turns: List<AgentRunner.Turn>) {
         try {
             val a = JSONArray()
-            turns.takeLast(40).forEach { a.put(JSONObject().put("role", it.role).put("text", it.text)) }
+            turns.takeLast(40).forEach { a.put(JSONObject().put("role", it.role).put("text", it.text).put("at", it.at)) }
             file(c, id).writeText(a.toString())
         } catch (_: Exception) { }
     }
@@ -107,10 +114,15 @@ class AgentChatActivity : Activity() {
     }
 
     private fun actionPill(label: String, click: () -> Unit) = TextView(this).apply {
-        text = label; textSize = 12f; setTextColor(Theme.TEXT); gravity = Gravity.CENTER; maxLines = 1
+        text = label; textSize = Console.SIZE_META; setTextColor(Theme.TEXT); gravity = Gravity.CENTER; maxLines = 1
+        typeface = Console.mono()
         ellipsize = android.text.TextUtils.TruncateAt.END
         setPadding(dp(12), dp(8), dp(12), dp(8))
-        background = GradientDrawable().apply { setColor(Theme.PANEL2); cornerRadius = dp(16).toFloat() }
+        background = GradientDrawable().apply {
+            setColor(Theme.PANEL2)
+            cornerRadius = dp(Console.CORNER_DP).toFloat()
+            setStroke(Console.HAIRLINE_PX, Theme.LINE)
+        }
         setOnClickListener { click() }
         Motion.pressFeedback(this)
     }
@@ -121,10 +133,15 @@ class AgentChatActivity : Activity() {
         parts.forEach { p ->
             val danger = p.contains("REAL") || p.contains("KILL")
             row.addView(TextView(this).apply {
-                text = p; textSize = 11f; maxLines = 1
+                text = p; textSize = Console.SIZE_LABEL; maxLines = 1
+                typeface = Console.mono()
                 setTextColor(if (danger) Theme.DANGER else Theme.MUTED)
                 setPadding(dp(10), dp(4), dp(10), dp(4))
-                background = GradientDrawable().apply { setColor(Theme.BG); cornerRadius = dp(12).toFloat(); setStroke(dp(1), if (danger) Theme.DANGER else Theme.LINE) }
+                background = GradientDrawable().apply {
+                    setColor(Theme.BG)
+                    cornerRadius = dp(Console.CORNER_DP).toFloat()
+                    setStroke(Console.HAIRLINE_PX, if (danger) Theme.DANGER else Theme.LINE)
+                }
                 setOnClickListener { startActivity(TradingDeskActivity.intent(this@AgentChatActivity)) }
             }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
         }
@@ -171,11 +188,11 @@ class AgentChatActivity : Activity() {
         val journal = TradeHistoryStore.all(this).size
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(4)) }
         col.addView(TextView(this).apply {
-            textSize = 14f; setTextColor(Theme.TEXT)
+            textSize = Console.SIZE_BODY; setTextColor(Theme.TEXT)
             text = "Learned notes: $notes\nPlaybook: $plays strateg${if (plays == 1) "y" else "ies"}\nTrade journal: $journal trades\nThis chat: ${turns.size} messages"
         })
         col.addView(TextView(this).apply {
-            textSize = 12f; setTextColor(Theme.MUTED); setPadding(0, dp(8), 0, dp(10))
+            textSize = Console.SIZE_META; setTextColor(Theme.MUTED); setPadding(0, dp(8), 0, dp(10))
             text = "The backup is one JSON file with your playbook, practice account, watchlists, journal and learned notes. It never contains API keys or tokens."
         })
         lateinit var dlg: AlertDialog
@@ -339,7 +356,7 @@ class AgentChatActivity : Activity() {
             "talk" -> toggleHandsFree()
             "mic" -> micTap()
             "wake" -> toggleWake()
-            "caps" -> messages.addView(MessageCards.rows(this, ChatKinds.Kind.GUIDE, "What I can do", DeskCapabilities.items.map { MessageCards.Row("\u2022", Theme.CYAN, it.name, it.does) }), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            "caps" -> messages.addView(MessageCards.rows(this, ChatKinds.Kind.GUIDE, "What I can do", DeskCapabilities.items.map { MessageCards.Row("\u2022", Theme.SILVER, it.name, it.does) }), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             "tour" -> addCardBubble(ChatKinds.Kind.GUIDE, Markdown.render(MarkdownTables.flatten(DeskTour.text)))
             "ai" -> aiDialog()
             "memory" -> memoryDialog()
@@ -368,11 +385,13 @@ class AgentChatActivity : Activity() {
     }
 
     private fun stripChip(label: String, accent: Boolean, click: (android.view.View) -> Unit) = TextView(this).apply {
-        text = label; textSize = 13f; gravity = Gravity.CENTER
+        text = label; textSize = Console.SIZE_META; gravity = Gravity.CENTER
+        typeface = Console.mono()
         setTextColor(if (accent) Theme.ON_ACCENT else Theme.TEXT)
         background = GradientDrawable().apply {
-            cornerRadius = dp(18).toFloat()
-            if (accent) setColor(Theme.CYAN) else { setColor(Theme.PANEL); setStroke(dp(1), Theme.LINE) }
+            cornerRadius = dp(Console.CORNER_DP).toFloat()
+            setStroke(Console.HAIRLINE_PX, if (accent) Theme.SILVER else Theme.LINE)
+            if (accent) setColor(Theme.SILVER) else { setColor(Theme.PANEL); setStroke(dp(1), Theme.LINE) }
         }
         setPadding(dp(14), 0, dp(14), 0)
         setOnClickListener { click(this) }
@@ -449,13 +468,28 @@ class AgentChatActivity : Activity() {
 
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18), statusBarPad(), dp(14), dp(8)) }
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        titles.addView(TextView(this).apply { text = agent.name; textSize = 20f; setTextColor(Theme.TEXT); typeface = Typeface.DEFAULT_BOLD })
+        titles.addView(TextView(this).apply {
+            text = agent.name
+            textSize = Console.SIZE_HEADER
+            setTextColor(Theme.TEXT)
+            typeface = Typeface.create(Console.mono(), Typeface.BOLD)
+            letterSpacing = 0.02f
+        })
         if (agent.id == "coach") {
-            val sub = TextView(this).apply { textSize = 12f; setOnClickListener { aiDialog() } }
+            val sub = TextView(this).apply {
+                textSize = Console.SIZE_META
+                typeface = Console.mono()
+                setOnClickListener { aiDialog() }
+            }
             aiChip = sub
             titles.addView(sub)
             updateAiChip()
-        } else titles.addView(TextView(this).apply { text = agent.tagline; textSize = 12f; setTextColor(Theme.MUTED) })
+        } else titles.addView(TextView(this).apply {
+            text = agent.tagline
+            textSize = Console.SIZE_META
+            setTextColor(Theme.MUTED)
+            typeface = Console.mono()
+        })
         header.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
         if (agent.id == "coach") {
             val more = IconButtonView(this, IconButtonView.Glyph.MORE, false, true)
@@ -479,7 +513,11 @@ class AgentChatActivity : Activity() {
         if (agent.id == "coach") {
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = GradientDrawable().apply { setColor(Theme.PANEL); cornerRadius = dp(22).toFloat(); setStroke(dp(1), Theme.LINE) }
+                background = GradientDrawable().apply {
+                    setColor(Theme.PANEL)
+                    cornerRadius = dp(Console.CORNER_DP).toFloat()
+                    setStroke(Console.HAIRLINE_PX, Theme.LINE)
+                }
                 clipToOutline = true
             }
             val holoView = HologramView(this).apply { visibility = android.view.View.GONE; setOnClickListener { applyLook((look + 1) % LOOKS) } }
@@ -496,8 +534,19 @@ class AgentChatActivity : Activity() {
             holder.addView(orbView, android.widget.FrameLayout.LayoutParams(-1, -1))
             top.addView(holder, LinearLayout.LayoutParams(dp(72), dp(72)))
             val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0) }
-            pnlText = TextView(this).apply { textSize = 17f; setTextColor(Theme.TEXT); typeface = Typeface.DEFAULT_BOLD; text = TradingDesk.quickStrip(this@AgentChatActivity) }
-            moodText = TextView(this).apply { textSize = 12f; setTextColor(Theme.MUTED); setPadding(0, dp(3), 0, dp(6)); text = "Checking your desk…" }
+            pnlText = TextView(this).apply {
+                textSize = Console.SIZE_HEADER
+                setTextColor(Theme.TEXT)
+                typeface = Typeface.create(Console.mono(), Typeface.BOLD)
+                text = TradingDesk.quickStrip(this@AgentChatActivity)
+            }
+            moodText = TextView(this).apply {
+                textSize = Console.SIZE_META
+                setTextColor(Theme.MUTED)
+                typeface = Console.mono()
+                setPadding(0, dp(3), 0, dp(6))
+                text = "Checking your desk…"
+            }
             col.addView(pnlText); col.addView(moodText)
             val pills = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             pillRow = pills
@@ -512,11 +561,20 @@ class AgentChatActivity : Activity() {
         scroll = ScrollView(this)
         messages = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(6), dp(14), dp(14)) }
         scroll.addView(messages, -1, -2)
+        watchScrollPosition()
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
         attachLabel = TextView(this).apply {
-            textSize = 12f; setTextColor(Theme.TEXT); setPadding(dp(14), dp(6), dp(14), dp(6)); visibility = android.view.View.GONE
-            background = GradientDrawable().apply { setColor(Theme.PANEL2); cornerRadius = dp(14).toFloat() }
+            textSize = Console.SIZE_META
+            setTextColor(Theme.TEXT)
+            typeface = Console.mono()
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            visibility = android.view.View.GONE
+            background = GradientDrawable().apply {
+                setColor(Theme.PANEL2)
+                cornerRadius = dp(Console.CORNER_DP).toFloat()
+                setStroke(Console.HAIRLINE_PX, Theme.LINE)
+            }
         }
         root.addView(attachLabel, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(14), dp(4), dp(14), 0) })
 
@@ -537,7 +595,7 @@ class AgentChatActivity : Activity() {
         setContentView(root)
 
         turns.addAll(AgentChatStore.load(this, agent.id))
-        if (turns.isEmpty()) greet() else turns.forEach { addBubble(it.role == "user", it.text) }
+        if (turns.isEmpty()) greet() else turns.forEach { addBubble(it.role == "user", it.text, it.at) }
     }
 
     override fun onResume() {
@@ -597,9 +655,14 @@ class AgentChatActivity : Activity() {
     private fun quick(message: String) { input.setText(message); send() }
 
     private fun smallButton(label: String, click: () -> Unit) = Button(this).apply {
-        text = label; isAllCaps = false; textSize = 13f; minWidth = 0; minimumWidth = 0
+        text = label; isAllCaps = false; textSize = Console.SIZE_BODY; minWidth = 0; minimumWidth = 0
         setTextColor(Theme.TEXT)
-        background = GradientDrawable().apply { setColor(Theme.PANEL2); cornerRadius = dp(18).toFloat() }
+        typeface = Console.mono()
+        background = GradientDrawable().apply {
+            setColor(Theme.PANEL2)
+            cornerRadius = dp(Console.CORNER_DP).toFloat()
+            setStroke(Console.HAIRLINE_PX, Theme.LINE)
+        }
         setPadding(dp(14), 0, dp(14), 0)
         setOnClickListener { click() }
         Motion.pressFeedback(this)
@@ -616,54 +679,184 @@ class AgentChatActivity : Activity() {
         addBubble(false, hello)
     }
 
-    private fun addBubble(user: Boolean, text: String): TextView {
-        val bubble = TextView(this).apply {
-            this.text = if (user) text else Markdown.render(MarkdownTables.flatten(text)); textSize = 14.5f
+    /**
+     * One transcript line.
+     *
+     * A mark in a fixed gutter, then the text. No bubble: a bubble needs a fill, and the only fills dark
+     * enough for this palette sit within 1.1:1 of the background, so every reply was a dark box on a
+     * dark box. On the console the text is the surface, at full contrast, and the gutter — not a
+     * coloured pill — is what says who is speaking.
+     */
+    private fun addBubble(user: Boolean, text: String, at: Long = System.currentTimeMillis()): TextView {
+        dayRuleFor(at, lastTurnAt)?.let { label -> addDayRule(label) }
+        if (at > 0L) lastTurnAt = at
+        val body = TextView(this).apply {
+            this.text = if (user) text else Markdown.render(MarkdownTables.flatten(text))
             if (!user) movementMethod = LinkMovementMethod.getInstance()
-            setTextColor(if (user) Theme.ON_ACCENT else Theme.TEXT)
+            textSize = Console.SIZE_BODY
+            setTextColor(Theme.TEXT)
+            typeface = Console.mono()
+            setLineSpacing(Console.LINE_SPACING_EXTRA, Console.LINE_SPACING_MULT)
             setTextIsSelectable(true)
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = GradientDrawable().apply { setColor(if (user) Theme.CYAN else Theme.PANEL); cornerRadius = dp(18).toFloat() }
         }
-        val lp = LinearLayout.LayoutParams(-2, -2).apply {
-            topMargin = dp(8); gravity = if (user) Gravity.END else Gravity.START
-            if (user) marginStart = dp(48) else marginEnd = dp(48)
+        // A failed result keeps the assistant's column but not its mark: "error:" at the head of a reply is
+        // the one line a reader needs to find while scrolling, so it gets a mark of its own.
+        val failed = !user && text.trimStart().startsWith("error", ignoreCase = true)
+        // A terminal marks what was typed, not what was printed: the prompt is the only speaker signal a
+        // transcript needs, and a mark on every line would just be noise in a column read top to bottom.
+        val mark = when {
+            user -> Console.MARK_USER
+            failed -> Console.MARK_ERROR
+            else -> ""
         }
-        messages.addView(bubble, lp)
-        Motion.enter(bubble)
-        scroll.post { scroll.fullScroll(android.view.View.FOCUS_DOWN) }
-        return bubble
+        val markColor = when {
+            user -> Theme.SILVER
+            failed -> Theme.DANGER
+            else -> Theme.MUTED
+        }
+        messages.addView(consoleLine(mark, markColor, body), LinearLayout.LayoutParams(-1, -2))
+        Motion.enter(body)
+        autoScroll()
+        return body
+    }
+
+    /** A mark in the gutter beside arbitrary content. */
+    private fun consoleLine(mark: String, markColor: Int, content: View): LinearLayout {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(7), 0, dp(7)) }
+        row.addView(TextView(this).apply {
+            text = mark
+            textSize = Console.SIZE_BODY
+            setTextColor(markColor)
+            typeface = Typeface.create(Console.mono(), Typeface.BOLD)
+        }, LinearLayout.LayoutParams(dp(Console.GUTTER_DP), -2))
+        row.addView(content, LinearLayout.LayoutParams(0, -2, 1f))
+        return row
+    }
+
+    /**
+     * A day rule: the date in the gutter, a hairline to the margin.
+     *
+     * Timestamps alone ("21:04") cannot tell a message from this morning apart from one sent yesterday,
+     * which is exactly the question someone scrolling back is asking.
+     */
+    private fun addDayRule(label: String) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(14), 0, dp(6))
+        }
+        row.addView(TextView(this).apply {
+            text = label
+            textSize = Console.SIZE_LABEL
+            setTextColor(Theme.MUTED)
+            typeface = Console.mono()
+            letterSpacing = 0.12f
+        })
+        row.addView(View(this).apply { setBackgroundColor(Theme.LINE) },
+            LinearLayout.LayoutParams(0, Console.HAIRLINE_PX, 1f).apply { marginStart = dp(10) })
+        messages.addView(row, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    /** The day key a turn belongs to, or null when the turn has no recorded time. */
+    private fun dayKey(at: Long): String? {
+        if (at <= 0L) return null
+        return SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(at))
+    }
+
+    /** The day key to print for a turn, or null when the previous turn is from the same day. */
+    private fun dayRuleFor(at: Long, previous: Long?): String? {
+        val key = dayKey(at) ?: return null
+        if (previous != null && dayKey(previous) == key) return null
+        val today = dayKey(System.currentTimeMillis())
+        val yesterday = dayKey(System.currentTimeMillis() - 86_400_000L)
+        return when (key) {
+            today -> "TODAY"
+            yesterday -> "YESTERDAY"
+            else -> key.uppercase()
+        }
+    }
+
+    /**
+     * Follow the newest line only when the reader is already at the bottom.
+     *
+     * Scrolling up to read an earlier answer and being yanked back down on the next token is the
+     * behaviour that makes a chat feel like it is fighting you. If the reader has deliberately scrolled
+     * away, the transcript stays where they put it.
+     */
+    private fun autoScroll() {
+        if (!following) return
+        scroll.post {
+            if (uiUnavailable() || !following) return@post
+            scroll.fullScroll(android.view.View.FOCUS_DOWN)
+        }
+    }
+
+    /** True while the view is parked at the bottom; false once the reader scrolls up. */
+    private var following = true
+
+    /** The time of the last transcript line, so a day rule is printed only when the day actually changes. */
+    private var lastTurnAt: Long? = null
+
+    private fun watchScrollPosition() {
+        scroll.setOnScrollChangeListener { _, _, _, _, _ ->
+            val child = scroll.getChildAt(0) ?: return@setOnScrollChangeListener
+            val distanceFromBottom = child.bottom - (scroll.height + scroll.scrollY)
+            following = distanceFromBottom <= dp(48)
+        }
     }
 
     /** A typed assistant card (accent edge, kind label, time). The body is returned so replies can fill it in. */
     private fun addCardBubble(kind: ChatKinds.Kind, text: CharSequence): TextView {
         val (card, body) = MessageCards.typed(this, kind, text)
-        messages.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        messages.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         Motion.enter(card)
-        scroll.post { scroll.fullScroll(android.view.View.FOCUS_DOWN) }
+        autoScroll()
         return body
     }
 
     /** The setup check as a checklist card. */
     private fun addSetupCard(items: List<DeskHealth.Item>) {
         val rows = items.map {
-            val c = when (it.level) { DeskHealth.Level.OK -> 0xFF4CD08A.toInt(); DeskHealth.Level.TODO -> 0xFFFFC857.toInt(); DeskHealth.Level.OFF -> Theme.MUTED; DeskHealth.Level.WARN -> Theme.DANGER }
+            val c = when (it.level) {
+                DeskHealth.Level.OK -> Theme.OK
+                DeskHealth.Level.TODO -> Theme.WARN
+                DeskHealth.Level.OFF -> Theme.MUTED
+                DeskHealth.Level.WARN -> Theme.DANGER
+            }
             MessageCards.Row(DeskHealth.mark(it.level), c, it.name, it.detail)
         }
         messages.addView(MessageCards.rows(this, ChatKinds.Kind.SETUP, "Setup check \u00B7 " + DeskHealth.summary(items), rows), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        scroll.post { scroll.fullScroll(android.view.View.FOCUS_DOWN) }
+        autoScroll()
     }
 
     /** A proposal only. Nothing is sent to Bybit until the user taps Place and confirms the final risk summary. */
     private fun addTradeCard(t: TradeProposals.Trade) {
         val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = GradientDrawable().apply { setColor(Theme.PANEL2); cornerRadius = dp(16).toFloat(); setStroke(dp(1), Theme.CYAN) }
+            orientation = LinearLayout.VERTICAL
+            // Gutter on the transcript column, as in every other console block.
+            setPadding(0, dp(10), dp(12), dp(12))
+            background = GradientDrawable().apply {
+                setColor(Theme.PANEL)
+                cornerRadius = dp(Console.CORNER_DP).toFloat()
+                setStroke(Console.HAIRLINE_PX, Theme.LINE)
+            }
         }
-        card.addView(TextView(this).apply { text = "TRADE PROPOSAL · " + Bybit.modeText(this@AgentChatActivity); textSize = 11f; setTextColor(Theme.CYAN); typeface = Typeface.DEFAULT_BOLD })
-        card.addView(TextView(this).apply { text = t.summary() + (if (t.note.isNotBlank()) "\n" + t.note else ""); textSize = 14f; setTextColor(Theme.TEXT); setPadding(0, dp(4), 0, dp(8)) })
+        card.addView(RuleRow.heading(this, "TRADE PROPOSAL · " + Bybit.modeText(this@AgentChatActivity), Theme.SILVER, Console.MARK_TOOL))
+        card.addView(View(this).apply { setBackgroundColor(Theme.LINE) }, LinearLayout.LayoutParams(-1, Console.HAIRLINE_PX))
+        card.addView(TextView(this).apply {
+            text = t.summary() + (if (t.note.isNotBlank()) "\n" + t.note else "")
+            textSize = Console.SIZE_BODY
+            setTextColor(Theme.TEXT)
+            typeface = Console.mono()
+            setLineSpacing(Console.LINE_SPACING_EXTRA, Console.LINE_SPACING_MULT)
+            setPadding(dp(Console.GUTTER_DP), dp(8), 0, dp(8))
+        })
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val status = TextView(this).apply { textSize = 13f; setTextColor(Theme.MUTED); visibility = android.view.View.GONE }
+        val status = TextView(this).apply {
+            textSize = Console.SIZE_META
+            setTextColor(Theme.MUTED)
+            typeface = Console.mono()
+            visibility = android.view.View.GONE
+        }
         row.addView(smallButton("Place order") {
             status.visibility = android.view.View.VISIBLE; status.text = "Checking limits…"
             Thread {
@@ -681,8 +874,8 @@ class AgentChatActivity : Activity() {
                 if (result.startsWith("Order placed")) AgentLessons.addTagged(this, "coach", "trade", result.take(200))
                 postUiIfAlive { status.text = result }
             }.start()
-        }, LinearLayout.LayoutParams(-2, dp(38)).apply { marginEnd = dp(8) })
-        row.addView(smallButton("Dismiss") { messages.removeView(card) }, LinearLayout.LayoutParams(-2, dp(38)))
+        }, LinearLayout.LayoutParams(-2, dp(Console.TOUCH_MIN_DP)).apply { marginEnd = dp(8) })
+        row.addView(smallButton("Dismiss") { messages.removeView(card) }, LinearLayout.LayoutParams(-2, dp(Console.TOUCH_MIN_DP)))
         card.addView(row)
         card.addView(status)
         messages.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
@@ -691,12 +884,31 @@ class AgentChatActivity : Activity() {
 
     private fun deskCard(title: String, body: String): Pair<LinearLayout, TextView> {
         val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = GradientDrawable().apply { setColor(Theme.PANEL2); cornerRadius = dp(16).toFloat(); setStroke(dp(1), Theme.CYAN) }
+            orientation = LinearLayout.VERTICAL
+            // Same rule as the console blocks: gutter starts on the transcript column.
+            setPadding(0, dp(8), dp(12), dp(12))
+            background = GradientDrawable().apply {
+                setColor(Theme.PANEL)
+                cornerRadius = dp(Console.CORNER_DP).toFloat()
+                setStroke(Console.HAIRLINE_PX, Theme.LINE)
+            }
         }
-        card.addView(TextView(this).apply { text = title; textSize = 11f; setTextColor(Theme.CYAN); typeface = Typeface.DEFAULT_BOLD })
-        card.addView(TextView(this).apply { text = body; textSize = 14f; setTextColor(Theme.TEXT); setPadding(0, dp(4), 0, dp(8)) })
-        val status = TextView(this).apply { textSize = 13f; setTextColor(Theme.MUTED); visibility = android.view.View.GONE }
+        card.addView(RuleRow.heading(this, title, Theme.SILVER, Console.MARK_TOOL))
+        card.addView(View(this).apply { setBackgroundColor(Theme.LINE) }, LinearLayout.LayoutParams(-1, Console.HAIRLINE_PX))
+        card.addView(TextView(this).apply {
+            text = body
+            textSize = Console.SIZE_BODY
+            setTextColor(Theme.TEXT)
+            typeface = Console.mono()
+            setLineSpacing(Console.LINE_SPACING_EXTRA, Console.LINE_SPACING_MULT)
+            setPadding(dp(Console.GUTTER_DP), dp(8), 0, dp(8))
+        })
+        val status = TextView(this).apply {
+            textSize = Console.SIZE_META
+            setTextColor(Theme.MUTED)
+            typeface = Console.mono()
+            visibility = android.view.View.GONE
+        }
         return card to status
     }
 
@@ -706,12 +918,12 @@ class AgentChatActivity : Activity() {
                 "${st.setupTypes.ifEmpty { listOf("any setup") }.joinToString(", ")} · min R:R ${st.minRewardToRisk}" + (if (st.notes.isNotBlank()) "\n${st.notes}" else ""))
         fun say(t: String) { status.visibility = android.view.View.VISIBLE; status.text = t }
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(smallButton("Accept") { TradingDesk.accept(this, st); say("Added to your playbook. I will track results and watch for matches.") }, LinearLayout.LayoutParams(-2, dp(38)).apply { marginEnd = dp(8) })
+        row.addView(smallButton("Accept") { TradingDesk.accept(this, st); say("Added to your playbook. I will track results and watch for matches.") }, LinearLayout.LayoutParams(-2, dp(Console.TOUCH_MIN_DP)).apply { marginEnd = dp(8) })
         row.addView(smallButton("Accept & match") {
             TradingDesk.accept(this, st); say("Added. Matching now…")
             Thread { val r = try { TradingDesk.scan(this, st.instruments.ifEmpty { TradingDesk.followSymbols(this) }) } catch (e: Exception) { "Match failed: " + (e.message ?: "") }; postUiIfAlive { say(r) } }.start()
-        }, LinearLayout.LayoutParams(-2, dp(38)).apply { marginEnd = dp(8) })
-        row.addView(smallButton("Dismiss") { TradingDesk.dismissPending(this, st.name); messages.removeView(card) }, LinearLayout.LayoutParams(-2, dp(38)))
+        }, LinearLayout.LayoutParams(-2, dp(Console.TOUCH_MIN_DP)).apply { marginEnd = dp(8) })
+        row.addView(smallButton("Dismiss") { TradingDesk.dismissPending(this, st.name); messages.removeView(card) }, LinearLayout.LayoutParams(-2, dp(Console.TOUCH_MIN_DP)))
         card.addView(row); card.addView(status)
         messages.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         Motion.enter(card)
@@ -730,7 +942,7 @@ class AgentChatActivity : Activity() {
                 val r = TradingDesk.run(this, "paper_trade", args)
                 postUiIfAlive { say(r) }
             }.start()
-        }, LinearLayout.LayoutParams(-2, dp(38)).apply { marginEnd = dp(8) })
+        }, LinearLayout.LayoutParams(-2, dp(Console.TOUCH_MIN_DP)).apply { marginEnd = dp(8) })
         if (DerivDesk.hasToken(this) && DerivProtocol.symbolFor(p.symbol) != null) {
             row.addView(smallButton("Send to Deriv") {
                 say("Checking limits…")
@@ -748,9 +960,9 @@ class AgentChatActivity : Activity() {
                     }
                     runOnUiThread { say(r) }
                 }.start()
-            }, LinearLayout.LayoutParams(-2, dp(38)).apply { marginEnd = dp(8) })
+            }, LinearLayout.LayoutParams(-2, dp(Console.TOUCH_MIN_DP)).apply { marginEnd = dp(8) })
         }
-        row.addView(smallButton("Dismiss") { messages.removeView(card) }, LinearLayout.LayoutParams(-2, dp(38)))
+        row.addView(smallButton("Dismiss") { messages.removeView(card) }, LinearLayout.LayoutParams(-2, dp(Console.TOUCH_MIN_DP)))
         card.addView(row); card.addView(status)
         messages.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         Motion.enter(card)
@@ -810,7 +1022,7 @@ class AgentChatActivity : Activity() {
      */
     private fun coderNotice(message: String) {
         addBubble(false, message)
-        turns.add(AgentRunner.Turn("assistant", message))
+        record("assistant", message)
         AgentChatStore.save(this, agent.id, turns)
     }
 
@@ -844,10 +1056,10 @@ class AgentChatActivity : Activity() {
             runOnUiThread {
                 val shown = if (result.startsWith("error", true)) "Execution failed; no success is claimed.\n$result" else "Execution result:\n$result"
                 waiting.text = Markdown.render(MarkdownTables.flatten(shown))
-                turns.add(AgentRunner.Turn("assistant", shown))
+                record("assistant", shown)
                 AgentChatStore.save(this, agent.id, turns)
                 busy = false
-                scroll.post { scroll.fullScroll(android.view.View.FOCUS_DOWN) }
+                autoScroll()
             }
         }.start()
     }
@@ -864,6 +1076,9 @@ class AgentChatActivity : Activity() {
         }.start()
     }
 
+    /** Append a turn with the moment it happened, so the transcript can rule off a new day. */
+    private fun record(role: String, text: String) = turns.add(AgentRunner.Turn(role, text, System.currentTimeMillis()))
+
     private fun send() {
         if (busy) return
         val text = input.text.toString().trim()
@@ -877,7 +1092,7 @@ class AgentChatActivity : Activity() {
             input.setText("")
             (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(input.windowToken, 0)
             addBubble(true, text)
-            turns.add(AgentRunner.Turn("user", text))
+            record("user", text)
             AgentChatStore.save(this, agent.id, turns)
             if (code != null) runPreviousPython(code)
             else coderNotice("I couldn't find a Python code block in my previous reply, so I haven't run anything. Ask me to write or correct the code first.")
@@ -888,14 +1103,14 @@ class AgentChatActivity : Activity() {
             input.setText("")
             (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(input.windowToken, 0)
             addBubble(true, text)
-            turns.add(AgentRunner.Turn("user", text))
+            record("user", text)
             val waiting = addBubble(false, "Handing this request to Orion's shared tool executor…")
             busy = true
             AgentChatStore.save(this, agent.id, turns)
             if (service == null) {
                 val message = "I can't run this request from the specialist chat because Orion's accessibility service is not connected. Enable Orion's service and try again. No action was performed."
                 transitionReply(waiting, message)
-                turns.add(AgentRunner.Turn("assistant", message))
+                record("assistant", message)
                 AgentChatStore.save(this, agent.id, turns)
                 busy = false
                 return
@@ -904,15 +1119,17 @@ class AgentChatActivity : Activity() {
                 val shownResult = result.ifBlank { "The tool executor returned no final response. Check Orion's task transcript." }
                 runOnUiThread {
                     if (uiUnavailable()) {
-                        val recovered = turns.toMutableList().apply { add(AgentRunner.Turn("assistant", shownResult)) }
+                        val recovered = turns.toMutableList().apply {
+                            add(AgentRunner.Turn("assistant", shownResult, System.currentTimeMillis()))
+                        }
                         AgentChatStore.save(applicationContext, agent.id, recovered)
                         return@runOnUiThread
                     }
                     transitionReply(waiting, shownResult)
-                    turns.add(AgentRunner.Turn("assistant", shownResult))
+                    record("assistant", shownResult)
                     AgentChatStore.save(this, agent.id, turns)
                     busy = false
-                    scroll.post { scroll.fullScroll(android.view.View.FOCUS_DOWN) }
+                    autoScroll()
                 }
             }
             return
@@ -958,11 +1175,11 @@ class AgentChatActivity : Activity() {
                 else if (handsFree && resumed) ticker.postDelayed({ if (handsFree && resumed && !busy) micTap() }, 600L)
                 else ticker.postDelayed({ startWake() }, 1500L)
                 // The image is not stored in history; only the text turn is.
-                turns.add(AgentRunner.Turn("user", shown.trim()))
-                turns.add(AgentRunner.Turn("assistant", reply.ifBlank { "No answer came back." }))
+                record("user", shown.trim())
+                record("assistant", reply.ifBlank { "No answer came back." })
                 AgentChatStore.save(this, agent.id, turns)
                 busy = false
-                scroll.post { scroll.fullScroll(android.view.View.FOCUS_DOWN) }
+                autoScroll()
             }
         }.start()
     }

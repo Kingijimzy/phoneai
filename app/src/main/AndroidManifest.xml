@@ -88,6 +88,9 @@
         <activity android:name=".ModelSettingsActivity" android:exported="false" />
         <activity android:name=".VoiceSettingsActivity" android:exported="false" />
         <activity android:name=".McpSettingsActivity" android:exported="false" />
+        <activity android:name=".OrionStorageActivity" android:exported="false" />
+        <activity android:name=".OrionLibraryActivity" android:exported="false" />
+        <activity android:name=".OrionInboxActivity" android:exported="false" />
         <activity android:name=".OwnerControlCenterActivity" android:exported="false" android:excludeFromRecents="true" android:finishOnTaskLaunch="true" />
         <activity android:name=".AgentControlActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".TermuxBridgeActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
@@ -121,6 +124,8 @@
         <receiver android:name=".TaskReminderBootReceiver" android:enabled="true" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>

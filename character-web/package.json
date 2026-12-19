@@ -1,0 +1,16 @@
+{
+  "name": "orion-character",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Orion's 3D VRM character runtime (three.js + @pixiv/three-vrm). Build output goes to app/src/main/assets/orion_character/.",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=iife --target=es2019 --outfile=../app/src/main/assets/orion_character/character.js"
+  },
+  "dependencies": {
+    "@pixiv/three-vrm": "3.4.2",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2"
+  }
+}

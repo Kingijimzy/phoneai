@@ -34,13 +34,13 @@ class LiveCallVisualView(context: Context) : View(context) {
     @Volatile var style: Style = Style.ORB
         set(value) { field = value; invalidate() }
     @Volatile var mode: OrbView.Mode = OrbView.Mode.IDLE
-        set(value) { field = value; invalidate() }
+        set(value) { field = value; OrionCharacterBus.state(value); invalidate() }
     /** Real Android recognizer RMS level (0..1). */
     @Volatile var micLevel: Float = 0f
         set(value) { field = value.coerceIn(0f, 1f); invalidate() }
     /** Real RMS amplitude of a generated Piper PCM block (0..1); zero for Android TTS. */
     @Volatile var speechAmplitude: Float = 0f
-        set(value) { field = value.coerceIn(0f, 1f); invalidate() }
+        set(value) { field = value.coerceIn(0f, 1f); OrionCharacterBus.mouth(field); invalidate() }
     /** Event cue only, used for Android TTS word-range callbacks, never treated as amplitude. */
     @Volatile var wordPulse: Float = 0f
         set(value) { field = value.coerceIn(0f, 1f); invalidate() }

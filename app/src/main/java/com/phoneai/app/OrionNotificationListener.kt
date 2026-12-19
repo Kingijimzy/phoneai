@@ -79,6 +79,8 @@ class OrionNotificationListener : NotificationListenerService() {
                 recent[sbn.key] = item
                 while (recent.size > 20) recent.remove(recent.keys.first())
             }
+            // She notices a message arrive: a curious glance, never the private text.
+            runCatching { OrionCharacterBus.notice(app) }
             // Notify the live Soul session without retaining notification contents in its durable queue.
             // Notification content is held only in the bounded in-memory recent list.
             val safeEventLabel = "notification from ${app.take(60)}"

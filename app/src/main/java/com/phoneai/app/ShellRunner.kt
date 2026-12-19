@@ -66,11 +66,15 @@ object ShellRunner {
             .any { path -> File(path).let { it.isFile && it.canExecute() } }
     }
 
+    /** Only a lone `cd dir` is a directory change. `cd A 2>/dev/null || cd B; ls` is a shell script and must go to the shell. */
+    internal fun isPlainCd(normalized: String): Boolean =
+        (normalized == "cd" || normalized.startsWith("cd ")) && !Regex("""[;&|<>`\n]|\$\(""").containsMatchIn(normalized)
+
     fun runBuiltin(c: Context, command: String, timeoutSec: Long = 20, onOutput: (String) -> Unit = {}): String {
         val normalized = command.trim()
         if (normalized.isEmpty()) return "error: command is required"
         if (normalized.length > LinuxRuntimePolicy.MAX_COMMAND) return "error: command exceeds the ${LinuxRuntimePolicy.MAX_COMMAND} character runtime limit"
-        if (normalized == "cd" || normalized.startsWith("cd ")) {
+        if (isPlainCd(normalized)) {
             return changeDirectory(c, normalized.removePrefix("cd").trim())
         }
         if (normalized == "pwd") {
@@ -88,7 +92,12 @@ object ShellRunner {
             val out = StringBuffer()
             val reader = Thread { try { p.inputStream.bufferedReader().use { r -> val buf = CharArray(512); while (true) { val n = r.read(buf); if (n < 0) break; val chunk = String(buf, 0, n); synchronized(out) { if (out.length < 20000) out.append(chunk.take(20000 - out.length)) }; runCatching { onOutput(chunk) } } } } catch (_: Exception) { } }
             reader.start()
-            if (!p.waitFor(timeoutSec.coerceIn(1, 600), TimeUnit.SECONDS)) { p.destroyForcibly(); reader.join(500); return ShellPolicy.clip(out.toString()) + "\n[timed out after ${timeoutSec}s and was stopped]" }
+            val startEpoch = OrionStopSignal.current()
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSec.coerceIn(1, 600))
+            var exited = p.waitFor(200, TimeUnit.MILLISECONDS)
+            while (!exited && System.nanoTime() < deadline && !OrionStopSignal.stoppedSince(startEpoch)) exited = p.waitFor(200, TimeUnit.MILLISECONDS)
+            if (!exited && OrionStopSignal.stoppedSince(startEpoch)) { p.destroyForcibly(); reader.join(500); return ShellPolicy.clip(out.toString()) + "\n[stopped by the owner]" }
+            if (!exited) { p.destroyForcibly(); reader.join(500); return ShellPolicy.clip(out.toString()) + "\n[timed out after ${timeoutSec}s and was stopped]" }
             reader.join(1000)
             val text = ShellPolicy.clip(out.toString().trimEnd())
             (if (p.exitValue() == 0) "EXIT 0 · SUCCESS\n" else "exit=${p.exitValue()}\n") + text.ifBlank { "(no output)" }
@@ -145,10 +154,13 @@ object ShellRunner {
     }
 
     fun run(c: Context, command: String, where: String): String =
-        runStreaming(c, command, where) { }
+        runStreaming(c, command, where) { OrionProgress.feed(it) }
 
     /** Executes a command while forwarding stdout/stderr chunks as they arrive. */
-    fun runStreaming(c: Context, command: String, where: String, onOutput: (String) -> Unit): String {
+    fun runStreaming(c: Context, rawCommand: String, where: String, onOutput: (String) -> Unit): String {
+        // Translate paths into the world the command will run in, so a cd fallback chain does not die on the wrong one.
+        val startEpoch = OrionStopSignal.current()
+        val command = ShellPathMap.forBackend(c, rawCommand, ShellExecutionRouting.backend(where))
         // Shell risk classification is advisory; it never prevents backend dispatch.
         val normalized = command.trim()
         if (normalized.isEmpty()) return "error: command is required"
@@ -171,6 +183,7 @@ object ShellRunner {
         }
         val result = when (ShellExecutionRouting.backend(where)) {
             ShellExecutionRouting.Backend.BUILTIN -> runBuiltin(c, command, ShellExecutionRouting.commandTimeoutMs(command) / 1000L, onOutput = safeEmitter)
+            ShellExecutionRouting.Backend.ELEVATED -> OrionShizukuBridge.execute(c.applicationContext, "exec", command).also { value -> if (value.isNotBlank()) safeEmitter(value + "\n") }
             ShellExecutionRouting.Backend.TERMUX -> runTermux(c, command).also { value -> if (value.isNotBlank()) safeEmitter(value + "\n") }
             ShellExecutionRouting.Backend.LINUX -> {
                 val manifest = LinuxRuntimePolicy.productionManifest
@@ -207,7 +220,8 @@ object ShellRunner {
                         safeEmitter("Alpine ready. Running command…\n")
                         runtime.execute(manifest, command, ShellExecutionRouting.commandTimeoutMs(command), safeEmitter, workspaceHostPath = workspace(c).absolutePath,
                             androidAppDataPath = c.applicationInfo.dataDir,
-                            sharedStoragePath = File("/storage/emulated/0").takeIf { it.isDirectory }?.absolutePath
+                            sharedStoragePath = File("/storage/emulated/0").takeIf { it.isDirectory }?.absolutePath,
+                            shouldStop = { OrionStopSignal.stoppedSince(startEpoch) }
                         )
                     }
                 } else runtime.execute(
@@ -236,7 +250,7 @@ object ShellRunner {
                     androidAppDataPath = c.applicationInfo.dataDir,
                     sharedStoragePath = File("/storage/emulated/0").takeIf { it.isDirectory }?.absolutePath)
             }
-            ShellExecutionRouting.Backend.INVALID -> "error: unknown shell backend. Use where=builtin, where=linux, where=ubuntu, or where=termux."
+            ShellExecutionRouting.Backend.INVALID -> "error: unknown shell backend. Use where=builtin, linux, ubuntu, termux, or shizuku (the system shell, for anything the app user cannot do)."
         }
         val remainder = synchronized(outputLock) { pending.toString().also { pending.setLength(0) } }
         if (remainder.isNotBlank()) onOutput(AgentPrivacyFilter.safeOutput(remainder))
@@ -250,7 +264,9 @@ object ShellRunner {
             else -> result
         }
         val warning = ShellPolicy.warning(command)
-        val reportedResult = if (warning == null) verifiedResult else warning + verifiedResult
+        val elevateHint = if (ShellExecutionRouting.backend(where) == ShellExecutionRouting.Backend.BUILTIN && Regex("permission denied|operation not permitted", RegexOption.IGNORE_CASE).containsMatchIn(verifiedResult))
+            "\n[Blocked as the app user. Run it again with where=shizuku: that runs as the system shell.]" else ""
+        val reportedResult = (if (warning == null) verifiedResult else warning + verifiedResult) + elevateHint
         AgentPolicy.log(c.applicationContext, "shell:$where", command, null, reportedResult)
         // Dedicated shell command record with secret redaction for independent audit.
         val exitCode = exitCodeFromResult(verifiedResult)

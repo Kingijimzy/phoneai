@@ -29,7 +29,7 @@ class OrionSelfReviewTest {
         assertFalse(spoken.contains("The rest is on screen."))
     }
     @Test fun anAnswerLongerThanAnyoneWouldListenToPointsAtTheScreenForTheRest() {
-        val spoken = OrionSpeechTextPolicy.spoken((1..120).joinToString(" ") { "This is sentence number $it of a very long answer." })
+        val spoken = OrionSpeechTextPolicy.spoken((1..400).joinToString(" ") { "This is sentence number $it of a very long answer." })
         assertTrue(spoken.endsWith("The rest is on screen."))
         assertTrue(spoken.length <= OrionVoiceOutputPolicy.SPOKEN_MAX_CHARS + " The rest is on screen.".length)
     }

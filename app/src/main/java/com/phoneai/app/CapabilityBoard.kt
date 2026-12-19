@@ -131,7 +131,7 @@ internal object SoulWatch {
             val open = android.app.PendingIntent.getActivity(c, id, android.content.Intent(c, CapabilityBoardActivity::class.java), android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
             @Suppress("DEPRECATION")
             val b = if (android.os.Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(c, "orion_soul") else android.app.Notification.Builder(c)
-            nm.notify(id, b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(text).setContentIntent(open).setAutoCancel(true).build())
+            OrionInbox.notify(nm, id, b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(text).setContentIntent(open).setAutoCancel(true).build())
         } catch (_: Exception) { }
     }
 }

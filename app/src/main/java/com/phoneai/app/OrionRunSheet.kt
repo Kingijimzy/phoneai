@@ -89,7 +89,7 @@ internal fun OrionRunSheet(onClose: () -> Unit) {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var timeline by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf<Int?>(null) }   // null = follow the live step
-    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(500L) } }
+    LaunchedEffect(Unit) { while (true) { OrionVisibility.awaitForeground(); now = System.currentTimeMillis(); kotlinx.coroutines.delay(500L) } }
     val liveIndex = steps.indexOfLast { it.status == OrionRunLog.Status.RUNNING }.takeIf { it >= 0 } ?: (steps.size - 1)
     val index = (picked ?: liveIndex).coerceIn(0, (steps.size - 1).coerceAtLeast(0))
     val step = steps.getOrNull(index)
@@ -103,7 +103,7 @@ internal fun OrionRunSheet(onClose: () -> Unit) {
         AnimatedVisibility(shown, enter = slideInVertically(tween(340)) { it / 2 } + fadeIn(tween(300))) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.86f).clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(OrionUiPalette.panel)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OrionOrb(Modifier.size(40.dp), busy = metrics.active)
+                if (!OrionAppearance.character) OrionOrb(Modifier.size(40.dp), busy = metrics.active)
                 Column(Modifier.weight(1f)) {
                     Text("ORION COMPUTER", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
                     Text(OrionRunSheetText.headline(steps) + if (metrics.active) " · live" else "", color = OrionUiPalette.secondaryText, fontSize = 12.sp)

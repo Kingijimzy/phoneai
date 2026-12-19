@@ -33,7 +33,7 @@ class OrionSpokenLineTest {
 
     @Test fun cleanOnlyCutsAtASentenceBoundaryOnceAnAnswerIsReallyLong() {
         val sentence = "Here is another sentence of a long answer."
-        val t = OrionSpokenLine.clean((1..80).joinToString(" ") { sentence })
+        val t = OrionSpokenLine.clean((1..300).joinToString(" ") { sentence })
         assertTrue(t.length <= OrionVoiceOutputPolicy.SPOKEN_MAX_CHARS)
         assertTrue(t.endsWith("answer."))
     }

@@ -189,6 +189,86 @@ class AccountConnectionsActivity : Activity() {
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
 
+        addSection(root, "OPENCODE ZEN") {
+            addView(label(
+                "OpenCode's hosted models. Paste an API key from opencode.ai/auth; Orion saves it in the encrypted vault and tests it with a real model request. Usage can be metered, so Orion only calls it when Paid providers is allowed in Settings.",
+                12f, Theme.MUTED
+            ).apply { setPadding(0, dp(8), 0, dp(8)) })
+            val zenStatus = label(
+                if (Prefs.hasKey(this@AccountConnectionsActivity, "opencode-zen")) "A key is saved. Test it to confirm it works." else "No key saved",
+                12f, Theme.MUTED
+            ).apply { setPadding(0, 0, 0, dp(8)); accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE }
+            addView(zenStatus)
+            val zenKey = EditText(this@AccountConnectionsActivity).apply {
+                hint = "OpenCode Zen API key"
+                setTextColor(Theme.TEXT); setHintTextColor(Theme.MUTED); textSize = 14f; setSingleLine(true)
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                background = GradientDrawable().apply { setColor(Theme.PANEL2); cornerRadius = dp(Theme.CORNER_SMALL_DP).toFloat(); setStroke(dp(1), Theme.LINE_STRONG) }
+                setPadding(dp(12), dp(10), dp(12), dp(10)); minHeight = dp(50)
+                contentDescription = "OpenCode Zen API key"
+            }
+            addView(zenKey, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+            addView(actionButton("Save key and test model") {
+                val provider = Providers.get("opencode-zen")
+                val typed = zenKey.text.toString().trim()
+                if (typed.isNotEmpty()) {
+                    if (!Prefs.setKey(applicationContext, provider.id, typed)) { zenStatus.text = "The key could not be saved to the vault."; return@actionButton }
+                    zenKey.setText("")
+                }
+                if (!Prefs.hasKey(applicationContext, provider.id)) { zenStatus.text = "Paste a key first."; return@actionButton }
+                zenStatus.text = "Testing with a real model request…"
+                worker.execute {
+                    val model = Prefs.model(applicationContext, provider, false)
+                    val outcome = runCatching { Nim(applicationContext).testModel(provider, model, false) }
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        val problem = outcome.exceptionOrNull()?.message ?: outcome.getOrNull().orEmpty()
+                        zenStatus.text = if (problem.isBlank()) "OpenCode Zen works with $model. Pick it in the model menu to use it."
+                        else "Test did not pass: " + problem.take(220)
+                    }
+                }
+            }, LinearLayout.LayoutParams(-1, -2))
+        }
+
+        addSection(root, "VPS BUILD MACHINE (SSH)") {
+            addView(label(
+                "Orion's own build machine for APK builds, npm, Docker and browser screenshots. Enter the SSH host, user and the password, token or private key. The secret goes into the encrypted vault and is never shown again. The server's key is pinned on first use.",
+                12f, Theme.MUTED
+            ).apply { setPadding(0, dp(8), 0, dp(8)) })
+            val vpsCfg = OrionVps.config(this@AccountConnectionsActivity)
+            val vpsStatus = label(
+                if (OrionVps.isConfigured(this@AccountConnectionsActivity)) "Saved: ${vpsCfg?.user}@${vpsCfg?.host}:${vpsCfg?.port}. Test it to confirm." else "Not set up",
+                12f, Theme.MUTED
+            ).apply { setPadding(0, 0, 0, dp(8)); accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE }
+            addView(vpsStatus)
+            fun field(hintText: String, value: String, secret: Boolean, multi: Boolean = false) = EditText(this@AccountConnectionsActivity).apply {
+                hint = hintText; setText(value)
+                setTextColor(Theme.TEXT); setHintTextColor(Theme.MUTED); textSize = 14f
+                if (multi) { setSingleLine(false); minLines = 2; maxLines = 5 } else setSingleLine(true)
+                inputType = if (secret) android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    else android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+                background = GradientDrawable().apply { setColor(Theme.PANEL2); cornerRadius = dp(Theme.CORNER_SMALL_DP).toFloat(); setStroke(dp(1), Theme.LINE_STRONG) }
+                setPadding(dp(12), dp(10), dp(12), dp(10)); minHeight = dp(50)
+                contentDescription = hintText
+            }
+            val hostF = field("Host (e.g. my-vm.instabox.dev)", vpsCfg?.host.orEmpty(), false)
+            val portF = field("Port (22)", (vpsCfg?.port ?: 22).toString(), false)
+            val userF = field("User", vpsCfg?.user.orEmpty(), false)
+            val secF = field("Password, token or private key", "", true, true)
+            listOf(hostF, portF, userF, secF).forEach { addView(it, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) }) }
+            addView(actionButton("Save and test connection") {
+                val port = portF.text.toString().trim().toIntOrNull() ?: 22
+                if (hostF.text.isBlank() || userF.text.isBlank()) { vpsStatus.text = "Host and user are required."; return@actionButton }
+                if (!OrionVps.save(applicationContext, hostF.text.toString(), port, userF.text.toString(), secF.text.toString())) { vpsStatus.text = "The secret could not be saved to the vault."; return@actionButton }
+                secF.setText("")
+                vpsStatus.text = "Connecting…"
+                worker.execute {
+                    val result = OrionVps.run(applicationContext, org.json.JSONObject().put("action", "status"))
+                    runOnUiThread { if (!isFinishing && !isDestroyed) vpsStatus.text = result.take(600) }
+                }
+            }, LinearLayout.LayoutParams(-1, -2))
+        }
+
         root.addView(label(
             "Authentication stays with the provider's official sign-in flow. Account session files remain inside the app's private runtime storage; API keys are managed separately through Android Keystore. This screen never collects a password.",
             11f, Theme.MUTED
@@ -299,6 +379,11 @@ class AccountConnectionsActivity : Activity() {
         val value = antigravityCode.text.toString().trim()
         if (value.isEmpty()) {
             antigravityCode.error = "Enter the code shown by Google first."
+            return
+        }
+        if (antigravity?.isAlive() == false) {
+            antigravityCode.setText("")
+            antigravityOutput.append("\nSign-in already finished, so there is nothing to send. Use VERIFY if you need to check the session.")
             return
         }
         runCatching {

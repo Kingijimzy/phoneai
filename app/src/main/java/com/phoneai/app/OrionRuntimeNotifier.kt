@@ -66,7 +66,7 @@ internal object OrionRuntimeNotifier {
         runCatching {
             val detail = item.goal.trim().ifBlank { "Standing-order check" }.take(180)
             val body = if (success) detail else "$detail could not be completed after its retry limit."
-            manager(context).notify(
+            OrionInbox.notify(manager(context), 
                 NOTIFICATION_BASE + (item.key.hashCode() and 0x3fff),
                 builder(context)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -81,6 +81,62 @@ internal object OrionRuntimeNotifier {
     }
 
 
+
+    private const val WORKING_ID = NOTIFICATION_BASE + 0x3ffc
+    private const val WORKING_CHANNEL = "orion_active_task"
+    private val workHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+    @Volatile private var workToken = 0
+    @Volatile private var lastWorkText = ""
+    @Volatile private var lastWorkAt = 0L
+
+    /** Pure: shows the notice only for runs that outlast the delay. */
+    fun workingShouldShow(runningMs: Long, delayMs: Long = 8_000L): Boolean = runningMs >= delayMs
+
+    private fun workingPost(context: Context, text: String) {
+        if (!allowed(context)) return
+        runCatching {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(WORKING_CHANNEL) == null) {
+                nm.createNotificationChannel(android.app.NotificationChannel(WORKING_CHANNEL, "Orion working", android.app.NotificationManager.IMPORTANCE_LOW))
+            }
+            val b = if (Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(context, WORKING_CHANNEL)
+                else @Suppress("DEPRECATION") android.app.Notification.Builder(context)
+            OrionInbox.notify(nm, WORKING_ID, b.setSmallIcon(android.R.drawable.ic_popup_sync)
+                .setContentTitle("Orion is working")
+                .setContentText(text.take(120))
+                .setContentIntent(openIntent(context, WORKING_ID))
+                .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(true)
+                .setTimeoutAfter(6 * 3_600_000L)
+                .build())
+        }
+    }
+
+    /** Ongoing notice for a long run; appears after 8s, text follows the latest decision, rate limited. */
+    fun workingStart(context: Context) {
+        val app = context.applicationContext
+        val token = ++workToken
+        lastWorkText = "Working on your request"
+        workHandler.postDelayed({ if (workToken == token) workingPost(app, lastWorkText) }, 8_000L)
+    }
+
+    fun workingUpdate(context: Context, text: String) {
+        val now = System.currentTimeMillis()
+        if (text.isBlank() || workToken == 0 || now - lastWorkAt < 4_000L) return
+        lastWorkAt = now
+        lastWorkText = text
+        val app = context.applicationContext
+        val token = workToken
+        workHandler.post { if (workToken == token) runCatching {
+            val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            if (nm.activeNotifications.any { it.id == WORKING_ID }) workingPost(app, text)
+        } }
+    }
+
+    fun workingStop(context: Context) {
+        workToken++
+        val app = context.applicationContext
+        workHandler.post { runCatching { (app.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).cancel(WORKING_ID) } }
+    }
 
     private fun appForeground(): Boolean {
         val process = android.app.ActivityManager.RunningAppProcessInfo()
@@ -99,7 +155,7 @@ internal object OrionRuntimeNotifier {
             val body = if (success) "Your task was completed and its checkpoint was saved."
                 else "Your task is paused or needs recovery. Open Orion to review the saved progress."
             val id = NOTIFICATION_BASE + 0x3ffd
-            manager(context).notify(
+            OrionInbox.notify(manager(context), 
                 id,
                 builder(context)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -124,7 +180,7 @@ internal object OrionRuntimeNotifier {
         runCatching {
             val id = NOTIFICATION_BASE + (jobId.hashCode() and 0x3fff)
             val body = "A specialist result is saved in its original Orion conversation. Open chat to review the evidence; the parent task is not marked complete."
-            manager(context).notify(
+            OrionInbox.notify(manager(context), 
                 id,
                 builder(context)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -149,7 +205,7 @@ internal object OrionRuntimeNotifier {
         if (!OrionNotificationPolicy.shouldNotifyApproval(config.notifyOnApproval, foreground, Build.VERSION.SDK_INT, granted)) return
         runCatching {
             val body = "An action is waiting for your approval. Return to Orion to review it."
-            manager(context).notify(
+            OrionInbox.notify(manager(context), 
                 NOTIFICATION_BASE + 0x3ffe,
                 builder(context)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -168,7 +224,7 @@ internal object OrionRuntimeNotifier {
         runCatching {
             val detail = item.goal.trim().ifBlank { "A saved local task" }.take(160)
             val body = "$detail is saved. Open Orion to resume; Android may have paused its accessibility service."
-            manager(context).notify(
+            OrionInbox.notify(manager(context), 
                 NOTIFICATION_BASE + 0x3fff,
                 builder(context)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -183,12 +239,71 @@ internal object OrionRuntimeNotifier {
     }
 
     /** Routine reminders contain only owner-approved, non-sensitive routine memory text. */
+    /** The background tick picked up an unfinished loop and has actually started it. */
+    fun postResumeStarted(context: Context, objective: String) {
+        if (!allowed(context)) return
+        runCatching {
+            val body = objective.trim().take(140).ifBlank { "an unfinished task" }
+            val id = NOTIFICATION_BASE + 700 + (body.hashCode() and 0xff)
+            OrionInbox.notify(manager(context), 
+                id,
+                builder(context)
+                    .setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle("Orion is picking up yesterday's work")
+                    .setContentText(body)
+                    .setStyle(android.app.Notification.BigTextStyle().bigText(body))
+                    .setContentIntent(openIntent(context, id))
+                    .setAutoCancel(true)
+                    .build()
+            )
+        }
+    }
+
+    /** Orion speaking first: a short line from Orion itself, not a task report. */
+    fun postOrionSays(context: Context, text: String) {
+        if (!allowed(context)) return
+        runCatching {
+            val id = NOTIFICATION_BASE + 800
+            OrionInbox.notify(manager(context), 
+                id,
+                builder(context)
+                    .setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle("Orion")
+                    .setContentText(text.take(140))
+                    .setStyle(android.app.Notification.BigTextStyle().bigText(text))
+                    .setContentIntent(openIntent(context, id))
+                    .setAutoCancel(true)
+                    .build()
+            )
+        }
+    }
+
+    /** The loop is queued but the app process is not attached, so nothing can run yet. */
+    fun postResumeWaiting(context: Context, objective: String) {
+        if (!allowed(context)) return
+        runCatching {
+            val body = objective.trim().take(140).ifBlank { "an unfinished task" }
+            val id = NOTIFICATION_BASE + 900 + (body.hashCode() and 0xff)
+            OrionInbox.notify(manager(context), 
+                id,
+                builder(context)
+                    .setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle("Orion has work queued")
+                    .setContentText("Open Orion to let it finish: " + body)
+                    .setStyle(android.app.Notification.BigTextStyle().bigText("Open Orion to let it finish: " + body))
+                    .setContentIntent(openIntent(context, id))
+                    .setAutoCancel(true)
+                    .build()
+            )
+        }
+    }
+
     fun postRoutineReminder(context: Context, title: String) {
         if (!allowed(context)) return
         runCatching {
             val body = title.trim().take(160).ifBlank { "A routine you asked Orion to remind you about." }
             val id = NOTIFICATION_BASE + (body.hashCode() and 0x1fff)
-            manager(context).notify(
+            OrionInbox.notify(manager(context), 
                 id,
                 builder(context)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
