@@ -73,6 +73,17 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
     // Keep UI state separate from Activity lifecycle and Android/service orchestration.
     private val chatUiState = OrionChatUiState()
     private val composeLines get() = chatUiState.lines
+    /** Older messages kept out of the screen so a long chat opens fast; saves always include them. */
+    private var olderLines: List<OrionChatLine> = emptyList()
+    private val composeOlder = mutableStateOf(0)
+    private fun fullLines(): List<OrionChatLine> = olderLines + composeLines.toList()
+    private fun loadEarlierMessages() {
+        if (olderLines.isEmpty()) return
+        val chunk = olderLines.takeLast(40)
+        olderLines = olderLines.dropLast(chunk.size)
+        composeLines.addAll(0, chunk)
+        composeOlder.value = olderLines.size
+    }
     private val composeProviderLabel get() = chatUiState.providerLabel
     private val composeModelLabel get() = chatUiState.modelLabel
     private val composeProviderReady get() = chatUiState.providerReady
@@ -628,8 +639,8 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
             "live_call" -> startActivity(Intent(this, LiveConversationActivity::class.java))
             "new_chat" -> {
                 PhoneAiService.instance?.startNewChat() ?: run {
-                    ChatHistoryStore.archiveAndClearStructured(this, composeLines.toList())
-                    composeLines.clear()
+                    ChatHistoryStore.archiveAndClearStructured(this, fullLines())
+                    composeLines.clear(); olderLines = emptyList(); composeOlder.value = 0
                     composeAttachments.value = emptyList()
                 }
                 composeChatTitle.value = "Orion"
@@ -643,8 +654,8 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                 .setNegativeButton("CANCEL", null)
                 .setPositiveButton("CLEAR CHAT") { _, _ ->
                     PhoneAiService.instance?.startNewChat() ?: run {
-                        ChatHistoryStore.archiveAndClearStructured(this, composeLines.toList())
-                        composeLines.clear()
+                        ChatHistoryStore.archiveAndClearStructured(this, fullLines())
+                        composeLines.clear(); olderLines = emptyList(); composeOlder.value = 0
                         composeAttachments.value = emptyList()
                     }
                     composeChatTitle.value = "Orion"
@@ -846,7 +857,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                                 if (service != null) {
                                     service.deleteAllChatHistory { deleted, message ->
                                         if (deleted) {
-                                            composeLines.clear()
+                                            composeLines.clear(); olderLines = emptyList(); composeOlder.value = 0
                                             composeAttachments.value = emptyList()
                                             dialog.dismiss()
                                             Toast.makeText(this@MainChatActivity, message, Toast.LENGTH_SHORT).show()
@@ -857,7 +868,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                                 } else {
                                     val deleted = ChatHistoryStore.clearAll(this@MainChatActivity)
                                     if (deleted) {
-                                        composeLines.clear()
+                                        composeLines.clear(); olderLines = emptyList(); composeOlder.value = 0
                                         composeAttachments.value = emptyList()
                                         dialog.dismiss()
                                     }
@@ -1612,6 +1623,8 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
             setContent {
                 OrionComposeChatScreen(
                     lines = composeLines,
+                    olderCount = composeOlder.value,
+                    onLoadEarlier = { loadEarlierMessages() },
                     activityEvents = composeActivityEvents.value,
                     attachments = composeAttachments.value,
                     onOpenAttachment = { openChatAttachment(it) },
@@ -1641,8 +1654,8 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                         val service = PhoneAiService.instance
                         if (service != null) service.startNewChat()
                         else {
-                            ChatHistoryStore.archiveAndClearStructured(this@MainChatActivity, composeLines.toList())
-                            composeLines.clear()
+                            ChatHistoryStore.archiveAndClearStructured(this@MainChatActivity, fullLines())
+                            composeLines.clear(); olderLines = emptyList(); composeOlder.value = 0
                             composeAttachments.value = emptyList()
                             Toast.makeText(this@MainChatActivity, "New chat ready", Toast.LENGTH_SHORT).show()
                         }
@@ -1895,7 +1908,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
     override fun onStop() {
         // Save what is on screen, including a reply still streaming, so closing the app never loses it.
         runCatching {
-            val lines = composeLines.toList()
+            val lines = fullLines()
             val savable = lines.count { OrionConversationRepository.persistable(it.kind, it.text) }
             if (savable > 0 && savable >= ChatHistoryStore.load(this).size) ChatHistoryStore.saveStructured(this, lines)
         }
@@ -2122,6 +2135,15 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
         panel.visibility = View.VISIBLE
     }
 
+    /** Picker and camera URIs expire; a copy in the app's own storage keeps the picture after a restart. */
+    private fun durableImageCopy(uri: Uri): Uri = runCatching {
+        if (uri.scheme == "file" && uri.path?.contains("/chat_images/") == true) return uri
+        val dir = java.io.File(filesDir, "chat_images").apply { mkdirs() }
+        val out = java.io.File(dir, "img_${System.currentTimeMillis()}_${(0..9999).random()}.jpg")
+        contentResolver.openInputStream(uri)?.use { input -> out.outputStream().use { input.copyTo(it) } } ?: return uri
+        if (out.length() == 0L) { out.delete(); uri } else Uri.fromFile(out)
+    }.getOrDefault(uri)
+
     private fun addImageBubble(uri: Uri) {
         if (composeChatActive) { composeLines.add(OrionChatLine(OrionChatIds.next(), "me", "", uri)); return }
         val image = ImageView(this).apply {
@@ -2146,7 +2168,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
 
     private fun currentChatSessionId(): String {
         ChatHistoryStore.activeSessionId(this)?.let { return it }
-        ChatHistoryStore.saveStructured(this, composeLines.toList())
+        ChatHistoryStore.saveStructured(this, fullLines())
         return ChatHistoryStore.activeSessionId(this)
             ?: throw IllegalStateException("Could not create a conversation session for this attachment.")
     }
@@ -2191,7 +2213,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
 
     private fun sendMessage() {
         val value = input.text.toString().trim()
-        val imageUris = selectedImageUris.toList()
+        val imageUris = selectedImageUris.toList().map { durableImageCopy(it) }
         val documentText = selectedDocumentText
         val documentName = selectedDocumentName
         if (value.isEmpty() && imageUris.isEmpty() && documentText.isNullOrBlank()) return
@@ -2402,11 +2424,14 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
         runOnUiThread {
             // Rebuild the entire visible timeline on session switches: never leave activity
             // cards from the previous session attached to the newly restored transcript.
-            composeLines.clear()
+            composeLines.clear(); olderLines = emptyList(); composeOlder.value = 0
             composeAttachments.value = emptyList()
             val structured = runCatching { ChatHistoryStore.loadStructured(this@MainChatActivity) }.getOrDefault(emptyList())
             if (structured.isNotEmpty()) {
-                composeLines.addAll(structured)
+                val keep = 50
+                olderLines = if (structured.size > keep) structured.dropLast(keep) else emptyList()
+                composeOlder.value = olderLines.size
+                composeLines.addAll(structured.takeLast(keep))
             } else {
                 messages.forEachIndexed { index, pair ->
                     val (kind, text) = pair

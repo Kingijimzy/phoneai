@@ -537,6 +537,8 @@ data class OrionChatLine(
 @Composable
 internal fun OrionComposeChatScreen(
     lines: List<OrionChatLine>,
+    olderCount: Int = 0,
+    onLoadEarlier: () -> Unit = {},
     activityEvents: List<OrionActivityEvent> = emptyList(),
     attachments: List<OrionChatAttachmentStore.Attachment> = emptyList(),
     onOpenAttachment: (OrionChatAttachmentStore.Attachment) -> Unit = {},
@@ -827,10 +829,10 @@ internal fun OrionComposeChatScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 14.dp, bottom = 22.dp)
             ) {
-                if (lines.size > lineWindow) item(key = "orion-earlier-messages") {
+                if (lines.size > lineWindow || olderCount > 0) item(key = "orion-earlier-messages") {
                     Text(
-                        "Show earlier messages (${lines.size - lineWindow})", color = ChatMint, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { lineWindow += 400 }.padding(vertical = 14.dp),
+                        "Load earlier messages (${(lines.size - lineWindow).coerceAtLeast(0) + olderCount})", color = ChatMint, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { if (lines.size > lineWindow) lineWindow += 400 else onLoadEarlier() }.padding(vertical = 14.dp),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
