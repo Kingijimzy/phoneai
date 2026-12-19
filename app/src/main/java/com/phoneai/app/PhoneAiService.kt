@@ -195,7 +195,21 @@ class PhoneAiService : AccessibilityService(), AgentUi {
     private var runningSince = 0L
     private val RUNNING_STALE_MS = 180_000L
 
-    private fun markRunning() { running = true; runningSince = System.currentTimeMillis(); stopWatchdogGen++ }
+    private var lastCueAt = 0L
+    private val thinkingCues = listOf("Mm, give me a second.", "Right, looking into it.", "Let me think about that.", "One sec.", "On it.", "Okay, checking.")
+    /** A slow model can take many seconds to say its first word. A person would not sit in silence: a short spoken beat covers the wait. */
+    private fun scheduleThinkingCue() {
+        val gen = stopWatchdogGen
+        main.postDelayed({
+            val now = System.currentTimeMillis()
+            if (gen == stopWatchdogGen && running && !listening && Prefs.voice(this) && !voice.isSpeaking() && !speechStreamer.spokeAny && now - lastCueAt > 30_000L) {
+                lastCueAt = now
+                voice.speak(thinkingCues.random())
+            }
+        }, 3500L)
+    }
+
+    private fun markRunning() { running = true; runningSince = System.currentTimeMillis(); stopWatchdogGen++; scheduleThinkingCue() }
 
     /** Call before every `if (running)` gate that can block a user action. Self-heals a stuck flag instead of trusting it forever. */
     private fun clearIfStale() {
@@ -306,6 +320,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
                 main.post { clearPointOverlay() }
                 if (orionRuntime?.snapshot()?.state == OrionRuntime.State.PAUSED) orionRuntime?.resume()
                 OrionChronosAwareness.onWindowChanged(this, event.packageName?.toString())
+                runCatching { OrionCharacterBus.signal("app", event.packageName?.toString().orEmpty()) }
                 decisionScheduler?.onWindowChanged()
                 requestContinuousWatcherObservation("window_changed")
                 scheduleRuntimeDrain()

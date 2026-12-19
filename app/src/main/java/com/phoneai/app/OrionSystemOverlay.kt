@@ -32,6 +32,7 @@ internal object OrionSystemOverlay {
     @Volatile private var svc: PhoneAiService? = null
     private var wm: WindowManager? = null
     private var charView: OrionCharacterView? = null
+    private var captionOff: (() -> Unit)? = null
     private var charRoot: View? = null
     private var shownOn: PhoneAiService? = null
     private var relayoutHook: (() -> Unit)? = null
@@ -101,6 +102,13 @@ internal object OrionSystemOverlay {
             val v = OrionCharacterView(app)
             val root = FrameLayout(app)
             root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            val cap = TextView(app).apply {
+                textSize = 11f; setTextColor(0xFFE6E8F2.toInt()); gravity = Gravity.CENTER; visibility = View.GONE; maxLines = 1
+                setPadding((10 * density).toInt(), (4 * density).toInt(), (10 * density).toInt(), (4 * density).toInt())
+                background = GradientDrawable().apply { cornerRadius = 12f * density; setColor(0xB3101118.toInt()) }
+            }
+            root.addView(cap, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+            captionOff = OrionCharacterBus.onCaption { t -> cap.text = t; cap.visibility = if (t.isEmpty()) View.GONE else View.VISIBLE }
             val (x0, y0) = topLeft(OrionAppearance.fx, OrionAppearance.fy, w, h, dm.widthPixels, dm.heightPixels)
             // Without the hardware flag a window added by a service renders the page in software: slow, stuttering, stuck poses.
             val lp = WindowManager.LayoutParams(
@@ -192,6 +200,7 @@ internal object OrionSystemOverlay {
     private fun hide() {
         val m = wm
         charRoot?.let { r -> runCatching { m?.removeViewImmediate(r) } }
+        runCatching { captionOff?.invoke() }; captionOff = null
         charView?.let { v -> runCatching { v.release() } }
         sketchView?.let { v -> runCatching { m?.removeViewImmediate(v) } }
         runCatching { shownOn?.characterFloating(false) }

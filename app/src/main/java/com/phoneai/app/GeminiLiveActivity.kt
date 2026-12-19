@@ -177,7 +177,7 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
         runCatching {
             OrionCharacterDock.attach(this, big = true)
             // In a live call she replaces the orb: same state, same voice, her body.
-            if (OrionAppearance.character) visual.visibility = View.INVISIBLE
+            if (OrionAppearance.inCall) visual.visibility = View.INVISIBLE
         }
 
         val key = Prefs.key(this, "gemini")
@@ -413,6 +413,10 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
     override fun onTranscript(text: String, fromModel: Boolean) {
         runOnUiThread {
             if (isFinishing || text.isBlank()) return@runOnUiThread
+            // She is part of the call: she hears what you say and acts out what Orion says.
+            runCatching {
+                if (fromModel) { OrionCharacterBus.feel(text.take(600)); OrionCharacterBus.said(text) } else OrionCharacterBus.heard(text.take(300))
+            }
             if (!fromModel) {
                 val trimmed = text.trim()
                 if (trimmed.equals("Orion", ignoreCase = true) || trimmed.equals("Hey Orion", ignoreCase = true)) {

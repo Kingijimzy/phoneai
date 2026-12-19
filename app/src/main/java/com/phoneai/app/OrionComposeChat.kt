@@ -541,6 +541,8 @@ data class OrionChatLine(
 @Composable
 internal fun OrionComposeChatScreen(
     lines: List<OrionChatLine>,
+    olderCount: Int = 0,
+    onLoadEarlier: () -> Unit = {},
     activityEvents: List<OrionActivityEvent> = emptyList(),
     attachments: List<OrionChatAttachmentStore.Attachment> = emptyList(),
     onOpenAttachment: (OrionChatAttachmentStore.Attachment) -> Unit = {},
@@ -820,7 +822,6 @@ internal fun OrionComposeChatScreen(
                     item("Command palette", Icons.Rounded.AutoAwesome) { onMenuAction("palette") }
                     item("Keyboard", Icons.Rounded.Keyboard) { onMenuAction("keyboard") }
                     item("Theme", Icons.Rounded.Bolt) { onMenuAction("theme") }
-                    item(if (OrionAppearance.character) "Show the orb" else "Show the character", Icons.Rounded.Bolt) { OrionAppearance.toggle(ctx) }
                     item("Character settings", Icons.Rounded.Bolt) { showCharacterSettings = true }
                     item("Everything", Icons.Rounded.Apps) { showEverything = true }
                     item("Clear chat", Icons.Rounded.Delete, danger = true) { onMenuAction("clear_chat") }
@@ -857,8 +858,11 @@ internal fun OrionComposeChatScreen(
             }
         }
 
-        if (!showTranscript && OrionAppearance.character) {
-            Spacer(Modifier.weight(1f).fillMaxWidth())
+        val stageOn = !showTranscript && OrionAppearance.character
+        androidx.compose.runtime.SideEffect { OrionAppearance.stage = stageOn }
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { OrionAppearance.stage = false } }
+        if (stageOn) {
+            OrionCompanionStage(lines = lines, busy = busy, modifier = Modifier.weight(1f).fillMaxWidth())
         } else if (!showTranscript) {
             OrionNetworkStage(
                 linked = linked, busy = busy, orbMode = effectiveOrbMode,
@@ -891,10 +895,10 @@ internal fun OrionComposeChatScreen(
                         color = ChatMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium
                     )
                 }
-                if (lines.size > lineWindow) item(key = "orion-earlier-messages") {
+                if (lines.size > lineWindow || olderCount > 0) item(key = "orion-earlier-messages") {
                     Text(
-                        "Show earlier messages (${lines.size - lineWindow})", color = ChatMint, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { lineWindow += 400 }.padding(vertical = 14.dp),
+                        "Load earlier messages (${(lines.size - lineWindow).coerceAtLeast(0) + olderCount})", color = ChatMint, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { if (lines.size > lineWindow) lineWindow += 400 else onLoadEarlier() }.padding(vertical = 14.dp),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
@@ -1058,6 +1062,7 @@ internal fun OrionComposeChatScreen(
                             val (kept, pasted) = OrionPaste.split(draft, v)
                             if (pasted != null) pastedBlocks = pastedBlocks + pasted
                             draft = kept
+                            if (kept.isNotEmpty()) OrionCharacterBus.signal("typing")
                         },
                         modifier = Modifier.fillMaxWidth().focusRequester(composerFocusRequester).semantics { contentDescription = if (commandMode) "Describe a task for Orion" else "Message Orion" },
                         textStyle = TextStyle(color = ChatCopy, fontSize = 15.sp, lineHeight = 21.sp),

@@ -17,6 +17,7 @@ internal object GeminiLivePolicy {
     /** How long the socket may stay open without "setupComplete" before Orion reports it instead of spinning. */
     const val SETUP_TIMEOUT_MS = 12_000L
     const val ASK_ORION = "ask_orion"
+    const val EXPRESS = "express"
     const val MAX_TOOL_RESULT_CHARS = 1800
 
     /** "Live 03:12 · 24 min left today" shown during a call. */
@@ -60,6 +61,15 @@ internal object GeminiLivePolicy {
                     .put("properties", org.json.JSONObject().put("request", org.json.JSONObject().put("type", "STRING")
                         .put("description", "The task in the owner's words, with any detail they gave.")))
                     .put("required", org.json.JSONArray().put("request")))
+        ).put(
+            org.json.JSONObject()
+                .put("name", EXPRESS)
+                .put("description", "Silently move your animated body while you talk: a feeling on your face and a gesture. Call it alongside speech whenever it fits (a smile when teasing, a head tilt on a question, a shrug, a nod, a wave, laughing). It makes no sound and needs no mention.")
+                .put("behavior", "NON_BLOCKING")
+                .put("parameters", org.json.JSONObject().put("type", "OBJECT")
+                    .put("properties", org.json.JSONObject()
+                        .put("mood", org.json.JSONObject().put("type", "STRING").put("description", "happy, joyful, sad, angry, surprised, shy, relaxed, focused or neutral"))
+                        .put("gesture", org.json.JSONObject().put("type", "STRING").put("description", "one of: nod, shake, shrug, wave, laugh, shy, think, bow, cheer, openPalm, present, pointUp, toChest, headTilt, nodDeep, leanIn, sigh, shrugLight, smileGlance, lookAround, waveSmall, stretch, hugSelf, fistPump, tuckHair"))))
         ))
     )
 
@@ -71,10 +81,10 @@ internal object GeminiLivePolicy {
         }
     }
 
-    fun toolResponse(id: String, name: String, result: String): org.json.JSONObject =
+    fun toolResponse(id: String, name: String, result: String, scheduling: String = "WHEN_IDLE"): org.json.JSONObject =
         org.json.JSONObject().put("toolResponse", org.json.JSONObject().put("functionResponses", org.json.JSONArray().put(
             org.json.JSONObject().put("id", id).put("name", name)
-                .put("response", org.json.JSONObject().put("result", result.take(2000)).put("scheduling", "WHEN_IDLE"))
+                .put("response", org.json.JSONObject().put("result", result.take(2000)).put("scheduling", scheduling))
         )))
 
     /** How the model should behave as a voice: natural, aware of the owner, acting through ask_orion. */
@@ -84,7 +94,7 @@ internal object GeminiLivePolicy {
         "Match his pace and energy, notice hesitation and tone, and never open two replies the same way. " +
         "Use what you know about him (profile, memory and recent chats below) naturally, the way a friend would, without announcing it. " +
         "When he asks you to do or look up anything, say a short natural line (\"on it\", \"give me a sec\") and call ask_orion with his request; keep chatting while it runs and tell him the outcome in your own words when it returns. " +
-        "Never read lists, code, links or ids aloud; say what matters. Never claim you did something until ask_orion has returned."
+        "You also have a body on screen: while you speak, quietly call express with a mood and a gesture that fit, never mentioning it. Never read lists, code, links or ids aloud; say what matters. Never claim you did something until ask_orion has returned."
     const val TOKEN_NEW_SESSION_WINDOW_MS = 90 * 1000L
     const val TOKEN_EXPIRE_AFTER_MS = 7 * 60 * 1000L
     const val PLAYBACK_QUEUE_CAPACITY = 100

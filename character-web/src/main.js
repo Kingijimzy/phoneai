@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+import { Layers, Life, GESTURES, GESTURE_NAMES, sampleSpline } from './behavior.js';
 
 const D = Math.PI / 180;
 const host = () => (window.OrionHost || { onReady() {}, onTap() {}, onError() {}, onClip() {} });
@@ -26,64 +27,51 @@ function noise(t, seed) { return Math.sin(t * 1.3 + seed) * 0.5 + Math.sin(t * 2
 // ---------------------------------------------------------------- built-in motions: (t, k) => { bones, hipsY, expr }
 // k = intensity 0..1. Bone values are [x, y, z] degrees added to the base pose.
 const CLIPS = {
-  // Calm standing rest: slow breathing, a tiny weight shift and a soft head settle. Limbs stay quiet, so she does
-  // not look like a looping demo. Gaze and blinking live in their own controllers below.
-  idle: (t) => {
-    const br = Math.sin(t * 1.15), sh = Math.sin(t * 0.32) * 0.6 + Math.sin(t * 0.21 + 1.7) * 0.4;
-    return {
-      bones: {
-        chest: [br * 1.1, 0, sh * 0.5],
-        spine: [br * 0.6 - 0.35, sh * 0.8, -sh * 0.5],
-        hips: [0, sh * 1.0, sh * 1.3],
-        neck: [br * 0.45, Math.sin(t * 0.27 + 0.8) * 1.4, 0],
-        head: [Math.sin(t * 0.37 + 0.4) * 1.2 - 0.3, Math.sin(t * 0.24 + 2.1) * 2.2, Math.sin(t * 0.31 + 1.2) * 1.1],
-        leftShoulder: [0, 0, br * 0.35], rightShoulder: [0, 0, -br * 0.35],
-        leftUpperArm: [br * 0.7, 0, br * 0.5], rightUpperArm: [br * 0.7, 0, -br * 0.5],
-        leftLowerArm: [0, -br * 0.7, 0], rightLowerArm: [0, br * 0.7, 0],
-      }, hipsY: br * 0.0012, expr: { relaxed: 0.16 },
-    };
-  },
-  // Speaking: body and hands follow the real voice level with small, restrained gestures on emphasis.
+  idle: (t) => ({
+    bones: {
+      chest: [Math.sin(t * 1.5) * 1.2, 0, 0], spine: [Math.sin(t * 1.5 + 0.4) * 0.8, noise(t, 1) * 1.5, 0],
+      hips: [0, noise(t * 0.3, 9) * 2.2, Math.sin(t * 0.5) * 1.8], neck: [noise(t * 0.4, 5) * 1.5, noise(t * 0.35, 6) * 3, 0],
+      head: [noise(t * 0.45, 7) * 2, noise(t * 0.3, 8) * 4, noise(t * 0.5, 2) * 1.5],
+      leftShoulder: [0, 0, Math.sin(t * 1.5) * 0.8], rightShoulder: [0, 0, -Math.sin(t * 1.5 + 0.3) * 0.8],
+      leftUpperArm: [Math.sin(t * 1.5) * 1.2, noise(t * 0.5, 3) * 2, noise(t * 0.4, 4) * 1.5], rightUpperArm: [Math.sin(t * 1.5 + 0.3) * 1.2, -noise(t * 0.5, 5) * 2, -noise(t * 0.4, 6) * 1.5],
+      leftLowerArm: [0, noise(t * 0.6, 1) * 3, 0], rightLowerArm: [0, noise(t * 0.6, 2) * 3, 0],
+    }, hipsY: Math.sin(t * 1.5) * 0.002, expr: { relaxed: 0.16 },
+  }),
   talk: (t) => {
-    const e = clamp(VOICE.e, 0, 1), gr = VOICE.gR * 0.5, gl = VOICE.gL * 0.5;
-    const b = Math.sin(t * 1.1), s = Math.sin(t * 1.9);
+    const e = VOICE.e, bt = VOICE.beat, gr = VOICE.gR, gl = VOICE.gL;
     return {
       bones: {
-        chest: [b * 0.9 + e * 1.3, 0, s * 0.6],
-        spine: [b * 0.5, s * 0.8, 0],
-        neck: [e * 1.2, s * 0.7, 0],
-        head: [e * 1.6 + Math.sin(t * 0.6 + 0.5) * 0.7, Math.sin(t * 1.1 + 0.3) * 1.9, Math.sin(t * 0.7) * 0.9],
-        rightUpperArm: [-2 - gr * 10, 6 + gr * 12, -2 - gr * 20], rightLowerArm: [0, 16 + gr * 32, 0], rightHand: [gr * 5, 0, gr * 4],
-        leftUpperArm: [-2 - gl * 10, -6 - gl * 12, 2 + gl * 18], leftLowerArm: [0, -16 - gl * 30, 0], leftHand: [gl * 5, 0, -gl * 4],
-      }, hipsY: b * 0.0014,
+        chest: [Math.sin(t * 1.5) * 1.2 + e * 1.6, 0, 0], spine: [bt * 1.6, noise(t, 2) * 2.2, 0],
+        neck: [bt * 3.2 - e * 1, noise(t * 1.2, 3) * 2.5, 0],
+        head: [bt * 5 - e * 1.5, noise(t * 1.6, 4) * 3.5 + (gr - gl) * 2, noise(t, 6) * 1.8 + (gl - gr) * 2],
+        // Hands wait low and lift only on an emphasis, the elbow opening forward, then settle back.
+        rightUpperArm: [-4 - gr * 16, 6 + gr * 14, -4 - gr * 26 + noise(t * 1.4, 9) * 2.5], rightLowerArm: [0, 28 + gr * 46 + bt * 6, 0], rightHand: [noise(t * 2, 8) * 8 + gr * 10, 0, gr * 8],
+        leftUpperArm: [-3 - gl * 14, -5 - gl * 12, 4 + gl * 24 + noise(t * 1.3, 10) * 2.5], leftLowerArm: [0, -26 - gl * 44 - bt * 6, 0], leftHand: [noise(t * 2, 11) * 8 + gl * 10, 0, -gl * 8],
+      }, hipsY: bt * 0.004,
     };
   },
   listen: (t) => ({
     bones: {
-      head: [Math.max(0, Math.sin(t * 1.0)) * 4 - 1, Math.sin(t * 0.35) * 3, 3 + Math.sin(t * 0.55) * 1.4], neck: [2, Math.sin(t * 0.4) * 1.2, 1.5],
-      chest: [Math.sin(t * 1.15) * 1.1, 0, Math.sin(t * 0.5) * 0.6], spine: [2, Math.sin(t * 0.35) * 1.2, 0],
-      leftUpperArm: [0, 0, 2 + Math.sin(t * 0.4) * 0.8], rightUpperArm: [0, 0, -2 - Math.sin(t * 0.4) * 0.8],
-      leftLowerArm: [0, -6 - Math.sin(t * 0.9) * 2, 0], rightLowerArm: [0, 6 + Math.sin(t * 0.9) * 2, 0],
-    }, hipsY: Math.sin(t * 1.15) * 0.0012,
+      head: [Math.max(0, Math.sin(t * 1.1)) * 5, 0, 5 + Math.sin(t * 0.6) * 1.5], neck: [2, 0, 2],
+      chest: [Math.sin(t * 1.5) * 1.2, 0, 0], spine: [2, 0, 0],
+    }, hipsY: 0,
   }),
   think: (t) => ({
     bones: {
-      head: [-5 + Math.sin(t * 0.7) * 3, 9 + Math.sin(t * 0.5) * 5, -9 + Math.sin(t * 0.9) * 3], neck: [0, 5, -4], spine: [1, 5, Math.sin(t * 0.8) * 2],
-      hips: [0, 0, Math.sin(t * 0.6) * 3],
-      rightUpperArm: [-34, 32, -64 + Math.sin(t * 0.8) * 3], rightLowerArm: [0, 112 + Math.sin(t * 1.3) * 6, 0], rightHand: [0, 0, 10],
-      leftUpperArm: [-22, -16, 20], leftLowerArm: [0, -92, 0], leftHand: [0, 0, -8],
-      chest: [Math.sin(t * 1.5) * 2, 0, 0],
-    }, hipsY: Math.sin(t * 1.5) * 0.003, expr: { relaxed: 0.2 }, look: [-0.5, 0.6],
+      head: [-4, 9 + Math.sin(t * 0.5) * 3, -7], neck: [0, 5, -3], spine: [0, 3, 0],
+      rightUpperArm: [-30, 30, -62], rightLowerArm: [0, 104, 0], rightHand: [0, 0, 10],
+      leftUpperArm: [-15, -10, 14], leftLowerArm: [0, -58, 0],
+      chest: [Math.sin(t * 1.5) * 1, 0, 0],
+    }, hipsY: 0, expr: { relaxed: 0.2 }, look: [-0.5, 0.6],
   }),
   work: (t) => {
-    const k1 = Math.sin(t * 13) * 8, k2 = Math.sin(t * 11 + 1) * 8, cyc = Math.sin(t * 0.5);
+    const k1 = Math.sin(t * 13) * 5, k2 = Math.sin(t * 11 + 1) * 5;
     return {
       bones: {
-        head: [14 + cyc * 4, noise(t, 2) * 8, 0], neck: [6, 0, 0], spine: [6 + Math.sin(t * 1.2) * 1.5, 0, 0], chest: [4, 0, 0],
-        leftUpperArm: [-4, -36, 16], leftLowerArm: [-6, -78 + k1, 0], leftHand: [k1, 0, k1 * 0.5],
-        rightUpperArm: [-4, 36, -16], rightLowerArm: [-6, 78 + k2, 0], rightHand: [k2, 0, -k2 * 0.5],
-        leftShoulder: [0, 0, 2 + Math.sin(t * 6.5) * 1.5], rightShoulder: [0, 0, -2 - Math.sin(t * 6.5) * 1.5],
-      }, hipsY: Math.sin(t * 1.5) * 0.003, look: [0, -0.45],
+        head: [14, noise(t, 2) * 5, 0], neck: [6, 0, 0], spine: [6, 0, 0], chest: [4, 0, 0],
+        leftUpperArm: [0, -34, 12], leftLowerArm: [0, -72 + k1, 0], leftHand: [k1, 0, 0],
+        rightUpperArm: [0, 34, -12], rightLowerArm: [0, 72 + k2, 0], rightHand: [k2, 0, 0],
+      }, hipsY: 0, look: [0, -0.45],
     };
   },
   wait: (t) => ({
@@ -193,144 +181,9 @@ const CLIPS = {
       hipsY: k * 0.04, expr: { happy: 1 },
     };
   },
-  stretch: (t) => {
-    const k = Math.sin(clamp(t / 4, 0, 1) * Math.PI), b = Math.sin(t * 2.2);
-    return {
-      bones: {
-        leftUpperArm: [-8 * k, -6 * k, 118 * k + b * 4 * k], rightUpperArm: [-8 * k, 6 * k, -118 * k - b * 4 * k],
-        leftLowerArm: [0, -14 * k, 0], rightLowerArm: [0, 14 * k, 0],
-        chest: [-7 * k, 0, b * 1.5 * k], spine: [-4 * k, 0, 0], head: [-10 * k, 0, b * 3 * k],
-      }, hipsY: 0.006 * k, expr: { relaxed: 0.3 * k },
-    };
-  },
-  yawn: (t) => {
-    const k = Math.sin(clamp(t / 3.4, 0, 1) * Math.PI);
-    return {
-      bones: {
-        rightUpperArm: [-58 * k, 24 * k, -16 * k], rightLowerArm: [0, 112 * k, 0], rightHand: [0, 0, 14 * k],
-        head: [-8 * k, 0, 6 * k], chest: [-4 * k, 0, 0], spine: [-2 * k, 0, 0],
-      }, hipsY: 0, expr: { relaxed: 0.45 * k, surprised: 0.2 * k }, mouth: (0.55 + 0.35 * Math.sin(t * 2.4)) * k,
-    };
-  },
-  clap: (t) => {
-    const k = smooth(clamp(t / 0.35, 0, 1)), c = Math.sin(t * 11);
-    return {
-      bones: {
-        leftUpperArm: [-42 * k, -22 * k, 18 * k], rightUpperArm: [-42 * k, 22 * k, -18 * k],
-        leftLowerArm: [-6 * k, -96 * k + c * 10 * k, 0], rightLowerArm: [-6 * k, 96 * k - c * 10 * k, 0],
-        leftHand: [0, 0, -16 * k - c * 8 * k], rightHand: [0, 0, 16 * k + c * 8 * k],
-        chest: [Math.sin(t * 11) * 1.6 * k, 0, 0], head: [Math.sin(t * 5.5) * 3 * k, 0, Math.sin(t * 2.7) * 3 * k],
-      }, hipsY: Math.abs(c) * 0.004 * k, expr: { happy: 0.8 * k, relaxed: 0.1 },
-    };
-  },
-  lookAround: (t) => {
-    const k = Math.sin(clamp(t / 4.2, 0, 1) * Math.PI), s = Math.sin(t * 1.7);
-    return { bones: { head: [Math.sin(t * 0.9) * 3 * k, s * 24 * k, 0], neck: [0, s * 10 * k, 0], spine: [0, s * 4 * k, 0], chest: [0, s * 2 * k, 0] }, hipsY: 0, look: [s * 0.9 * k, 0.12 * k], expr: { relaxed: 0.18 } };
-  },
-  tilt: (t) => {
-    const k = Math.sin(clamp(t / 2.2, 0, 1) * Math.PI);
-    return { bones: { head: [-3 * k, 8 * k, 12 * k], neck: [0, 3 * k, 4 * k], chest: [0, 0, 2 * k] }, hipsY: 0, look: [0.25 * k, 0.15 * k], expr: { relaxed: 0.2, happy: 0.2 * k } };
-  },
-  roll: (t) => {
-    const k = Math.sin(clamp(t / 2.4, 0, 1) * Math.PI), s = Math.sin(t * 3);
-    return { bones: { leftShoulder: [0, 0, 10 * k * s + 4 * k], rightShoulder: [0, 0, -10 * k * s - 4 * k], chest: [2 * k * s, 0, 0], head: [0, 0, 5 * k * s], neck: [0, 0, 2 * k * s] }, hipsY: 0, expr: { relaxed: 0.3 } };
-  },
-  walk: (t) => {
-    const s = Math.sin(t * 4.4), c = Math.cos(t * 4.4);
-    return {
-      bones: {
-        hips: [0, s * 7, s * 4], spine: [1, -s * 4, 0], chest: [0, -s * 3, 0], head: [0, s * 5, -s * 2],
-        leftUpperArm: [s * 28, 0, 4], rightUpperArm: [-s * 28, 0, -4], leftLowerArm: [0, -22 - Math.max(0, s) * 22, 0], rightLowerArm: [0, 22 + Math.max(0, -s) * 22, 0],
-        leftUpperLeg: [-s * 26, 0, 0], rightUpperLeg: [s * 26, 0, 0], leftLowerLeg: [Math.max(0, s) * 36, 0, 0], rightLowerLeg: [Math.max(0, -s) * 36, 0, 0],
-      }, hipsY: Math.abs(c) * 0.014 - 0.007, rootX: Math.sin(t * 1.6) * 0.18 * smooth(clamp((4 - t) / 0.6, 0, 1)), expr: { relaxed: 0.15 },
-    };
-  },
-  palmOut: (t) => {
-    const k = smooth(clamp(Math.min(t / 0.3, (2.6 - t) / 0.45), 0, 1)), s = Math.sin(t * 3.2) * 0.5 + 0.5;
-    return { bones: {
-      rightUpperArm: [-18 * k, 18 * k, -34 * k], rightLowerArm: [0, 72 * k + s * 10 * k, 0], rightHand: [0, 0, -18 * k],
-      leftUpperArm: [-8 * k, -12 * k, 42 * k], leftLowerArm: [0, -92 * k, 0], leftHand: [0, 0, 10 * k],
-      head: [2 * k, -4 * k + Math.sin(t * 2.6) * 2 * k, 4 * k], chest: [Math.sin(t * 2.2) * 1.4 * k, 0, 2 * k], spine: [k, 0, 0],
-    }, hipsY: Math.sin(t * 2.2) * 0.003 * k, expr: { happy: 0.35 * k, relaxed: 0.1 } };
-  },
-  handChest: (t) => {
-    const k = smooth(clamp(Math.min(t / 0.35, (2.4 - t) / 0.5), 0, 1)), b = Math.sin(t * 2.0);
-    return { bones: {
-      rightUpperArm: [-26 * k, 16 * k, -22 * k], rightLowerArm: [0, 98 * k + b * 4 * k, 0], rightHand: [0, 0, 14 * k],
-      leftUpperArm: [b * 2 * k, -4 * k, 4 * k], leftLowerArm: [0, -16 * k, 0],
-      chest: [b * 1.2 * k, 0, 0], head: [3 * k, 0, 7 * k + Math.sin(t * 1.7) * 2 * k], neck: [k, 0, 2 * k],
-    }, hipsY: 0, expr: { happy: 0.4 * k, relaxed: 0.15 }, look: [0.1, 0.05] };
-  },
-  openArms: (t) => {
-    const k = smooth(clamp(Math.min(t / 0.32, (3.0 - t) / 0.5), 0, 1)), b = Math.sin(t * 2.4) * k;
-    return { bones: {
-      leftUpperArm: [-10 * k, -10 * k, 92 * k + b * 4], leftLowerArm: [0, -22 * k, 0], leftHand: [0, 0, -8 * k],
-      rightUpperArm: [-10 * k, 10 * k, -92 * k - b * 4], rightLowerArm: [0, 22 * k, 0], rightHand: [0, 0, 8 * k],
-      chest: [-2 * k, 0, 0], head: [-3 * k, Math.sin(t * 1.9) * 4 * k, 0],
-    }, hipsY: Math.abs(b) * 0.006, expr: { happy: 0.55 * k, surprised: 0.1 * k } };
-  },
-  spin: (t) => {
-    const k = clamp(t / 1.5, 0, 1), e = smooth(k), hop = Math.sin(k * Math.PI), s = Math.sin(t * 10);
-    return { bones: {
-      hips: [0, 360 * e, 0],
-      leftUpperArm: [0, -8, 92 - 20 * hop], rightUpperArm: [0, 8, -92 + 20 * hop],
-      leftLowerArm: [0, -18, 0], rightLowerArm: [0, 18, 0], head: [0, 0, s * 2 * hop],
-      leftLowerLeg: [hop * 18, 0, 0], rightLowerLeg: [hop * 18, 0, 0],
-    }, hipsY: hop * 0.07, expr: { happy: 0.9 } };
-  },
-  bounce: (t) => {
-    const b = Math.abs(Math.sin(t * 6.2)), e = smooth(clamp(t / 0.3, 0, 1));
-    return { bones: {
-      leftUpperLeg: [-b * 16 * e, 0, 0], rightUpperLeg: [-b * 16 * e, 0, 0], leftLowerLeg: [b * 30 * e, 0, 0], rightLowerLeg: [b * 30 * e, 0, 0],
-      spine: [b * 4 * e, 0, Math.sin(t * 3.1) * 4 * e], chest: [b * 2 * e, 0, 0], head: [-b * 4 * e, Math.sin(t * 3.1) * 7 * e, Math.sin(t * 3.1) * 4 * e],
-      leftUpperArm: [-10 * e, -14 * e, 38 * e + b * 22 * e], rightUpperArm: [-10 * e, 14 * e, -38 * e - b * 22 * e],
-      leftLowerArm: [0, -70 * e - b * 20 * e, 0], rightLowerArm: [0, 70 * e + b * 20 * e, 0],
-    }, hipsY: -b * 0.025 * e, expr: { happy: 0.75 * e }, mouth: (0.15 + 0.2 * b) * e };
-  },
-  sass: (t) => {
-    const e = smooth(clamp(Math.min(t / 0.32, (3.2 - t) / 0.5), 0, 1)), s = Math.sin(t * 3.4);
-    return { bones: {
-      hips: [0, s * 6 * e, s * 10 * e], spine: [0, -s * 5 * e, -s * 6 * e], chest: [0, -s * 3 * e, s * 3 * e],
-      head: [Math.sin(t * 1.7) * 3 * e, -s * 8 * e, s * 5 * e],
-      rightUpperArm: [-6 * e, 12 * e, 12 * e], rightLowerArm: [0, 104 * e, 0], rightHand: [0, 0, 18 * e],
-      leftUpperArm: [-6 * e, -12 * e, 12 * e], leftLowerArm: [0, -104 * e, 0], leftHand: [0, 0, -18 * e],
-      leftUpperLeg: [-4 * e, 0, 6 * e + s * 4 * e], rightUpperLeg: [-4 * e, 0, -6 * e + s * 4 * e],
-    }, hipsY: 0, expr: { happy: 0.5 * e, relaxed: 0.15 }, look: [0.2, 0.05] };
-  },
-  pose: (t) => {
-    const e = smooth(clamp(Math.min(t / 0.3, (2.4 - t) / 0.45), 0, 1)), s = Math.sin(t * 2.6);
-    return { bones: {
-      rightUpperArm: [-28 * e, 22 * e, -128 * e], rightLowerArm: [0, 126 * e, 0], rightHand: [0, 0, 12 * e],
-      leftUpperArm: [0, 0, 20 * e], leftLowerArm: [0, -96 * e, 0], leftHand: [0, 0, 12 * e],
-      head: [-2 * e, 8 * e + s * 3 * e, -9 * e], neck: [0, 3 * e, -3 * e], spine: [0, 4 * e, s * 3 * e], hips: [0, -20 * e + s * 3 * e, s * 5 * e],
-    }, hipsY: 0, expr: { happy: 0.6 * e }, look: [0.3, 0.15] };
-  },
-  ponder: (t) => {
-    const e = smooth(clamp(Math.min(t / 0.35, (2.8 - t) / 0.45), 0, 1)), s = Math.sin(t * 1.6);
-    return { bones: {
-      rightUpperArm: [-32 * e, 30 * e, -62 * e], rightLowerArm: [0, 110 * e, 0], rightHand: [0, 0, 10 * e],
-      leftUpperArm: [-6 * e, -10 * e, 34 * e], leftLowerArm: [0, -96 * e, 0], leftHand: [0, 0, 12 * e],
-      head: [-6 * e, 6 * e + s * 6 * e, -10 * e + s * 3 * e], neck: [0, 4 * e, -4 * e], spine: [0, 4 * e, s * 2 * e],
-    }, hipsY: 0, expr: { relaxed: 0.25 }, look: [-0.2 + s * 0.4, 0.5] };
-  },
-  giggle: (t) => {
-    const b = Math.sin(t * 14), e = smooth(clamp(t / 0.22, 0, 1));
-    return {
-      bones: { rightUpperArm: [-26 * e, 20 * e, -26 * e], rightLowerArm: [0, 118 * e, 0], rightHand: [0, 0, 16 * e], chest: [b * 1.8 * e, 0, 0], head: [-5 * e + b * 2 * e, 4 * e, Math.sin(t * 7) * 3 * e], leftShoulder: [0, 0, b * 2 * e] },
-      hipsY: Math.abs(b) * 0.003 * e, expr: { happy: 0.9 }, mouth: (0.35 + 0.3 * Math.abs(Math.sin(t * 7))) * e,
-    };
-  },
-  point: (t) => {
-    const k = smooth(clamp(Math.min(t / 0.35, (2.4 - t) / 0.5), 0, 1));
-    return { bones: { rightUpperArm: [0, 16 * k, -92 * k], rightLowerArm: [0, 6 * k, 0], head: [0, -10 * k, 0], neck: [0, -4 * k, 0], spine: [0, -3 * k, 0] }, hipsY: 0, look: [0.7 * k, 0.2 * k], expr: { happy: 0.25 * k } };
-  },
 };
-const LOOPING = new Set(['idle', 'talk', 'listen', 'think', 'work', 'wait', 'worry', 'dance', 'dance2', 'shy', 'sad', 'celebrate', 'cheer', 'wave', 'clap', 'walk']);
-const DURATION = { hair: 3.2, glance: 2.4, sway: 3, laugh: 2.6, shrug: 1.6, nod: 1.4, shake: 1.4, bow: 2.4, surprised: 1.6, wave: 3.2, celebrate: 4.5, cheer: 3.5, shy: 3.5, dance: 9, dance2: 9, stretch: 4, yawn: 3.4, clap: 3, lookAround: 4.2, tilt: 2.2, roll: 2.4, walk: 4, giggle: 2, point: 2.4,
-  palmOut: 2.6, handChest: 2.4, openArms: 3.0, spin: 1.8, bounce: 3.0, sass: 3.2, pose: 2.4, ponder: 2.8 };
-// Motion layering (see README notes in comments):
-//   base state clip (idle/talk/listen/...) + deliberate motions from the app/director + gaze, blink and lip sync.
-// There is no random clip roulette: idle stays calm and every bigger gesture is asked for by meaning or speech.
+const LOOPING = new Set(['idle', 'talk', 'listen', 'think', 'work', 'wait', 'worry', 'dance', 'dance2', 'shy', 'sad', 'celebrate', 'cheer', 'wave']);
+const DURATION = { hair: 3.2, glance: 2.4, sway: 3, laugh: 2.6, shrug: 1.6, nod: 1.4, shake: 1.4, bow: 2.4, surprised: 1.6, wave: 3.2, celebrate: 4.5, cheer: 3.5, shy: 3.5, dance: 9, dance2: 9 };
 
 const MODE_CLIP = { idle: 'idle', listening: 'listen', thinking: 'think', speaking: 'talk', acting: 'work', waiting: 'wait', error: 'worry' };
 const MODE_EXPR = { idle: {}, listening: { relaxed: 0.15 }, thinking: {}, speaking: { happy: 0.12 }, acting: {}, waiting: { relaxed: 0.2 }, error: { sad: 0.5 } };
@@ -359,12 +212,20 @@ function customClip(def) {
   return (t) => {
     const tt = def.loop ? t % def.duration : Math.min(t, def.duration);
     const bones = {};
-    for (const b in def.tracks || {}) { const v = sampleTrack(def.tracks[b], tt, 3); if (v) bones[b] = v; }
-    const h = sampleTrack(def.hips, tt, 1);
+    for (const b in def.tracks || {}) { const v = sampleSpline(def.tracks[b], tt, 3); if (v) bones[b] = v; }
+    const h = sampleSpline(def.hips || [], tt, 1);
     const expr = {};
-    for (const e in def.expr || {}) { const v = sampleTrack(def.expr[e], tt, 1); if (v) expr[e] = v[0]; }
+    for (const e in def.expr || {}) { const v = sampleSpline(def.expr[e], tt, 1); if (v) expr[e] = v[0]; }
     return { bones, hipsY: h ? h[0] : 0, expr };
   };
+}
+
+// An Orion-authored motion with a "layer" plays on top of what she is doing: hands and arms take over, the rest is added.
+function customToGesture(def) {
+  const arm = {}, add = {};
+  for (const b in def.tracks || {}) (/Arm|Hand|Shoulder|Thumb|Index|Middle|Ring|Little/.test(b) ? arm : add)[b] = def.tracks[b];
+  const g = { dur: def.duration, arm, add, both: def.layer === 'both', hips: def.hips, expr: def.expr, mouth: def.mouth, look: def.look };
+  return g;
 }
 
 // ---------------------------------------------------------------- the character
@@ -385,12 +246,13 @@ class Character {
     this.mode = 'idle'; this.mood = 'neutral'; this.frame = 'bust'; this.frameCur = { ...FRAMES.bust };
     this.clips = { ...CLIPS }; this.custom = {};
     this.active = null; // { name, t0, until, loop }
-    this.sceneX = 0; this.nextGazeAt = 0; this.lookUntil = 0; this.nextBlinkDouble = false; // calmed-down controllers
-    this.moodUntil = 0; this.poseMouth = 0; this.exprCur = {}; this.mouth = { level: 0, target: 0, vis: 0, visW: 0, queue: [], lastOnset: 0, until: 220, scriptUntil: 0 };
+    this.moodUntil = 0; this.poseMouth = 0; this.exprCur = {}; this.mouth = { level: 0, target: 0, vis: 0, visW: 0, queue: [], lastOnset: 0, until: 0 };
     this.look = { x: 0, y: 0, tx: 0, ty: 0 };
     this.point = null; // { x, y, until }
     this.blinkAt = 2; this.blinkT = -1; this.idleAt = 9;
-    this.fps = 40; this.last = 0; this.running = false; this.t = 0; this.paused = false; this.fast = 0;
+    this.layers = new Layers(); this.lifeOut = null; this.hipsX = 0;
+    this.fps = 30; this.last = 0; this.running = false; this.t = 0; this.paused = false; this.fast = 0;
+    this.life = new Life(this);
     this.size();
     addEventListener('resize', () => this.size());
     this.renderer.domElement.addEventListener('pointerdown', () => host().onTap());
@@ -422,7 +284,6 @@ class Character {
     this.restY = this.bones.hips ? this.bones.hips.position.y : 0.9;
     try { const hd = vrm.humanoid.getRawBoneNode('head'); if (hd) hd.scale.setScalar(0.95); } catch (e) {}
     if (vrm.lookAt) { vrm.lookAt.target = this.lookTarget; }
-    try { if (vrm.springBoneManager) vrm.springBoneManager.reset(); } catch (e) {}
     this.expr = vrm.expressionManager;
     this.applyPose(0, true);
     return vrm;
@@ -432,20 +293,22 @@ class Character {
   cmd(c) {
     try {
       switch (c.a) {
-        case 'state': this.mode = MODE_CLIP[c.mode] ? c.mode : 'idle'; this.nextGazeAt = 0; this.lookUntil = 0; if (this.mode === 'speaking') { this.mouth.until = 0; } break;
+        case 'state': this.mode = MODE_CLIP[c.mode] ? c.mode : 'idle'; if (this.mode === 'speaking') { this.mouth.until = 0; } break;
         case 'mood': this.mood = MOOD_EXPR[c.v] ? c.v : 'neutral'; this.moodUntil = c.ttl ? performance.now() + c.ttl : 0; break;
         case 'play': this.play(c.v, c.seconds, c.loop); break;
-        case 'stop': this.active = null; this.point = null; break;
+        case 'stop': this.active = null; this.point = null; this.layers.clear(this.t); this.life.stopSaying(); break;
+        case 'gesture': this.gesture(c.name || c.v, c); break;
+        case 'signal': this.life.signal(c.kind, c.detail); break;
+        case 'say': this.life.sayText(c.text, c.ms); break;
         case 'mouth': this.mouth.target = clamp(+c.v || 0, 0, 1); this.mouth.until = performance.now() + 220; break;
         case 'speak': this.speak(c.text || '', c.ms); break;
-        case 'look': this.look.tx = clamp(+c.x || 0, -1, 1); this.look.ty = clamp(+c.y || 0, -1, 1); this.lookUntil = performance.now() + 5000; break;
-        case 'point': this.point = { x: clamp(+c.x || 0, -1, 1), y: clamp(+c.y || 0, -1, 1), until: performance.now() + (c.ms || 3500) }; this.lookUntil = performance.now() + (c.ms || 3500); break;
+        case 'look': this.look.tx = clamp(+c.x || 0, -1, 1); this.look.ty = clamp(+c.y || 0, -1, 1); break;
+        case 'point': this.point = { x: clamp(+c.x || 0, -1, 1), y: clamp(+c.y || 0, -1, 1), until: performance.now() + (c.ms || 3500) }; break;
         case 'frame': this.frame = FRAMES[c.v] ? c.v : 'bust'; document.body.dataset.frame = this.frame; break;
         case 'fps': this.fps = clamp(+c.v || 30, 10, 60); break;
         case 'define': this.define(c.name, c.clip); break;
         case 'pause': this.paused = true; break;
-        // After a pause (hidden WebView, screen off) ignore the long gap and settle the hair/cloth physics.
-        case 'resume': this.paused = false; this.last = 0; this.nextGazeAt = 0; try { this.vrm && this.vrm.springBoneManager && this.vrm.springBoneManager.reset(); } catch (e) {} break;
+        case 'resume': this.paused = false; break;
         case 'model': return this.load(c.url).then(() => host().onReady(this.info()));
         default: break;
       }
@@ -458,7 +321,15 @@ class Character {
     this.custom[name] = def; this.clips[name] = customClip(def); host().onClip(JSON.stringify(Object.keys(this.custom)));
   }
 
+  gesture(name, o) {
+    if (GESTURES[name]) { this.life.gesture(name, { side: o && o.side === 'L' ? 'L' : o && o.side === 'R' ? 'R' : undefined, k: o && o.k, seconds: o && o.seconds }); return; }
+    const d = this.custom[name];
+    if (d && d.layer) { this.layers.start(customToGesture(d), this.t, { side: 'R', k: (o && o.k) || 1, seconds: o && o.seconds }); return; }
+    host().onError('unknown gesture ' + name);
+  }
+
   play(name, seconds, loop) {
+    if (GESTURES[name] || (this.custom[name] && this.custom[name].layer)) { this.gesture(name, { seconds }); return; }
     if (!this.clips[name]) { host().onError('unknown motion ' + name); return; }
     const isLoop = loop != null ? !!loop : (this.custom[name] ? !!this.custom[name].loop : LOOPING.has(name));
     const dur = seconds || (this.custom[name] ? this.custom[name].duration : (DURATION[name] || 4));
@@ -469,12 +340,11 @@ class Character {
   speak(text, ms) {
     const vowels = (text.toLowerCase().match(/[aeiou]/g) || []);
     this.mouth.queue = vowels.map((v) => ({ a: 'aa', e: 'ee', i: 'ih', o: 'oh', u: 'ou' }[v]));
-    // Text-only lip rhythm, used when no real audio amplitude is arriving (e.g. the character tool's say step).
-    this.mouth.scriptUntil = performance.now() + (ms || Math.min(12000, 80 * text.length));
-    this.lookUntil = this.mouth.scriptUntil; this.look.tx = 0; this.look.ty = 0.04;
+    this.mouth.until = performance.now() + (ms || Math.min(20000, 90 * text.length));
+    this.mouth.script = true;
   }
 
-  info() { return { bones: Object.keys(this.bones).length, expressions: this.expr ? Object.keys(this.expr.expressionMap || {}).length : 0, clips: Object.keys(this.clips) }; }
+  info() { return { bones: Object.keys(this.bones).length, expressions: this.expr ? Object.keys(this.expr.expressionMap || {}).length : 0, clips: Object.keys(this.clips).concat(GESTURE_NAMES) }; }
 
   // ---- pose
   pose(t) {
@@ -487,24 +357,26 @@ class Character {
       return o;
     };
     const base = (this.clips[MODE_CLIP[this.mode]] || this.clips.idle)(t);
-    const out = { bones: base.bones || {}, hipsY: base.hipsY || 0, rootX: base.rootX || 0, expr: { ...(base.expr || {}) }, look: base.look || null, mouth: base.mouth || 0 };
+    const out = { bones: base.bones || {}, hipsY: base.hipsY || 0, expr: { ...(base.expr || {}) }, look: base.look || null, mouth: base.mouth || 0 };
     if (this.mode !== 'idle') for (const e in MODE_EXPR[this.mode]) out.expr[e] = Math.max(out.expr[e] || 0, MODE_EXPR[this.mode][e]);
     const a = this.active;
     if (a) {
       const el = t - a.t0, left = a.until - t;
       if (left <= 0) this.active = null;
       else {
-        // The chosen motion eases in fast and settles a little slower, so she answers at once and still lands softly.
-        const w = smooth(clamp(Math.min(el / 0.24, left / 0.42), 0, 1));
+        // The chosen motion eases in over 0.4 s and out over 0.6 s, so it grows out of what she was doing and settles back.
+        const w = smooth(clamp(Math.min(el / 0.4, left / 0.6), 0, 1));
         const ov = this.clips[a.name](el, 1);
         out.bones = mix(out.bones, ov.bones, w);
         out.hipsY += ((ov.hipsY || 0) - out.hipsY) * w;
-        out.rootX += ((ov.rootX || 0) - (out.rootX || 0)) * w;
         for (const e in (ov.expr || {})) out.expr[e] = Math.max(out.expr[e] || 0, ov.expr[e] * w);
         if (ov.look && w > 0.5) out.look = ov.look;
         if (ov.mouth) out.mouth = Math.max(out.mouth, ov.mouth * w);
       }
     }
+    const lo = this.lifeOut;
+    if (lo) for (const b in lo.add) { const c = out.bones[b] || [0, 0, 0], v = lo.add[b]; out.bones[b] = [c[0] + v[0], c[1] + v[1], c[2] + v[2]]; }
+    this.layers.apply(out, t);
     this.poseMouthRaw = out.mouth;
     if (this.point && performance.now() < this.point.until) {
       // Arm toward a direction in the screen plane (x right, y up). Her right arm is on the viewer's left.
@@ -523,7 +395,9 @@ class Character {
   }
 
   applyPose(dt, snap) {
-    const t = this.t, p = this.pose(t), q = new THREE.Quaternion(), e = new THREE.Euler();
+    const t = this.t;
+    if (!snap && dt > 0) this.lifeOut = this.life.update(dt, t, this.mode, this.mode === 'speaking');
+    const p = this.pose(t), q = new THREE.Quaternion(), e = new THREE.Euler();
     this.poseMouth = p.mouth || 0;
     if (this.moodUntil && performance.now() > this.moodUntil) { this.mood = 'neutral'; this.moodUntil = 0; }
     const speed = this.fast ? 1.5 : 1;
@@ -535,20 +409,17 @@ class Character {
       const cur = this.cur[name] || (this.cur[name] = q.clone());
       cur.slerp(q, snap ? 1 : 1 - Math.exp(-dt * rate(name))); this.bones[name].quaternion.copy(cur);
     }
+    if (this.bones.hips && this.lifeOut) this.bones.hips.position.x += (this.lifeOut.hipsX - this.bones.hips.position.x) * (snap ? 1 : 1 - Math.exp(-dt * 2));
     if (this.bones.hips) { const target = this.restY + p.hipsY; this.bones.hips.position.y += (target - this.bones.hips.position.y) * (snap ? 1 : 1 - Math.exp(-dt * 6 * speed)); }
-    // A clip can step her sideways; the movement eases so she never snaps back to the center.
-    if (this.vrm && this.vrm.scene) {
-      const tx = p.rootX || 0;
-      this.sceneX += (tx - this.sceneX) * (snap ? 1 : 1 - Math.exp(-dt * 5));
-      this.vrm.scene.position.x = this.sceneX;
-    }
 
-    // Gaze: eyes lead through the VRM look-at target; the head follows a little and slowly.
-    const lk = p.look || [this.look.tx, this.look.ty];
-    this.look.x += (lk[0] - this.look.x) * Math.min(1, dt * 3.2); this.look.y += (lk[1] - this.look.y) * Math.min(1, dt * 3.2);
-    this.lookTarget.position.set(this.look.x * 0.6, 1.45 + this.look.y * 0.35, 1.2);
+    // look: eyes through the VRM look-at target, a little head follows
+    const lk0 = p.look || [this.look.tx, this.look.ty], gz = this.lifeOut ? this.lifeOut.gaze : [0, 0];
+    const lk = [lk0[0] + gz[0], lk0[1] + gz[1]];
+    this.look.x += (lk[0] - this.look.x) * Math.min(1, dt * 12); this.look.y += (lk[1] - this.look.y) * Math.min(1, dt * 12);
+    const drift = [noise(t * 0.5, 1) * 0.04, noise(t * 0.4, 2) * 0.03];
+    this.lookTarget.position.set((this.look.x + drift[0]) * 0.6, 1.45 + (this.look.y + drift[1]) * 0.35, 1.2);
     if (this.bones.head && !snap) {
-      const hq = new THREE.Quaternion().setFromEuler(new THREE.Euler(-this.look.y * 4 * D, this.look.x * 7 * D, 0));
+      const hq = new THREE.Quaternion().setFromEuler(new THREE.Euler(-(this.look.y + drift[1]) * 6 * D, (this.look.x + drift[0]) * 10 * D, 0));
       this.bones.head.quaternion.multiply(hq);
     }
 
@@ -559,17 +430,10 @@ class Character {
       add(MOOD_EXPR[this.mood] || {}); add(p.expr);
       const ke = snap ? 1 : 1 - Math.exp(-dt * 7);
       for (const n of EXPRS) { const c = this.exprCur[n] || 0, v = c + ((want[n] || 0) - c) * ke; this.exprCur[n] = v; this.expr.setValue(n, v); }
-      // blink: natural spacing with an occasional soft double blink, never on a fixed clock
+      // blink
       if (this.blinkT < 0 && t > this.blinkAt) { this.blinkT = 0; }
       let bl = 0;
-      if (this.blinkT >= 0) {
-        this.blinkT += dt; bl = Math.sin(clamp(this.blinkT / 0.15, 0, 1) * Math.PI);
-        if (this.blinkT > 0.15) {
-          this.blinkT = -1;
-          if (!this.nextBlinkDouble && Math.random() < 0.14) { this.nextBlinkDouble = true; this.blinkAt = t + 0.14; }
-          else { this.nextBlinkDouble = false; this.blinkAt = t + 2.4 + Math.random() * 3.8; }
-        }
-      }
+      if (this.blinkT >= 0) { this.blinkT += dt; bl = Math.sin(clamp(this.blinkT / 0.16, 0, 1) * Math.PI); if (this.blinkT > 0.16) { this.blinkT = -1; this.blinkAt = Math.random() < 0.16 ? t + 0.28 : t + 1.8 + Math.random() * 4.6; } }
       this.expr.setValue('blink', Math.max(bl, (this.exprCur.happy || 0) > 0.8 ? 0.0 : 0));
       this.updateMouth(dt, t);
     }
@@ -578,54 +442,36 @@ class Character {
   updateMouth(dt, t) {
     const m = this.mouth, now = performance.now();
     const talking = this.mode === 'speaking';
-    // Real lip sync: the app sends the voice amplitude level (0..1) every audio block, valid for ~220 ms.
-    const real = now < m.until;
-    let target = real ? clamp(m.target, 0, 1) * 0.92 : 0;
+    let target = now < m.until ? m.target : 0;
+    const pm = this.poseMouth || 0;
     let fake = false;
-    if (!real && now < m.scriptUntil) {
-      target = 0.24 + 0.42 * Math.abs(Math.sin(t * 6.2 * Math.PI)); fake = true;   // text-only (say) lip rhythm
-    } else if (!real && talking) {
-      // Engines with no amplitude callback (Android TTS): quiet plausible mouth movement, not a loud scrawl.
-      target = 0.16 + 0.3 * Math.abs(Math.sin(t * 6.4) * Math.sin(t * 1.9 + 0.7)); fake = true;
-    }
+    if (m.script && now < m.until) { target = 0.35 + 0.65 * Math.abs(Math.sin(t * 7 * Math.PI)); fake = true; }
+    else if (talking && now >= m.until) { target = 0.3 + 0.55 * Math.abs(Math.sin(t * 8.5) * Math.sin(t * 2.7 + 1)); fake = true; }
+    if (now >= m.until) m.script = false;
 
-    // Body energy: follows the real voice level. Emphasis gestures stay small and rare, not a random dance.
+    // Energy and emphasis from the voice (real level when there is one, a plausible rhythm when there is not).
     const V = VOICE;
     const rise = target - (m.prev || 0); m.prev = target;
-    V.e += (target - V.e) * Math.min(1, dt * (target > V.e ? 18 : 6));
-    if (real) {
-      if (rise > 0.2 && target > 0.45 && now - V.lastBeat > 420) {
-        V.lastBeat = now;
-        const side = Math.random(), power = 0.28 + 0.3 * clamp(target, 0, 1);
-        if (side < 0.45) V.gR = Math.min(1, V.gR + power);
-        else if (side < 0.9) V.gL = Math.min(1, V.gL + power);
-        else { V.gR = Math.min(1, V.gR + power * 0.6); V.gL = Math.min(1, V.gL + power * 0.6); }
-      }
-    } else if (talking) {
-      // Slow left/right emphasis so her hands still answer the voice when the engine gives no level.
-      const beatI = Math.floor(t * 1.6);
-      if (beatI !== V.beatI) {
-        V.beatI = beatI;
-        const pick = ((beatI % 4) + 4) % 4;
-        if (pick === 0) V.gR = Math.min(1, V.gR + 0.26);
-        else if (pick === 1) V.gL = Math.min(1, V.gL + 0.26);
-      }
+    V.e += (target - V.e) * Math.min(1, dt * (target > V.e ? 24 : 7));
+    if (rise > (fake ? 0.12 : 0.18) && target > 0.5 && now - V.lastBeat > (fake ? 520 : 300) && (!fake || Math.random() < 0.55)) {
+      V.lastBeat = now; V.beat = 1;
+      if (talking) this.life.onBeat(target);
     }
-    V.beat *= Math.exp(-dt * 3.5); V.gR *= Math.exp(-dt * 1.4); V.gL *= Math.exp(-dt * 1.4);
-    if (!talking && !real) V.e *= Math.exp(-dt * 5);
+    V.beat *= Math.exp(-dt * 5); V.gR *= Math.exp(-dt * 1.7); V.gL *= Math.exp(-dt * 1.7);
+    if (!talking && now >= m.until) V.e *= Math.exp(-dt * 6);
 
     // Mouth shape follows how open the voice is: wide vowels when loud, narrow when soft.
-    const lvl = Math.max(target, this.poseMouth || 0);
+    const lvl = Math.max(target, pm);
     if (!m.vis) m.vis = 'aa';
-    const bIdx = Math.floor(t * (fake ? 6 : 8));
-    if (bIdx !== m.lastOnset && lvl > 0.2) {
+    const bIdx = Math.floor(t * (fake ? 7 : 9));
+    if (bIdx !== m.lastOnset && lvl > 0.22) {
       m.lastOnset = bIdx;
       m.vis = (m.queue.length && fake) ? m.queue.shift() : lvl > 0.72 ? (rise >= 0 ? 'aa' : 'oh') : lvl > 0.5 ? (bIdx % 2 ? 'ee' : 'ih') : (bIdx % 3 ? 'ou' : 'ih');
     }
-    m.level += (lvl - m.level) * Math.min(1, dt * 18);
+    m.level += (lvl - m.level) * Math.min(1, dt * 20);
     for (const v of VISEMES) {
-      const goal = v === m.vis ? m.level * (v === 'aa' ? 0.9 : 0.75) : 0;
-      this.mouthCur = this.mouthCur || {}; const c = this.mouthCur[v] || 0; const nv = c + (goal - c) * Math.min(1, dt * 20); this.mouthCur[v] = nv; this.expr.setValue(v, nv);
+      const goal = v === m.vis ? m.level * (v === 'aa' ? 0.95 : 0.8) : 0;
+      this.mouthCur = this.mouthCur || {}; const c = this.mouthCur[v] || 0; const nv = c + (goal - c) * Math.min(1, dt * 22); this.mouthCur[v] = nv; this.expr.setValue(v, nv);
     }
   }
 
@@ -635,12 +481,10 @@ class Character {
     const tick = (now) => {
       requestAnimationFrame(tick);
       if (this.paused || document.hidden || !this.vrm) return;
-      const busy = this.fast || this.active || this.point || this.mode !== 'idle';
-      const fps = this.fast ? Math.max(this.fps, 45) : busy ? Math.max(this.fps, 40) : Math.max(this.fps, 30);
+      const busy = this.fast || this.active || this.point || this.mode !== 'idle' || this.layers.items.length > 0;
+      const fps = this.fast ? Math.max(this.fps, 50) : busy ? Math.max(this.fps, 45) : this.fps;
       if (now - this.last < 1000 / fps - 2) return;
-      // Clamp the step so a long WebView pause never swings the body or hair physics.
-      const dt = Math.min(0.05, (now - this.last) / 1000 || 0.033); this.last = now; this.t += dt;
-      this.updateAccents(now);
+      const dt = Math.min(0.1, (now - this.last) / 1000 || 0.033); this.last = now; this.t += dt;
       if (!this.active || !/dance|celebrate|cheer/.test(this.active.name)) this.fast = 0;
       this.applyPose(dt, false);
       this.vrm.update(dt);
@@ -648,33 +492,6 @@ class Character {
       this.renderer.render(this.scene, this.camera);
     };
     requestAnimationFrame(tick);
-  }
-
-  // Gaze controller: the eyes hold a target, then glance to a new one on their own slower clock. This is the main
-  // "alive" signal in idle and replaces the old random gesture roulette.
-  updateAccents(now) {
-    if (now < this.lookUntil) return;
-    if (now < this.nextGazeAt) return;
-    const mode = this.mode;
-    if (mode === 'speaking' || mode === 'listening') {
-      // Eye contact with the person, with a small drift and an occasional brief look aside.
-      const brief = Math.random() < 0.16;
-      this.look.tx = brief ? (Math.random() * 0.5 - 0.25) : (Math.random() * 0.16 - 0.08);
-      this.look.ty = brief ? 0.04 : (Math.random() * 0.1 - 0.05);
-      this.nextGazeAt = now + (brief ? 850 + Math.random() * 650 : 2300 + Math.random() * 2800);
-    } else if (mode === 'thinking' || mode === 'acting') {
-      this.look.tx = -0.45 + Math.random() * 0.35;
-      this.look.ty = 0.28 + Math.random() * 0.22;
-      this.nextGazeAt = now + 3000 + Math.random() * 3200;
-    } else if (mode === 'waiting') {
-      this.look.tx = (Math.random() * 2 - 1) * 0.2; this.look.ty = -0.1 + Math.random() * 0.12;
-      this.nextGazeAt = now + 3400 + Math.random() * 3600;
-    } else {
-      // Idle: relaxed looking around the room and back toward the person.
-      this.look.tx = (Math.random() * 2 - 1) * 0.42;
-      this.look.ty = (Math.random() * 2 - 1) * 0.14;
-      this.nextGazeAt = now + 3200 + Math.random() * 4600;
-    }
   }
 
   updateCamera(dt) {

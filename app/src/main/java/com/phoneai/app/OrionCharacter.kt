@@ -77,6 +77,11 @@ internal object OrionAppearance {
     var frame by mutableStateOf("full"); private set
     /** Keep her on screen over other apps when Orion's own screens are closed. */
     var floating by mutableStateOf(true); private set
+    /** True while the live call is open: she is only on screen there (the chat keeps the orb). */
+    @Volatile var inCall = false
+    val alive: Boolean get() = character || inCall
+    /** Stage mode: the chat is hidden, so she stands large in the middle of her own scene. */
+    var stage by mutableStateOf(false)
     /** Bumped when the model file changes so every view reloads it. */
     var modelVersion by mutableStateOf(0); private set
 
@@ -110,8 +115,7 @@ internal object OrionAppearance {
         loaded = true
         runCatching {
             val p = prefs(c)
-            // She is the face of Orion by default; anyone who chose the orb keeps it.
-            character = p.getBoolean("on", true)
+            character = p.getBoolean("on", false)
             widthDp = clampWidth(p.getInt("w", 150))
             fx = clampFraction(p.getFloat("fx", 0.84f))
             fy = clampFraction(p.getFloat("fy", 0.74f))
@@ -119,6 +123,11 @@ internal object OrionAppearance {
             // She used to be cropped at the waist; everyone starts again from the full body once.
             if (!p.getBoolean("frame_v2", false)) { frame = "full"; p.edit().putString("frame", "full").putBoolean("frame_v2", true).apply() }
             floating = p.getBoolean("float", true)
+            // She now lives in the live call only; chat and the home screen keep the orb. Once.
+            if (!p.getBoolean("live_only_v1", false)) {
+                character = false; floating = false
+                p.edit().putBoolean("on", false).putBoolean("float", false).putBoolean("live_only_v1", true).apply()
+            }
         }
     }
 
@@ -171,7 +180,8 @@ internal object OrionAppearance {
 internal object OrionCharacterBus {
     interface Sink { fun send(json: String) }
 
-    val builtin = listOf("hair", "glance", "sway", "idle", "talk", "listen", "think", "work", "wait", "worry", "wave", "laugh", "celebrate", "dance", "dance2", "shy", "shrug", "nod", "shake", "bow", "surprised", "sad", "cheer", "stretch", "yawn", "clap", "lookAround", "tilt", "roll", "walk", "giggle", "point", "palmOut", "handChest", "openArms", "spin", "bounce", "sass", "pose", "ponder")
+    val builtin = listOf("hair", "glance", "sway", "idle", "talk", "listen", "think", "work", "wait", "worry", "wave", "laugh", "celebrate", "dance", "dance2", "shy", "shrug", "nod", "shake", "bow", "surprised", "sad", "cheer",
+        "openPalm", "present", "chop", "pointUp", "toChest", "flick", "count", "rockPalm", "reach", "circle", "fistPump", "tuckHair", "fidget", "yawn", "openBoth", "presentBoth", "bigBoth", "hugSelf", "stretch", "headTilt", "nodSmall", "nodDeep", "shakeSmall", "leanIn", "leanBack", "sigh", "shrugLight", "thinkAway", "smileGlance", "lookAround", "waveSmall")
     val moods = listOf("neutral", "happy", "joyful", "sad", "angry", "surprised", "relaxed", "calm", "focused", "shy")
 
     private val sinks = java.util.concurrent.CopyOnWriteArraySet<Sink>()
@@ -181,21 +191,6 @@ internal object OrionCharacterBus {
     @Volatile private var lastMouth = 0f
     @Volatile private var lastMouthAt = 0L
     @Volatile private var ctx: Context? = null
-    @Volatile private var lastSceneAt = 0L
-    private val recentLines = ArrayDeque<Pair<String, String>>()
-
-    /** Remember the last few lines of the live conversation so the director can see the situation, not one line. */
-    fun note(role: String, text: String) {
-        val t = text.replace(Regex("\\s+"), " ").trim().take(180)
-        if (t.isEmpty()) return
-        synchronized(recentLines) {
-            if (recentLines.lastOrNull()?.second == t) return
-            recentLines.addLast(role to t)
-            while (recentLines.size > 6) recentLines.removeFirst()
-        }
-    }
-
-    fun recent(): String = synchronized(recentLines) { recentLines.joinToString("\n") { (r, t) -> "$r: $t" } }
 
     fun modeName(m: OrbView.Mode): String = when (m) {
         OrbView.Mode.IDLE -> "idle"
@@ -229,6 +224,15 @@ internal object OrionCharacterBus {
     fun attach(s: Sink, c: Context? = null) {
         if (c != null) ctx = c.applicationContext
         sinks.add(s)
+        runCatching {
+            val i = ctx?.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+            if (i != null) {
+                val level = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100 / i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+                val charging = i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0
+                if (level in 0..15 && !charging) handler.postDelayed({ signal("battery_low") }, 4000)
+                else if (charging) handler.postDelayed({ signal("charging") }, 4000)
+            }
+        }
         s.send(JSONObject().put("a", "mood").put("v", lastMood).toString())
         s.send(JSONObject().put("a", "state").put("mode", lastMode).toString())
         if (OrionAppearance.frame.isNotEmpty()) s.send(JSONObject().put("a", "frame").put("v", OrionAppearance.frame).toString())
@@ -242,10 +246,36 @@ internal object OrionCharacterBus {
 
     private fun emit(o: JSONObject) { val j = o.toString(); sinks.forEach { runCatching { it.send(j) } } }
 
+    fun moodNow(): String = lastMood
+    fun modeNow(): String = lastMode
+
     fun state(mode: OrbView.Mode) {
         val n = modeName(mode)
         if (n == lastMode) return
         lastMode = n; emit(JSONObject().put("a", "state").put("mode", n))
+        when (n) {
+            "listening" -> note("Listening\u2026", 0)
+            "thinking" -> note("Thinking it through\u2026", 0)
+            "acting" -> note("Working on it\u2026", 0)
+            "waiting" -> note("Waiting for your OK", 0)
+            "error" -> note("Paused: a step failed", 0)
+            "speaking" -> note("Speaking", 0)
+            else -> note("", 0)
+        }
+    }
+
+    // ---- a live caption of what Orion is doing, shown under her
+    @Volatile var caption: String = ""
+    private val captionSinks = java.util.concurrent.CopyOnWriteArraySet<(String) -> Unit>()
+    private var captionGen = 0
+    fun onCaption(f: (String) -> Unit): () -> Unit { captionSinks.add(f); f(caption); return { captionSinks.remove(f) } }
+    /** [ttlMs] 0 keeps the line until the next one. */
+    fun note(text: String, ttlMs: Long = 4000) {
+        runCatching { handler.post {
+            caption = text; val g = ++captionGen
+            captionSinks.forEach { runCatching { it(text) } }
+            if (ttlMs > 0 && text.isNotEmpty()) handler.postDelayed({ if (g == captionGen) { caption = if (lastMode == "idle") "" else caption; if (lastMode == "idle") captionSinks.forEach { runCatching { it("") } } } }, ttlMs)
+        } }
     }
     fun mood(m: String, ttlMs: Int = 0) { val v = if (m in moods) m else "neutral"; lastMood = v; emit(JSONObject().put("a", "mood").put("v", v).apply { if (ttlMs > 0) put("ttl", ttlMs) }) }
     fun frame(v: String) { lastFrame = v; emit(JSONObject().put("a", "frame").put("v", v)) }
@@ -256,6 +286,22 @@ internal object OrionCharacterBus {
         lastMouth = l; lastMouthAt = now
         emit(JSONObject().put("a", "mouth").put("v", l.toDouble()))
     }
+    /** The words she is saying: her hands and head follow the sentences (a question tilts the head, "I" goes to the chest, "no" chops). */
+    fun said(text: String) {
+        if (!OrionAppearance.alive || sinks.isEmpty() || text.isBlank()) return
+        val t = text.take(900)
+        emit(JSONObject().put("a", "say").put("text", t).put("ms", (t.length * 66).coerceAtMost(60_000)))
+    }
+    @Volatile private var lastSignalAt = HashMap<String, Long>()
+    /** Something happened around her (typing, a picture, another app, the battery): she notices it. */
+    fun signal(kind: String, detail: String = "") {
+        if (!OrionAppearance.alive || sinks.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val gap = if (kind == "typing") 700L else 4000L
+        synchronized(lastSignalAt) { if (now - (lastSignalAt[kind] ?: 0L) < gap) return; lastSignalAt[kind] = now }
+        emit(JSONObject().put("a", "signal").put("kind", kind).put("detail", detail.take(60)))
+    }
+    fun gesture(name: String, side: String = "", k: Double = 1.0) { emit(JSONObject().put("a", "gesture").put("name", name).apply { if (side.isNotEmpty()) put("side", side); put("k", k) }) }
     fun speak(text: String, ms: Int = 0) { emit(JSONObject().put("a", "speak").put("text", text.take(400)).put("ms", ms)) }
     fun play(name: String, seconds: Float = 0f) { emit(JSONObject().put("a", "play").put("v", name).apply { if (seconds > 0f) put("seconds", seconds.toDouble()) }) }
     @Volatile private var perfGen = 0
@@ -265,7 +311,7 @@ internal object OrionCharacterBus {
 
     /** She points at a spot on the screen, measured in pixels from the top-left. */
     fun pointAtPx(c: Context, xPx: Float, yPx: Float, ms: Int = 2500) {
-        if (!OrionAppearance.character || sinks.isEmpty()) return
+        if (!OrionAppearance.alive || sinks.isEmpty()) return
         val m = c.resources.displayMetrics
         val (dx, dy) = OrionAppearance.direction(xPx - OrionAppearance.fx * m.widthPixels, yPx - OrionAppearance.fy * m.heightPixels)
         point(dx, dy, ms)
@@ -273,36 +319,19 @@ internal object OrionCharacterBus {
 
     /** She reacts to words: mood and a motion judged from the text, fading back to calm. Orion's own `character` choices override. */
     fun feel(text: String) {
-        if (!OrionAppearance.character || sinks.isEmpty()) return
+        if (!OrionAppearance.alive || sinks.isEmpty()) return
         val key = text.hashCode(); val now = System.currentTimeMillis()
         if (key == lastFeelKey && now - lastFeelAt < 6000L) return // spoken and shown at once: react once
         lastFeelKey = key; lastFeelAt = now
-        note("orion", text)
         OrionAppearance.appCtx?.let { c -> runCatching { OrionCharacterDirector.maybeDirect(c, text) } }
         val f = OrionCharacterMind.read(text)
-        if (f.motion != null) {
-            emit(JSONObject().put("a", "mood").put("v", f.mood).put("ttl", 14_000))
-            lastMood = f.mood
-            play(f.motion, f.seconds)
-            return
-        }
-        // No key word matched: a calm, predictable reply gesture. She should not pick a random dance or pose
-        // for an ordinary sentence; the model director still adds a fitting motion when the moment calls for one.
-        val q = text.trimEnd().endsWith("?")
-        val spokeMove = when {
-            q -> "tilt"
-            text.length > 220 -> "palmOut"
-            text.length > 90 -> "handChest"
-            else -> "nod"
-        }
-        val spokeMood = if (q) "calm" else "happy"
-        emit(JSONObject().put("a", "mood").put("v", spokeMood).put("ttl", 9_000))
-        lastMood = spokeMood
-        play(spokeMove, when (spokeMove) { "palmOut" -> 1.7f; "handChest" -> 1.5f; "tilt" -> 1.5f; else -> 1.1f })
+        if (f.motion == null) return
+        emit(JSONObject().put("a", "mood").put("v", f.mood).put("ttl", 14_000))
+        lastMood = f.mood
+        play(f.motion, f.seconds)
     }
 
     private val handler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
-    @Volatile private var tapCount = 0L
     @Volatile private var lastHeardAt = 0L
     @Volatile private var lastFeelKey = 0
     @Volatile private var lastFeelAt = 0L
@@ -313,53 +342,33 @@ internal object OrionCharacterBus {
 
     /** Orion starts a tool: she glances at what he looks at, and shows the kind of work (typing for code, thinking for research). */
     fun activity(tool: String) {
-        if (!OrionAppearance.character || sinks.isEmpty()) return
+        if (!OrionAppearance.alive || sinks.isEmpty()) return
         seeing(tool)
+        note("Using " + tool.replace('_', ' ').take(28), 6000)
         val t = tool.lowercase(); val now = System.currentTimeMillis()
-        if (now - lastActAt < 1800L) return
+        if (now - lastActAt < 4000L) return
         val clip = when {
-            Regex("shell|exec|python|code|dev_|write|edit|build|git|apk|install|termux").containsMatchIn(t) -> "work"
-            Regex("search|research|fetch|web|browse|read|recall|memory|note|calendar|gmail|mail").containsMatchIn(t) -> "think"
-            Regex("tap|click|swipe|scroll|type|open|launch|app|device|screen|ui|accessib|phone|call|sms").containsMatchIn(t) -> "point"
-            else -> "ponder"
-        }
+            Regex("shell|exec|python|code|dev_|write|edit|build|git|apk|install").containsMatchIn(t) -> "work"
+            Regex("search|research|fetch|web|browse|read|recall|memory").containsMatchIn(t) -> "think"
+            else -> null
+        } ?: return
         lastActAt = now
-        // Seeing a tool name she does not know still gets a thinking beat, so every step shows on her face.
-        play(clip, if (clip == "point") 2.2f else 3.2f)
+        play(clip, 4f)
     }
 
     /** A tool came back failed: a short worried beat, at most every ten seconds. */
     fun toolDone(failed: Boolean) {
-        if (!failed || !OrionAppearance.character || sinks.isEmpty()) return
+        if (!failed || !OrionAppearance.alive || sinks.isEmpty()) return
         val now = System.currentTimeMillis()
         if (now - lastFailAt < 10_000L) return
         lastFailAt = now
+        note("That step failed, trying another way", 4000)
         play("worry", 2.5f)
     }
 
-    /** A notification arrived: she glances up, curious. */
-    fun notice(app: String) {
-        if (!OrionAppearance.character || sinks.isEmpty()) return
-        val now = System.currentTimeMillis()
-        if (now - lastSceneAt < 5000L) return
-        lastSceneAt = now
-        mood("surprised", 2500)
-        play("glance", 2.2f)
-    }
-
-    /** Orion recalled something from memory or looked something up: she turns thoughtful for a moment. */
-    fun recall(what: String) {
-        if (!OrionAppearance.character || sinks.isEmpty()) return
-        val now = System.currentTimeMillis()
-        if (now - lastSceneAt < 6000L) return
-        lastSceneAt = now
-        mood("focused", 3500)
-        play("ponder", 2.6f)
-    }
-
-    /** While the person is talking she leans in and listens; partial words keep that pose alive. */
+    /** While the person is talking she leans in and listens; partial words only keep that pose alive. */
     fun hearing() {
-        if (!OrionAppearance.character || sinks.isEmpty()) return
+        if (!OrionAppearance.alive || sinks.isEmpty()) return
         val now = System.currentTimeMillis()
         if (now - lastHeardAt < 2500L) return
         lastHeardAt = now
@@ -368,11 +377,10 @@ internal object OrionCharacterBus {
 
     /** What the person said: she reacts to their words the way a person listening would (a nod, then the feeling). */
     fun heard(text: String) {
-        if (!OrionAppearance.character || sinks.isEmpty() || text.isBlank()) return
+        if (!OrionAppearance.alive || sinks.isEmpty() || text.isBlank()) return
         val key = text.hashCode(); val now = System.currentTimeMillis()
         if (key == lastHeardKey && now - lastHeardTextAt < 6000L) return // spoken and typed into the chat: react once
         lastHeardKey = key; lastHeardTextAt = now
-        note("user", text)
         val f = OrionCharacterMind.read(text)
         handler.post {
             if (f.motion == null) { play("nod", 1.3f) }
@@ -385,7 +393,7 @@ internal object OrionCharacterBus {
 
     /** What Orion is doing with his eyes: she glances at the screen when he looks at it, or toward the person for the camera. */
     fun seeing(tool: String) {
-        if (!OrionAppearance.character || sinks.isEmpty()) return
+        if (!OrionAppearance.alive || sinks.isEmpty()) return
         val t = tool.lowercase()
         when {
             t.contains("camera") || t.contains("photo") || t.contains("selfie") -> { look(0f, 0.1f); mood("surprised", 2500) }
@@ -426,13 +434,7 @@ internal object OrionCharacterBus {
             "fail" -> { play("surprised", 1.6f); mood("sad") }
             "greet" -> play("wave", 2.6f)
             "nod" -> play("nod", 1.4f)
-            "tap" -> {
-                // Every tap picks a different small answer instead of the same nod; no big performance for a tap.
-                val picks = listOf("nod", "tilt", "wave", "giggle", "pose", "shy")
-                val pick = picks[((tapCount++ + System.currentTimeMillis() / 1000L) % picks.size).toInt()]
-                mood(if (pick == "shy") "shy" else "happy", 5000)
-                play(pick, when (pick) { "wave" -> 2.2f; "giggle" -> 1.6f; "pose" -> 1.8f; else -> 1.3f })
-            }
+            "tap" -> play(listOf("wave", "shy", "nod", "cheer").random(), 2.2f)
             else -> {}
         }
     }
@@ -454,7 +456,7 @@ internal object OrionCharacterBus {
     /** The `character` tool. */
     fun tool(c: Context, a: JSONObject): String {
         OrionAppearance.ensure(c)
-        fun need(): String? = if (!OrionAppearance.character) "note: the character is hidden; use action show first so it can be seen" else null
+        fun need(): String? = if (!OrionAppearance.alive) "note: the character is hidden; use action show first so it can be seen" else null
         return when (a.optString("action", "list").lowercase()) {
             "show" -> { OrionAppearance.setCharacter(c, true); "character shown" }
             "hide" -> { OrionAppearance.setCharacter(c, false); "character hidden; the orb is back" }
@@ -464,6 +466,12 @@ internal object OrionCharacterBus {
                 if (n !in builtin && n !in customNames(c)) "error: unknown motion '$n'. Motions: ${(builtin + customNames(c)).joinToString()}"
                 else { play(n, a.optDouble("seconds", 0.0).toFloat()); "playing $n" + (need()?.let { "; $it" } ?: "") }
             }
+            "gesture" -> {
+                val n = a.optString("name", a.optString("value"))
+                if (n !in builtin && n !in customNames(c)) "error: unknown gesture '$n'. Gestures: ${builtin.filter { it.first().isLowerCase() && it !in setOf("idle", "talk", "listen", "work", "wait") }.joinToString()}"
+                else { gesture(n, a.optString("side").uppercase().take(1), a.optDouble("intensity", 1.0).coerceIn(0.3, 1.4)); "gesturing $n" }
+            }
+            "say" -> { said(a.optString("text", a.optString("value"))); "her body follows those words" }
             "stop" -> { stop(); "stopped" }
             "react" -> { react(a.optString("value", "tap")); "reacted" }
             "look" -> { look(a.optDouble("x", 0.0).toFloat(), a.optDouble("y", 0.0).toFloat()); "looking" }
@@ -498,7 +506,7 @@ internal object OrionCharacterBus {
             "list" -> "character ${if (OrionAppearance.character) "shown" else "hidden"}; frame ${OrionAppearance.frame}; width ${OrionAppearance.widthDp} dp at (${"%.2f".format(OrionAppearance.fx)}, ${"%.2f".format(OrionAppearance.fy)}). " +
                 "Motions: ${builtin.joinToString()}; authored: ${customNames(c).joinToString().ifBlank { "none" }}. Moods: ${moods.joinToString()}. Frames: ${OrionAppearance.frames.joinToString()}. " +
                 "Bones for animate: hips spine chest upperChest neck head leftShoulder rightShoulder leftUpperArm rightUpperArm leftLowerArm rightLowerArm leftHand rightHand leftUpperLeg rightUpperLeg leftLowerLeg rightLowerLeg leftFoot rightFoot; arms hang at -68/+68 on z; expressions: happy sad angry surprised relaxed."
-            else -> "error: action must be show, hide, mood, play, stop, react, feel, hear, perform, sketch, look, point, frame, size, move, reset, float, model, animate or list"
+            else -> "error: action must be show, hide, mood, play, gesture, say, stop, react, feel, hear, perform, sketch, look, point, frame, size, move, reset, float, model, animate or list"
         }
     }
 }
@@ -601,12 +609,13 @@ internal fun OrionCharacterOverlay(mode: OrbView.Mode, speech: Float) {
         val density = LocalDensity.current
         val screenW = constraints.maxWidth.toFloat()
         val screenH = constraints.maxHeight.toFloat()
-        val w = OrionAppearance.widthPx(OrionAppearance.widthDp, density.density, screenW.toInt()).toFloat()
+        val stage = OrionAppearance.stage
+        val w = if (stage) minOf(screenW * 0.96f, screenH * 0.66f / OrionAppearance.aspect()) else OrionAppearance.widthPx(OrionAppearance.widthDp, density.density, screenW.toInt()).toFloat()
         val h = w * OrionAppearance.aspect()
         var controls by remember { mutableStateOf(false) }
-        val cx = (OrionAppearance.fx * screenW).coerceIn(w * 0.35f, screenW - w * 0.35f)
-        val cy = (OrionAppearance.fy * screenH).coerceIn(h * 0.35f, screenH - h * 0.35f)
-        LaunchedEffect(OrionAppearance.fx, OrionAppearance.fy, OrionAppearance.widthDp) { delay(500); OrionAppearance.persist(ctx) }
+        val cx = if (stage) screenW / 2f else (OrionAppearance.fx * screenW).coerceIn(w * 0.35f, screenW - w * 0.35f)
+        val cy = if (stage) screenH * 0.5f else (OrionAppearance.fy * screenH).coerceIn(h * 0.35f, screenH - h * 0.35f)
+        LaunchedEffect(OrionAppearance.fx, OrionAppearance.fy, OrionAppearance.widthDp) { delay(500); if (!OrionAppearance.stage) OrionAppearance.persist(ctx) }
         LaunchedEffect(controls) { if (controls) { delay(4500); controls = false } }
         Box(
             Modifier.offset { IntOffset((cx - w / 2f).roundToInt(), (cy - h / 2f).roundToInt()) }
@@ -620,6 +629,14 @@ internal fun OrionCharacterOverlay(mode: OrbView.Mode, speech: Float) {
                 )
             }
             DisposableEffect(Unit) { onDispose { holder[0]?.release(); holder[0] = null } }
+            var caption by remember { mutableStateOf("") }
+            DisposableEffect(Unit) { val off = OrionCharacterBus.onCaption { caption = it }; onDispose { off() } }
+            if (caption.isNotEmpty()) {
+                androidx.compose.material3.Text(
+                    caption, color = Color(0xFFE6E8F2), fontSize = 11.sp, maxLines = 1,
+                    modifier = Modifier.align(Alignment.BottomCenter).clip(RoundedCornerShape(12.dp)).background(Color(0xB3101118)).padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
             Box(
                 Modifier.fillMaxSize()
                     .semantics { contentDescription = "Orion character. Drag to move, pinch to resize, double tap to change framing, long press for controls." }
@@ -630,8 +647,8 @@ internal fun OrionCharacterOverlay(mode: OrbView.Mode, speech: Float) {
                             onLongPress = { controls = !controls }
                         )
                     }
-                    .pointerInput(screenW, screenH) {
-                        detectTransformGestures { _, pan, zoom, _ ->
+                    .pointerInput(screenW, screenH, stage) {
+                        if (!stage) detectTransformGestures { _, pan, zoom, _ ->
                             val nx = (OrionAppearance.fx * screenW + pan.x) / screenW
                             val ny = (OrionAppearance.fy * screenH + pan.y) / screenH
                             OrionAppearance.setPlaceLive(nx, ny)
@@ -671,7 +688,7 @@ internal object OrionCharacterDock {
     @SuppressLint("ClickableViewAccessibility")
     fun attach(a: Activity, big: Boolean = false) {
         OrionAppearance.ensure(a)
-        if (!OrionAppearance.character) return
+        if (!OrionAppearance.character && !big) return
         val root = a.findViewById<ViewGroup>(android.R.id.content) ?: return
         if (root.findViewWithTag<View>(TAG) != null) return
         val density = a.resources.displayMetrics.density
@@ -685,10 +702,14 @@ internal object OrionCharacterDock {
         view.tag = TAG
         root.addView(view, FrameLayout.LayoutParams(wPx.roundToInt(), (wPx * asp).roundToInt(), Gravity.TOP or Gravity.START))
         if (big) {
+            OrionAppearance.inCall = true
+            // Her room sits behind everything else on the call screen.
+            (root.getChildAt(0))?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            root.addView(OrionLiveStageView(a), 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             OrionCharacterBus.frame("full")
             view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
                 override fun onViewAttachedToWindow(v: View) {}
-                override fun onViewDetachedFromWindow(v: View) { OrionCharacterBus.frame(OrionAppearance.frame) }
+                override fun onViewDetachedFromWindow(v: View) { OrionAppearance.inCall = false; OrionCharacterBus.frame(OrionAppearance.frame) }
             })
         }
         fun place() {
