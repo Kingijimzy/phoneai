@@ -304,6 +304,17 @@ internal object OrionCharacterBus {
     }
     fun gesture(name: String, side: String = "", k: Double = 1.0) { emit(JSONObject().put("a", "gesture").put("name", name).apply { if (side.isNotEmpty()) put("side", side); put("k", k) }) }
     fun speak(text: String, ms: Int = 0) { emit(JSONObject().put("a", "speak").put("text", text.take(400)).put("ms", ms)) }
+    /** Plays a .vrma mocap clip from filesDir/orion_character/anim/<name>.vrma over her body. */
+    fun vrma(name: String, loop: Boolean = false, speed: Double = 1.0) { emit(JSONObject().put("a", "vrma").put("url", "https://orion.local/anim/" + name.filter { it.isLetterOrDigit() || it in "-_" } + ".vrma").put("loop", loop).put("speed", speed)) }
+    /** Tints clothing: top, bottom, shoes, hair as #rrggbb; reset restores the originals. */
+    fun outfit(top: String = "", bottom: String = "", shoes: String = "", hair: String = "", reset: Boolean = false) {
+        val ok = Regex("#[0-9a-fA-F]{6}")
+        emit(JSONObject().put("a", "outfit").apply {
+            if (reset) put("reset", 1)
+            if (ok.matches(top)) put("top", top); if (ok.matches(bottom)) put("bottom", bottom)
+            if (ok.matches(shoes)) put("shoes", shoes); if (ok.matches(hair)) put("hair", hair)
+        })
+    }
     fun play(name: String, seconds: Float = 0f) { emit(JSONObject().put("a", "play").put("v", name).apply { if (seconds > 0f) put("seconds", seconds.toDouble()) }) }
     @Volatile private var perfGen = 0
     fun stop() { perfGen++; emit(JSONObject().put("a", "stop")) }
@@ -472,6 +483,17 @@ internal object OrionCharacterBus {
                 if (n !in builtin && n !in customNames(c)) "error: unknown gesture '$n'. Gestures: ${builtin.filter { it.first().isLowerCase() && it !in setOf("idle", "talk", "listen", "work", "wait") }.joinToString()}"
                 else { gesture(n, a.optString("side").uppercase().take(1), a.optDouble("intensity", 1.0).coerceIn(0.3, 1.4)); "gesturing $n" }
             }
+            "vrma" -> {
+                val dir = java.io.File(c.applicationContext.filesDir, "orion_character/anim")
+                val have = dir.listFiles { f -> f.extension.equals("vrma", true) }?.map { it.nameWithoutExtension }.orEmpty().sorted()
+                val n = a.optString("name", a.optString("value"))
+                if (n.isBlank() || n !in have) "vrma clips available: ${if (have.isEmpty()) "none yet; save .vrma files into ${dir.absolutePath} (download or write them there) then call again" else have.joinToString()}"
+                else { vrma(n, a.optBoolean("loop", false), a.optDouble("speed", 1.0)); "playing clip $n" }
+            }
+            "outfit" -> {
+                outfit(a.optString("top"), a.optString("bottom"), a.optString("shoes"), a.optString("hair"), a.optBoolean("reset", false))
+                "outfit changed (top, bottom, shoes, hair as #rrggbb; reset:true restores)"
+            }
             "say" -> { said(a.optString("text", a.optString("value"))); "her body follows those words" }
             "stop" -> { stop(); "stopped" }
             "react" -> { react(a.optString("value", "tap")); "reacted" }
@@ -560,7 +582,12 @@ internal class OrionCharacterView(context: Context) : WebView(context), OrionCha
                     val stream = if (own.isFile && own.length() > 1024) own.inputStream() else context.assets.open("orion_character/model.vrm")
                     WebResourceResponse("model/gltf-binary", null, 200, "OK", headers, stream)
                 }
-                else -> WebResourceResponse("text/plain", "utf-8", 404, "Not found", headers, java.io.ByteArrayInputStream(ByteArray(0)))
+                else -> {
+                    val m = Regex("^/anim/([A-Za-z0-9_-]+)\\.vrma$").find(path.orEmpty())
+                    val f = m?.let { java.io.File(context.filesDir, "orion_character/anim/" + it.groupValues[1] + ".vrma") }
+                    if (f != null && f.isFile) WebResourceResponse("model/gltf-binary", null, 200, "OK", headers, f.inputStream())
+                    else WebResourceResponse("text/plain", "utf-8", 404, "Not found", headers, java.io.ByteArrayInputStream(ByteArray(0)))
+                }
             }
         } catch (e: Exception) {
             WebResourceResponse("text/plain", "utf-8", 500, "Error", headers, java.io.ByteArrayInputStream(ByteArray(0)))

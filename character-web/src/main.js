@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+import { VRMAnimationLoaderPlugin, createVRMAnimationClip } from '@pixiv/three-vrm-animation';
 import { Room } from './room.js';
 import { Layers, Life, GESTURES, GESTURE_NAMES, sampleSpline } from './behavior.js';
 
@@ -291,6 +292,58 @@ class Character {
     return vrm;
   }
 
+  // ---- .vrma mocap clips (VRM Animation). Plays over the procedural body; ends with a fade back to it.
+  async playVrma(url, loop, speed) {
+    if (!this.vrm || !url) return;
+    try {
+      const loader = new GLTFLoader();
+      loader.register((p) => new VRMAnimationLoaderPlugin(p));
+      const gltf = await loader.loadAsync(url);
+      const anim = gltf.userData.vrmAnimations && gltf.userData.vrmAnimations[0];
+      if (!anim) throw new Error('no vrm animation in file');
+      this.stopVrma();
+      const clip = createVRMAnimationClip(anim, this.vrm);
+      this.mixer = this.mixer || new THREE.AnimationMixer(this.vrm.scene);
+      const a = this.mixer.clipAction(clip);
+      a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
+      a.clampWhenFinished = false;
+      a.timeScale = clamp(+speed || 1, 0.25, 2.5);
+      a.reset().fadeIn(0.35).play();
+      this.vrmaAction = a;
+      this.vrmaDone = () => { try { a.fadeOut(0.5); } catch (e) {} setTimeout(() => { if (this.vrmaAction === a) this.stopVrma(); }, 600); };
+      if (!loop) { const dur = clip.duration / a.timeScale; this.vrmaTimer = setTimeout(() => this.vrmaDone && this.vrmaDone(), Math.max(0, (dur - 0.5) * 1000)); }
+      this.fast = 1;
+      if (window.OrionHost && OrionHost.onEvent) OrionHost.onEvent('vrma_started');
+    } catch (e) {
+      if (window.OrionHost && OrionHost.onEvent) OrionHost.onEvent('vrma_failed:' + String(e && e.message || e).slice(0, 80));
+    }
+  }
+  stopVrma() {
+    clearTimeout(this.vrmaTimer);
+    if (this.vrmaAction && this.mixer) { try { this.vrmaAction.stop(); this.mixer.uncacheAction(this.vrmaAction.getClip()); } catch (e) {} }
+    this.vrmaAction = null; this.vrmaDone = null;
+  }
+
+  // ---- outfit: tint clothing materials by name. {top, bottom, shoes, hair} as '#rrggbb'; {reset:1} restores.
+  outfit(c) {
+    if (!this.vrm) return;
+    const parts = { top: /^Tops/i, bottom: /^Bottoms/i, shoes: /^Shoes/i, hair: /^(Hair|HairBack)_/i };
+    this.vrm.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (!m || !m.color) continue;
+        if (!m.userData.baseColor) m.userData.baseColor = m.color.clone();
+        for (const k of Object.keys(parts)) {
+          if (!parts[k].test(m.name || '')) continue;
+          if (c.reset) m.color.copy(m.userData.baseColor);
+          else if (c[k]) { try { m.color.set(c[k]); m.color.multiply(new THREE.Color(1.0, 1.0, 1.0)); } catch (e) {} }
+          m.needsUpdate = true;
+        }
+      }
+    });
+  }
+
   // ---- commands
   cmd(c) {
     try {
@@ -298,10 +351,12 @@ class Character {
         case 'state': this.mode = MODE_CLIP[c.mode] ? c.mode : 'idle'; if (this.mode === 'speaking') { this.mouth.until = 0; } break;
         case 'mood': this.mood = MOOD_EXPR[c.v] ? c.v : 'neutral'; this.moodUntil = c.ttl ? performance.now() + c.ttl : 0; break;
         case 'play': this.play(c.v, c.seconds, c.loop); break;
-        case 'stop': this.active = null; this.point = null; this.layers.clear(this.t); this.life.stopSaying(); break;
+        case 'stop': this.stopVrma(); this.active = null; this.point = null; this.layers.clear(this.t); this.life.stopSaying(); break;
         case 'scene': this.sceneOn = c.v === 'room'; this.room.show(this.sceneOn); break;
         case 'push': this.pushIn(c.k || 1.1, c.seconds || 1.6); break;
         case 'gesture': this.gesture(c.name || c.v, c); break;
+        case 'vrma': this.playVrma(c.url, c.loop, c.speed); break;
+        case 'outfit': this.outfit(c); break;
         case 'signal': this.life.signal(c.kind, c.detail); break;
         case 'say': this.life.sayText(c.text, c.ms); break;
         case 'mouth': this.mouth.target = clamp(+c.v || 0, 0, 1); this.mouth.until = performance.now() + 220; break;
@@ -485,12 +540,13 @@ class Character {
     const tick = (now) => {
       requestAnimationFrame(tick);
       if (this.paused || document.hidden || !this.vrm) return;
-      const busy = this.fast || this.active || this.point || this.mode !== 'idle' || this.layers.items.length > 0;
+      const busy = this.fast || this.vrmaAction || this.active || this.point || this.mode !== 'idle' || this.layers.items.length > 0;
       const fps = this.fast ? Math.max(this.fps, 50) : busy ? Math.max(this.fps, 45) : this.fps;
       if (now - this.last < 1000 / fps - 2) return;
       const dt = Math.min(0.1, (now - this.last) / 1000 || 0.033); this.last = now; this.t += dt;
       if (!this.active || !/dance|celebrate|cheer/.test(this.active.name)) this.fast = 0;
       this.applyPose(dt, false);
+      if (this.mixer && this.vrmaAction) this.mixer.update(dt);
       this.vrm.update(dt);
       if (this.room.on) { if (this.room.mood !== this.mood) this.room.setMood(this.mood); this.room.update(dt, this.t); }
       this.updateCamera(dt);
