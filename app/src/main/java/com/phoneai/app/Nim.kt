@@ -1193,6 +1193,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
         val tried = HashSet<String>()
         val rateLimitRetried = HashSet<String>()
         var refilled = false
+        var emptyRetries = 0
         var lastNote = ""
         var lastHttpStatus: Int? = null
         var attempts = 0
@@ -1540,6 +1541,15 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                 // A selected catalog model can return HTTP 200 but no usable text.
                 // Allow one bounded alternate-model attempt even in quota-saver mode;
                 // never loop through the entire catalog or retry the same model.
+                if (!Prefs.autoSwitch(ctx) && emptyRetries < 3) {
+                    // A free model that answers 200 with nothing is almost always a blip or a prompt it choked on: ask the same model again after a short pause.
+                    emptyRetries++
+                    tried.remove(model)
+                    queue.add(0, model)
+                    onStatus?.invoke("${p.label} answered with nothing; asking the same model again ($emptyRetries of 3)...")
+                    runCatching { Thread.sleep(700L * emptyRetries) }
+                    continue
+                }
                 if (Prefs.autoSwitch(ctx) && !refilled) {
                     refilled = true
                     val backups = candidates(p, vision).filter { it != model && it !in tried }
