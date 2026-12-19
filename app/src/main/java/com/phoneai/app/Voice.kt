@@ -647,7 +647,7 @@ class Voice(private val ctx: Context) {
             dictDir = "",
             ruleFsts = "",
             ruleFars = "",
-            numThreads = 3
+            numThreads = 4
         )
         // The installed kokoro-en-v0_19 model is single-language English.
         // Its British accent is selected by the verified speaker ID (7/8);

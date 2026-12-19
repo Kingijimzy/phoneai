@@ -43,7 +43,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
         private const val MODEL_CATALOG_TTL_MS = 10 * 60 * 1000L
 
         /** Whether this provider's chat endpoint is read as a token stream. The speech path and the self-facts both read this one rule. */
-        fun supportsStreaming(p: Provider): Boolean = !p.anthropicStyle && p.id != "opencode-zen" && p.id != "gemini"
+        fun supportsStreaming(p: Provider): Boolean = !p.anthropicStyle && p.id != "gemini"
 
         fun budget(id: String): Int = when (id) {
             "gemini" -> 9
@@ -418,6 +418,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
         val answer = StringBuilder()
         val nonSseBody = StringBuilder()
         var terminalEventSeen = false
+        var zenFinal: String? = null
         var streamFinishReason = ""
         val toolAcc = OrionSseToolAccumulator()
         val streamStartMs = System.currentTimeMillis()
@@ -487,6 +488,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                                 val type = root.optString("type")
                                 if (type == "response.completed" || type == "response.done") {
                                     val response = root.optJSONObject("response")
+                                    zenFinal = response?.toString()
                                     streamFinishReason = response?.optJSONObject("incomplete_details")?.optString("reason")
                                         ?: response?.optString("status").orEmpty()
                                     terminalEventSeen = true
@@ -544,6 +546,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                 p.anthropicStyle -> JSONObject()
                     .put("stop_reason", streamFinishReason)
                     .put("content", JSONArray().put(JSONObject().put("type", "text").put("text", answer.toString()))).toString()
+                p.id == "opencode-zen" && zenFinal != null && (JSONObject(zenFinal!!).optJSONArray("output")?.length() ?: 0) > 0 -> zenFinal!!
                 p.id == "opencode-zen" -> JSONObject().put("output_text", answer.toString())
                     .put("incomplete_details", if (streamFinishReason.equals("max_output_tokens", true) ||
                         streamFinishReason.equals("incomplete", true)) JSONObject().put("reason", "max_output_tokens") else JSONObject.NULL).toString()
@@ -1267,6 +1270,8 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                     .put("max_output_tokens", boundedTokens).put("temperature", temperature)
                 val toolSpecs = activeNativeTools.get().orEmpty()
                 if (toolSpecs.isNotEmpty()) responseBody.put("tools", OrionToolContractCodec.responses(toolSpecs, toolDescriptionLimit(payloadRecoveryDepth)))
+                // Stream the Responses API too, so the voice starts on the first sentence instead of after the whole reply.
+                if (onDelta != null && !vision) responseBody.put("stream", true)
                 payload = responseBody.toString()
             } else {
                 url = p.base + "/chat/completions"
