@@ -278,6 +278,7 @@ internal object OrionCharacterBus {
         } }
     }
     fun mood(m: String, ttlMs: Int = 0) { val v = if (m in moods) m else "neutral"; lastMood = v; emit(JSONObject().put("a", "mood").put("v", v).apply { if (ttlMs > 0) put("ttl", ttlMs) }) }
+    fun scene(on: Boolean) { emit(JSONObject().put("a", "scene").put("v", if (on) "room" else "none")) }
     fun frame(v: String) { lastFrame = v; emit(JSONObject().put("a", "frame").put("v", v)) }
     fun mouth(level: Float, now: Long = System.currentTimeMillis()) {
         val l = level.coerceIn(0f, 1f)
@@ -694,22 +695,26 @@ internal object OrionCharacterDock {
         val density = a.resources.displayMetrics.density
         val screenW = a.resources.displayMetrics.widthPixels.toFloat()
         val screenH = a.resources.displayMetrics.heightPixels.toFloat()
-        val asp = if (big) OrionAppearance.aspect("full") else OrionAppearance.aspect()
-        var wPx = if (big) minOf(screenW * 0.8f, screenH * 0.78f / asp) else OrionAppearance.widthPx(OrionAppearance.widthDp, density, screenW.toInt()).toFloat()
+        val asp = if (big) screenH / screenW else OrionAppearance.aspect()
+        // On the call her room fills the whole screen; the camera frames her inside it.
+        var wPx = if (big) screenW else OrionAppearance.widthPx(OrionAppearance.widthDp, density, screenW.toInt()).toFloat()
         var cx = if (big) screenW * 0.5f else OrionAppearance.fx * screenW
-        var cy = if (big) screenH * 0.46f else OrionAppearance.fy * screenH
+        var cy = if (big) screenH * 0.5f else OrionAppearance.fy * screenH
         val view = OrionCharacterView(a)
         view.tag = TAG
-        root.addView(view, FrameLayout.LayoutParams(wPx.roundToInt(), (wPx * asp).roundToInt(), Gravity.TOP or Gravity.START))
+        // On the call she sits under the controls (index 1, above only her stage backdrop) so every button stays tappable.
+        val activityRoot = if (big) root.getChildAt(0) else null
+        if (big) root.addView(view, 0, FrameLayout.LayoutParams(wPx.roundToInt(), (wPx * asp).roundToInt(), Gravity.TOP or Gravity.START))
+        else root.addView(view, FrameLayout.LayoutParams(wPx.roundToInt(), (wPx * asp).roundToInt(), Gravity.TOP or Gravity.START))
         if (big) {
             OrionAppearance.inCall = true
             // Her room sits behind everything else on the call screen.
-            (root.getChildAt(0))?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            activityRoot?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             root.addView(OrionLiveStageView(a), 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-            OrionCharacterBus.frame("full")
+            OrionCharacterBus.frame("full"); OrionCharacterBus.scene(true)
             view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
                 override fun onViewAttachedToWindow(v: View) {}
-                override fun onViewDetachedFromWindow(v: View) { OrionAppearance.inCall = false; OrionCharacterBus.frame(OrionAppearance.frame) }
+                override fun onViewDetachedFromWindow(v: View) { OrionAppearance.inCall = false; OrionCharacterBus.scene(false); OrionCharacterBus.frame(OrionAppearance.frame) }
             })
         }
         fun place() {
@@ -729,6 +734,7 @@ internal object OrionCharacterDock {
                 return true
             }
         })
+        if (big) return
         view.setOnTouchListener { _, e ->
             scale.onTouchEvent(e)
             when (e.actionMasked) {

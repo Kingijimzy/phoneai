@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+import { Room } from './room.js';
 import { Layers, Life, GESTURES, GESTURE_NAMES, sampleSpline } from './behavior.js';
 
 const D = Math.PI / 180;
@@ -240,7 +241,8 @@ class Character {
     this.camera = new THREE.PerspectiveCamera(26, 1, 0.05, 20);
     const sun = new THREE.DirectionalLight(0xffffff, Math.PI * 0.72); sun.position.set(0.6, 1.2, 1.4); this.scene.add(sun);
     const rim = new THREE.DirectionalLight(0x8fb8ff, Math.PI * 0.35); rim.position.set(-1.2, 1.0, -1.0); this.scene.add(rim);
-    this.scene.add(new THREE.AmbientLight(0xffffff, 0.3));
+    const amb = new THREE.AmbientLight(0xffffff, 0.3); this.scene.add(amb);
+    this.room = new Room(this.scene, { sun, rim, ambient: amb }); this.sceneOn = false; this.push = { cur: 1, target: 1, until: 0 };
     this.lookTarget = new THREE.Object3D(); this.scene.add(this.lookTarget);
     this.vrm = null; this.bones = {}; this.cur = {}; this.restY = 0;
     this.mode = 'idle'; this.mood = 'neutral'; this.frame = 'bust'; this.frameCur = { ...FRAMES.bust };
@@ -297,6 +299,8 @@ class Character {
         case 'mood': this.mood = MOOD_EXPR[c.v] ? c.v : 'neutral'; this.moodUntil = c.ttl ? performance.now() + c.ttl : 0; break;
         case 'play': this.play(c.v, c.seconds, c.loop); break;
         case 'stop': this.active = null; this.point = null; this.layers.clear(this.t); this.life.stopSaying(); break;
+        case 'scene': this.sceneOn = c.v === 'room'; this.room.show(this.sceneOn); break;
+        case 'push': this.pushIn(c.k || 1.1, c.seconds || 1.6); break;
         case 'gesture': this.gesture(c.name || c.v, c); break;
         case 'signal': this.life.signal(c.kind, c.detail); break;
         case 'say': this.life.sayText(c.text, c.ms); break;
@@ -488,21 +492,30 @@ class Character {
       if (!this.active || !/dance|celebrate|cheer/.test(this.active.name)) this.fast = 0;
       this.applyPose(dt, false);
       this.vrm.update(dt);
+      if (this.room.on) { if (this.room.mood !== this.mood) this.room.setMood(this.mood); this.room.update(dt, this.t); }
       this.updateCamera(dt);
       this.renderer.render(this.scene, this.camera);
     };
     requestAnimationFrame(tick);
   }
 
+  pushIn(k, seconds) { if (!this.sceneOn) return; this.push.target = clamp(k, 1, 1.35); this.push.until = this.t + seconds; }
+
   updateCamera(dt) {
     const f = FRAMES[this.frame], k = Math.min(1, dt * 4);
     this.frameCur.y += (f.y - this.frameCur.y) * k; this.frameCur.h += (f.h - this.frameCur.h) * k;
     const fov = this.camera.fov * D, aspect = this.camera.aspect;
     // Fit the framed height; if the window is narrow, make sure the width still fits.
-    const needW = { full: 1.25, bust: 0.95, wide: 1.05, face: 0.34 }[this.frame] || 0.95;
+    const needW = { full: this.sceneOn ? 1.02 : 1.25, bust: 0.95, wide: 1.05, face: 0.34 }[this.frame] || 0.95;
     const distH = this.frameCur.h / 2 / Math.tan(fov / 2), distW = needW / 2 / (Math.tan(fov / 2) * aspect);
-    const dist = Math.max(distH, distW);
-    this.camera.position.set(0, this.frameCur.y, dist); this.camera.lookAt(0, this.frameCur.y, 0);
+    let dist = Math.max(distH, distW), cy = this.frameCur.y, cx = 0;
+    if (this.sceneOn) {
+      // a slow handheld drift, and a push-in toward her face when something lands
+      if (this.t > this.push.until) this.push.target = 1;
+      this.push.cur += (this.push.target - this.push.cur) * Math.min(1, dt * 2.2);
+      dist /= this.push.cur; cy += (this.push.cur - 1) * 0.75; cx = Math.sin(this.t * 0.17) * 0.03; cy += Math.sin(this.t * 0.23) * 0.015;
+    }
+    this.camera.position.set(cx, cy, dist); this.camera.lookAt(cx * 0.4, cy, 0);
   }
 }
 

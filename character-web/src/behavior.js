@@ -236,6 +236,8 @@ export class Life {
         const name = chooseGesture(ev.s, this.recent);
         const big = GESTURES[name] && GESTURES[name].arm;
         if (this.gesture(name, { k: RX.ex.test(ev.s) ? 1.15 : 0.9 + Math.random() * 0.2 }) && big) this.lastBig = t;
+        if (RX.ex.test(ev.s) || name === 'chop' || name === 'fistPump' || name === 'bigBoth') this.ch.pushIn(1.12, 1.8);
+        else if (RX.love.test(ev.s) || name === 'toChest') this.ch.pushIn(1.08, 2.4);
       }
     } else if (ev.kind === 'mid' && t - this.lastBig > 1.1 && Math.random() < 0.7) {
       const name = chooseGesture(ev.s, this.recent);
