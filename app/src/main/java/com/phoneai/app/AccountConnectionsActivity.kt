@@ -23,6 +23,10 @@ class AccountConnectionsActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private var codex: CodexAppServerClient? = null
     private var antigravity: LinuxCommandSession? = null
+    private var opencode: LinuxCommandSession? = null
+    private lateinit var ocOutput: TextView
+    private lateinit var ocInput: EditText
+    private lateinit var ocButton: Button
     private lateinit var antigravityOutput: TextView
     private lateinit var antigravityCode: EditText
     private lateinit var status: TextView
@@ -189,6 +193,36 @@ class AccountConnectionsActivity : Activity() {
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
 
+        addSection(root, "OPENCODE ACCOUNT") {
+            addView(label(
+                "Sign in through the official OpenCode CLI, the same way as Antigravity. Answer its prompts below (type the provider name, e.g. opencode, then paste your key or follow its link). Orion verifies with a real model request before marking it connected, and your login stays inside the app's Linux guest.",
+                12f, Theme.MUTED
+            ).apply { setPadding(0, dp(8), 0, dp(8)) })
+            ocOutput = TextView(this@AccountConnectionsActivity).apply {
+                text = "Not connected"; textSize = 12f; setTextColor(Theme.MUTED)
+                setPadding(dp(11), dp(10), dp(11), dp(10)); background = panelBackground(); setTextIsSelectable(true)
+                contentDescription = "OpenCode connection progress"
+                accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
+            }
+            addView(ocOutput, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+            ocInput = EditText(this@AccountConnectionsActivity).apply {
+                hint = "Answer the sign-in prompt here (provider name, key, code)"
+                setTextColor(Theme.TEXT); setHintTextColor(Theme.MUTED); textSize = 14f; setSingleLine(true)
+                imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                background = panelBackground(); setPadding(dp(12), dp(10), dp(12), dp(10)); minHeight = dp(50)
+                contentDescription = "OpenCode sign-in answer"
+                setOnEditorActionListener { _, a, _ -> if (a == android.view.inputmethod.EditorInfo.IME_ACTION_SEND || a == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) { submitOpenCodeAnswer(); true } else false }
+            }
+            addView(ocInput, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+            ocButton = actionButton("Connect OpenCode account") {
+                if (Prefs.accountConnected(this@AccountConnectionsActivity, "opencode-account")) verifyOpenCodeSession() else connectOpenCode()
+            }
+            addView(ocButton, LinearLayout.LayoutParams(-1, -2))
+            addView(actionButton("Send answer", ::submitOpenCodeAnswer), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            addView(actionButton("Send Enter") { runCatching { opencode?.writeLine(" ") } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        }
+
         addSection(root, "OPENCODE ZEN") {
             addView(label(
                 "OpenCode's hosted models. Paste an API key from opencode.ai/auth; Orion saves it in the encrypted vault and tests it with a real model request. Usage can be metered, so Orion only calls it when Paid providers is allowed in Settings.",
@@ -294,6 +328,10 @@ class AccountConnectionsActivity : Activity() {
             connectButton.text = "VERIFY CODEX SESSION"
             connectButton.setOnClickListener { verifyCodexSession() }
         }
+        if (Prefs.accountConnected(this, "opencode-account")) {
+            ocOutput.text = "Previously verified OpenCode account. Verify the current session before use."
+            ocButton.text = "VERIFY OPENCODE SESSION"
+        }
         if (Prefs.accountConnected(this, "antigravity")) {
             antigravityOutput.text = "Previously verified Google Antigravity account. Verify the current session before use."
             antigravityConnectButton.text = "VERIFY ANTIGRAVITY SESSION"
@@ -371,6 +409,87 @@ class AccountConnectionsActivity : Activity() {
                     antigravityConnectButton.text = "RECONNECT WITH GOOGLE"
                     antigravityConnectButton.setOnClickListener { connectAntigravity() }
                 }
+            }
+        }
+    }
+
+    private fun submitOpenCodeAnswer() {
+        val value = ocInput.text.toString()
+        if (value.isEmpty()) { ocInput.error = "Type the answer to the prompt first."; return }
+        val s = opencode
+        if (s == null || !s.isAlive()) { ocInput.setText(""); ocOutput.append("\nNo sign-in is running. Tap Connect first."); return }
+        runCatching { s.writeLine(value) }
+            .onSuccess { ocInput.setText(""); ocOutput.append("\n> (answer sent)") }
+            .onFailure { ocOutput.append("\nCould not send: " + (it.message ?: "unknown error")) }
+    }
+
+    private fun verifyOpenCodeSession() {
+        ocButton.isEnabled = false
+        ocOutput.text = "Verifying the saved OpenCode account with a real model request…"
+        worker.execute {
+            val result = runCatching {
+                val installer = OpenCodeRuntimeInstaller(applicationContext)
+                installer.install().getOrThrow()
+                val answer = installer.runPrompt(filesDir.absolutePath, "Reply with exactly: ORION_OPENCODE_SESSION_OK", Prefs.model(applicationContext, Providers.get("opencode-account"), false).takeIf { it.isNotBlank() })
+                check(answer.contains("ORION_OPENCODE_SESSION_OK")) { "OpenCode did not pass the verification challenge." }
+                val models = runCatching { installer.listModels(filesDir.absolutePath) }.getOrDefault(emptyList())
+                if (models.isNotEmpty()) Prefs.saveCachedModels(applicationContext, "opencode-account", models)
+                Prefs.setAccountConnected(applicationContext, "opencode-account", true)
+                Prefs.setProvider(applicationContext, false, "opencode-account")
+                models
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                ocButton.isEnabled = true
+                result.onSuccess { ocOutput.text = "OpenCode account verified · models: " + it.take(20).joinToString(", ").ifBlank { "list unavailable" }; ocButton.text = "VERIFY AGAIN" }
+                    .onFailure { ocOutput.text = "Saved OpenCode session could not be verified: ${it.message ?: "unknown error"}"; ocButton.text = "RECONNECT OPENCODE"; ocButton.setOnClickListener { connectOpenCode() } }
+            }
+        }
+    }
+
+    private fun connectOpenCode() {
+        ocButton.isEnabled = false
+        ocOutput.text = "Installing the official OpenCode CLI in Alpine ARM64…"
+        worker.execute {
+            try {
+                val installer = OpenCodeRuntimeInstaller(applicationContext)
+                installer.install({ line -> runOnUiThread { if (!isFinishing) ocOutput.append("\n" + OpenCodeRuntimeInstaller.clean(line).take(220)) } }).getOrThrow()
+                val session = installer.openLoginSession(filesDir.absolutePath)
+                opencode = session
+                runOnUiThread { if (!isFinishing) ocOutput.text = "OpenCode sign-in started. Answer its prompts in the box below." }
+                while ((session.isAlive() || session.hasPendingOutput()) && !isFinishing) {
+                    val raw = session.readLine(1_000L) ?: session.readStderrLine(50L) ?: continue
+                    val line = OpenCodeRuntimeInstaller.clean(raw)
+                    if (line.isBlank()) continue
+                    runOnUiThread {
+                        if (!isFinishing) {
+                            ocOutput.append("\n" + line.take(500))
+                            val url = Regex("https://[^\\s]+").find(line)?.value?.trimEnd('.', ')', ']')
+                            if (url != null && Uri.parse(url).host?.let { it == "opencode.ai" || it.endsWith(".opencode.ai") } == true) {
+                                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                            }
+                        }
+                    }
+                }
+                val exit = session.exitCodeOrNull()
+                if (exit == 0 && !isFinishing) {
+                    runOnUiThread { ocOutput.append("\nLogin finished. Verifying with a real OpenCode model request…") }
+                    val answer = installer.runPrompt(filesDir.absolutePath, "Reply with exactly: ORION_OPENCODE_AUTH_OK")
+                    check(answer.contains("ORION_OPENCODE_AUTH_OK")) { "OpenCode did not return the expected authenticated response." }
+                    val models = runCatching { installer.listModels(filesDir.absolutePath) }.getOrDefault(emptyList())
+                    if (models.isNotEmpty()) {
+                        Prefs.saveCachedModels(applicationContext, "opencode-account", models)
+                        val provider = Providers.get("opencode-account")
+                        if (Prefs.model(applicationContext, provider, false) !in models) Prefs.setModel(applicationContext, provider, false, models.first())
+                    }
+                    Prefs.setAccountConnected(applicationContext, "opencode-account", true)
+                    Prefs.setProvider(applicationContext, false, "opencode-account")
+                    runOnUiThread { if (!isFinishing) { ocOutput.text = "OpenCode account signed in · real model request verified.\nModels: " + models.take(20).joinToString(", ").ifBlank { "list unavailable" }; ocButton.text = "VERIFY AGAIN"; ocButton.isEnabled = true } }
+                } else if (!isFinishing) {
+                    runOnUiThread { ocOutput.append("\nSign-in ended with exit code ${exit ?: "unknown"}."); ocButton.isEnabled = true }
+                }
+            } catch (failure: Exception) {
+                runOnUiThread { if (!isFinishing) { ocOutput.append("\nConnection failed: ${failure.message?.take(240) ?: failure.javaClass.simpleName}"); ocButton.isEnabled = true } }
             }
         }
     }
@@ -570,6 +689,7 @@ class AccountConnectionsActivity : Activity() {
         codex?.close()
         codex = null
         antigravity?.close()
+        opencode?.close()
         antigravity = null
         super.onDestroy()
     }

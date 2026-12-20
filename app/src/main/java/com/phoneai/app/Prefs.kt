@@ -122,6 +122,12 @@ object Providers {
             noKey = false
         ),
         Provider(
+            "opencode-account", "OpenCode account (sign in)", "opencode://cli",
+            "big-pickle", null, "Sign in with OpenCode",
+            "Use your own OpenCode account through the official OpenCode CLI, signed in once. No pasted key in Orion; models and plan come from your account.",
+            noKey = false
+        ),
+        Provider(
             "local", "Local AI (Ollama endpoint)", "http://127.0.0.1:11434/v1",
             "llama3.2:3b", null, "",
             "Local OpenAI-compatible endpoint at 127.0.0.1:11434; requires a separately running Ollama service. Availability and speed depend on the device.",
@@ -183,16 +189,19 @@ object Prefs {
     fun setKey(c: Context, pid: String, v: String): Boolean =
         ApiKeyVault.write(c, "enc_key_$pid", "key_$pid", v)
 
+    /** Providers that sign in through an official client instead of an API key. */
+    val ACCOUNT_PROVIDERS: Set<String> = setOf("codex", "antigravity", "opencode-account")
+
     fun hasKey(c: Context, pid: String): Boolean = when (pid) {
-        "codex", "antigravity" -> accountConnected(c, pid)
+        "codex", "antigravity", "opencode-account" -> accountConnected(c, pid)
         else -> key(c, pid).isNotEmpty()
     }
 
     fun accountConnected(c: Context, id: String): Boolean =
-        id in setOf("codex", "antigravity") && sp(c).getBoolean("account_connected_$id", false)
+        id in ACCOUNT_PROVIDERS && sp(c).getBoolean("account_connected_$id", false)
 
     fun setAccountConnected(c: Context, id: String, connected: Boolean) {
-        if (id in setOf("codex", "antigravity")) sp(c).edit().putBoolean("account_connected_$id", connected).apply()
+        if (id in ACCOUNT_PROVIDERS) sp(c).edit().putBoolean("account_connected_$id", connected).apply()
     }
 
     fun hasAnyKey(c: Context): Boolean = Providers.all.any { hasKey(c, it.id) }

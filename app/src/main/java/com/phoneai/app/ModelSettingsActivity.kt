@@ -243,17 +243,17 @@ class ModelSettingsActivity : Activity() {
 
     private fun providerStatus(provider: Provider): String {
         val configured = when (provider.id) {
-            "codex", "antigravity" -> Prefs.accountConnected(this, provider.id)
+            "codex", "antigravity", "opencode-account" -> Prefs.accountConnected(this, provider.id)
             "local" -> Prefs.hasKey(this, provider.id)
             else -> provider.noKey || Prefs.hasKey(this, provider.id)
         }
         val paidBlocked = provider.requiresPaidOptIn && !Prefs.allowPaidProviders(this)
         return when {
-            provider.id in setOf("codex", "antigravity") && !configured -> "ACCOUNT NOT CONNECTED"
+            provider.id in Prefs.ACCOUNT_PROVIDERS && !configured -> "ACCOUNT NOT CONNECTED"
             provider.id == "local" && !configured -> "LOCAL ENDPOINT NOT ENABLED"
             !configured -> "API KEY REQUIRED"
             paidBlocked -> "CONNECTED · PAID/METERED USE BLOCKED"
-            provider.id in setOf("codex", "antigravity") -> "ACCOUNT SESSION VERIFIED"
+            provider.id in Prefs.ACCOUNT_PROVIDERS -> "ACCOUNT SESSION VERIFIED"
             provider.id == "local" -> "LOCAL ENDPOINT ENABLED · NOT LIVE-TESTED"
             provider.noKey -> "NO-KEY ENDPOINT · NOT LIVE-TESTED"
             else -> "API KEY SAVED · ELIGIBLE TO TRY"
@@ -316,9 +316,9 @@ class ModelSettingsActivity : Activity() {
             if (selected == null) { Prefs.clearCommandProvider(this); refresh() }
             else {
                 val configured = selected.noKey || Prefs.hasKey(this, selected.id) ||
-                    (selected.id == "codex" || selected.id == "antigravity") && Prefs.accountConnected(this, selected.id)
+                    (selected.id in Prefs.ACCOUNT_PROVIDERS) && Prefs.accountConnected(this, selected.id)
                 if (!configured) {
-                    if (selected.id == "codex" || selected.id == "antigravity") startActivity(Intent(this, AccountConnectionsActivity::class.java))
+                    if (selected.id in Prefs.ACCOUNT_PROVIDERS) startActivity(Intent(this, AccountConnectionsActivity::class.java))
                     else editApiKey(selected, false)
                     return@setItems
                 }
@@ -333,10 +333,10 @@ class ModelSettingsActivity : Activity() {
 
     private fun chooseCommandModel() {
         val provider = Prefs.commandProviderId(this)?.let { Providers.find(it) } ?: Prefs.provider(this, false)
-        if ((provider.id == "codex" || provider.id == "antigravity") && !Prefs.accountConnected(this, provider.id)) {
+        if ((provider.id in Prefs.ACCOUNT_PROVIDERS) && !Prefs.accountConnected(this, provider.id)) {
             startActivity(Intent(this, AccountConnectionsActivity::class.java)); return
         }
-        if (!provider.noKey && provider.id != "codex" && provider.id != "antigravity" && !Prefs.hasKey(this, provider.id)) {
+        if (!provider.noKey && provider.id !in Prefs.ACCOUNT_PROVIDERS && !Prefs.hasKey(this, provider.id)) {
             editApiKey(provider, false); return
         }
         val cached = Prefs.cachedModels(this, provider.id)
@@ -378,7 +378,7 @@ class ModelSettingsActivity : Activity() {
             localProviderDialog(provider)
             return
         }
-        if (provider.id == "codex" || provider.id == "antigravity") {
+        if (provider.id in Prefs.ACCOUNT_PROVIDERS) {
             if (!Prefs.accountConnected(this, provider.id)) {
                 Toast.makeText(this, "Connect the account first.", Toast.LENGTH_LONG).show()
                 startActivity(Intent(this, AccountConnectionsActivity::class.java))
@@ -394,7 +394,7 @@ class ModelSettingsActivity : Activity() {
 
     private fun manageCredentials(vision: Boolean) {
         val provider = Prefs.provider(this, vision)
-        if (provider.id == "codex" || provider.id == "antigravity") {
+        if (provider.id in Prefs.ACCOUNT_PROVIDERS) {
             startActivity(Intent(this, AccountConnectionsActivity::class.java))
         } else if (provider.id == "local") {
             localProviderDialog(provider)
@@ -495,7 +495,7 @@ class ModelSettingsActivity : Activity() {
             localProviderDialog(provider)
             return
         }
-        if (provider.id == "codex" || provider.id == "antigravity") {
+        if (provider.id in Prefs.ACCOUNT_PROVIDERS) {
             if (!Prefs.accountConnected(this, provider.id)) {
                 startActivity(Intent(this, AccountConnectionsActivity::class.java))
                 return
