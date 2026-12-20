@@ -24,6 +24,7 @@ class AccountConnectionsActivity : Activity() {
     private var codex: CodexAppServerClient? = null
     private var antigravity: LinuxCommandSession? = null
     private var opencode: LinuxCommandSession? = null
+    private val ocLines = ArrayDeque<String>()
     private lateinit var ocOutput: TextView
     private lateinit var ocInput: EditText
     private lateinit var ocButton: Button
@@ -220,6 +221,7 @@ class AccountConnectionsActivity : Activity() {
             }
             addView(ocButton, LinearLayout.LayoutParams(-1, -2))
             addView(actionButton("Send answer", ::submitOpenCodeAnswer), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            addView(actionButton("Use an API key instead (open opencode.ai/auth, paste key above)") { saveOpenCodeKeyFromBox() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             addView(actionButton("Send Enter") { runCatching { opencode?.writeLine(" ") } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
 
@@ -423,6 +425,43 @@ class AccountConnectionsActivity : Activity() {
             .onFailure { ocOutput.append("\nCould not send: " + (it.message ?: "unknown error")) }
     }
 
+    private fun saveOpenCodeKeyFromBox() {
+        val key = ocInput.text.toString().trim()
+        if (!OpenCodeRuntimeInstaller.validKey(key)) {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://opencode.ai/auth"))) }
+            ocOutput.text = "Sign in at opencode.ai/auth, create or copy your key, paste it in the box above and tap this button again."
+            return
+        }
+        ocInput.setText("")
+        ocButton.isEnabled = false
+        ocOutput.text = "Saving the key inside the Linux guest and verifying with a real model request…"
+        worker.execute {
+            val result = runCatching {
+                val installer = OpenCodeRuntimeInstaller(applicationContext)
+                installer.install().getOrThrow()
+                opencode?.close()
+                installer.saveApiKey(key)
+                val answer = installer.runPrompt(filesDir.absolutePath, "Reply with exactly: ORION_OPENCODE_AUTH_OK")
+                check(answer.contains("ORION_OPENCODE_AUTH_OK")) { "OpenCode did not return the expected response; check the key." }
+                val models = runCatching { installer.listModels(filesDir.absolutePath) }.getOrDefault(emptyList())
+                if (models.isNotEmpty()) {
+                    Prefs.saveCachedModels(applicationContext, "opencode-account", models)
+                    val provider = Providers.get("opencode-account")
+                    if (Prefs.model(applicationContext, provider, false) !in models) Prefs.setModel(applicationContext, provider, false, models.first())
+                }
+                Prefs.setAccountConnected(applicationContext, "opencode-account", true)
+                Prefs.setProvider(applicationContext, false, "opencode-account")
+                models
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                ocButton.isEnabled = true
+                result.onSuccess { ocOutput.text = "OpenCode connected · real model request verified.\nModels: " + it.take(20).joinToString(", ").ifBlank { "list unavailable" }; ocButton.text = "VERIFY AGAIN" }
+                    .onFailure { ocOutput.text = "Could not connect: ${(it.message ?: "unknown error").replace(key, "***").take(300)}" }
+            }
+        }
+    }
+
     private fun verifyOpenCodeSession() {
         ocButton.isEnabled = false
         ocOutput.text = "Verifying the saved OpenCode account with a real model request…"
@@ -463,7 +502,12 @@ class AccountConnectionsActivity : Activity() {
                     if (line.isBlank()) continue
                     runOnUiThread {
                         if (!isFinishing) {
-                            ocOutput.append("\n" + line.take(500))
+                            val shown = line.trim().take(300)
+                            if (shown.isNotBlank() && shown != ocLines.lastOrNull()) {
+                                ocLines.addLast(shown)
+                                while (ocLines.size > 14) ocLines.removeFirst()
+                                ocOutput.text = ocLines.joinToString("\n")
+                            }
                             val url = Regex("https://[^\\s]+").find(line)?.value?.trimEnd('.', ')', ']')
                             if (url != null && Uri.parse(url).host?.let { it == "opencode.ai" || it.endsWith(".opencode.ai") } == true) {
                                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }

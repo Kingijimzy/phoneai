@@ -32,3 +32,15 @@ class OpenCodeRuntimeTest {
         assertTrue(Providers.all.any { it.id == "opencode-account" })
     }
 }
+
+class OpenCodeKeyTest {
+    @Test fun onlyPlainKeysAreAccepted() {
+        assertTrue(OpenCodeRuntimeInstaller.validKey("sk-abcdefghijklmnop1234"))
+        assertFalse(OpenCodeRuntimeInstaller.validKey("short"))
+        assertFalse(OpenCodeRuntimeInstaller.validKey("abcdefghijklmnop'; rm -rf /"))
+    }
+
+    @Test fun splitColourCodesAndShellNoiseAreRemoved() {
+        assertEquals("Connect an integration", OpenCodeRuntimeInstaller.clean("\u001B[90m\u001B[39mConnect an integration\u001B[0m/bin/sh: can't access tty; job control turned off"))
+    }
+}

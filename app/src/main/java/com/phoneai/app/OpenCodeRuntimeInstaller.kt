@@ -19,8 +19,11 @@ internal class OpenCodeRuntimeInstaller(context: Context) {
             /root/.opencode/bin/opencode --version
             rm -f /tmp/orion-opencode-install.sh
         """
-        private val ansi = Regex("\u001B\\[[0-9;?]*[ -/]*[@-~]|\u001B\\][^\u0007]*\u0007|\r")
-        fun clean(line: String): String = ansi.replace(line, "")
+        private val ansi = Regex("\u001B\\[[0-9;?]*[ -/]*[@-~]|\u001B\\][^\u0007]*\u0007|\u001B[()][A-Z0-9]|\u001B|\r")
+        fun clean(line: String): String = ansi.replace(line, "").replace("/bin/sh: can't access tty; job control turned off", "")
+
+        /** Owner-pasted OpenCode API key, written exactly where `opencode auth login` would store it. Validated so it can never break out of the command. */
+        fun validKey(key: String): Boolean = key.matches(Regex("[A-Za-z0-9._-]{16,300}"))
 
         /** `big-pickle` becomes `opencode/big-pickle`; an id that already names a provider is left alone. */
         fun fullModel(model: String?): String? = model?.trim()?.takeIf { it.isNotBlank() }?.let { if ("/" in it) it else "opencode/$it" }
@@ -51,7 +54,24 @@ internal class OpenCodeRuntimeInstaller(context: Context) {
     /** `opencode auth login` needs a terminal for its prompts, so it runs under `script`, which supplies a pty. The owner answers in the app. */
     fun openLoginSession(workspaceHostPath: String): LinuxCommandSession {
         val config = runtime.interactiveLaunchConfig(workspaceHostPath)
-        return LinuxCommandSession.start(config, listOf("script", "-qec", "$BIN auth login", "/dev/null"))
+        return LinuxCommandSession.start(config, listOf("script", "-qec", "stty cols 90 rows 30 2>/dev/null; TERM=xterm-256color $BIN auth login", "/dev/null"))
+    }
+
+    /** The same file `opencode auth login` writes for an API-key provider; used when the pasted-key route is simpler than the terminal prompts. */
+    fun saveApiKey(key: String) {
+        require(validKey(key)) { "That does not look like an OpenCode key." }
+        val d = "${'$'}"
+        val command = """
+            set -eu
+            mkdir -p /root/.local/share/opencode
+            f=/root/.local/share/opencode/auth.json
+            [ -f ${d}f ] || echo '{}' > ${d}f
+            jq --arg k '$key' '.opencode = {"type":"api","key":${d}k}' ${d}f > ${d}f.tmp
+            mv ${d}f.tmp ${d}f
+            chmod 600 ${d}f
+        """.trimIndent()
+        val r = runtime.execute(LinuxRuntimePolicy.productionManifest, command, timeoutMs = 30_000L)
+        check(r.startsWith("exit=0")) { "Could not store the OpenCode key: " + r.takeLast(300).replace(key, "***") }
     }
 
     fun listModels(workspaceHostPath: String): List<String> {
