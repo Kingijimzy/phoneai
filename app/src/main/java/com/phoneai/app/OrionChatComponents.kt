@@ -590,10 +590,9 @@ internal fun ChatBubble(
                 if (!mine && !note) OrionSourcesRow(item.text, onOpenBrowser)
                 if (!mine && !note) OrionArtifactCardRow(item.text)
                 AnimatedVisibility(visible = actionsVisible && !note, enter = OrionMotion.chipEnter(), exit = OrionMotion.chipExit()) {
-                    val actionShape = RoundedCornerShape(20.dp)
+                    // No frame or panel: actions sit straight on the message as a light, scrollable row.
                     Row(
-                        Modifier.padding(top = 8.dp).clip(actionShape).background(OrionUiPalette.panel)
-                            .border(1.dp, OrionUiPalette.border, actionShape).padding(horizontal = 4.dp, vertical = 3.dp),
+                        Modifier.padding(top = 4.dp).horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1541,12 +1540,12 @@ private fun ChatActionChip(icon: androidx.compose.ui.graphics.vector.ImageVector
     Row(
         Modifier.heightIn(min = 38.dp).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label + " message"; role = Role.Button }
-            .padding(horizontal = 9.dp, vertical = 7.dp),
+            .padding(horizontal = 7.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(15.dp))
-        Text(label, color = tint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = tint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
     }
 }
 
