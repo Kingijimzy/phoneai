@@ -149,14 +149,18 @@ jobs:
         run: python3 tests/python/test_orion_exec.py
 
       - name: Run unit tests
-        run: gradle testDebugUnitTest --no-daemon --stacktrace --console=plain
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle testDebugUnitTest --no-daemon --stacktrace --console=plain 2>&1 | tee /tmp/test.log
 
       - name: Show failing tests
         if: failure()
         shell: bash
         run: |
           python3 - <<'PY'
-          import glob, xml.etree.ElementTree as ET
+          import glob, re, xml.etree.ElementTree as ET
+          shown = 0
           for f in sorted(glob.glob("app/build/test-results/testDebugUnitTest/*.xml")):
               try:
                   root = ET.parse(f).getroot()
@@ -164,8 +168,21 @@ jobs:
                   continue
               for case in root.iter("testcase"):
                   for bad in list(case.findall("failure")) + list(case.findall("error")):
-                      msg = (bad.get("message") or "").replace("\n", " ")[:300]
+                      msg = (bad.get("message") or "").replace("\n", " ")[:400]
                       print(f"::error title={case.get('classname')}.{case.get('name')}::{msg}")
+                      shown += 1
+          try:
+              lines = open("/tmp/test.log", errors="replace").read().splitlines()
+          except Exception:
+              lines = []
+          for line in lines:
+              if re.search(r"(^e: |FAILED|AssertionError|There were failing tests|Execution failed)", line):
+                  print("::error title=gradle::" + line[:500])
+                  shown += 1
+                  if shown > 30:
+                      break
+          if shown == 0:
+              print("::warning title=no failure lines found::" + " | ".join(lines[-12:])[:1500])
           PY
 
       - name: Assemble debug APK
