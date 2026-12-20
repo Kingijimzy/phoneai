@@ -31,7 +31,7 @@ class OrionChatFloodTest {
     }
 
     @Test fun midTaskConnectionLossGetsMorePatienceThanAFreshChat() {
-        org.junit.Assert.assertEquals(3, OrionChatFlood.retryBudget(0))
-        org.junit.Assert.assertEquals(6, OrionChatFlood.retryBudget(4))
+        org.junit.Assert.assertEquals(8, OrionChatFlood.retryBudget(0))
+        org.junit.Assert.assertEquals(12, OrionChatFlood.retryBudget(4))
     }
 }

@@ -39,8 +39,13 @@ internal object OrionReasoningEffort {
         // Proof beats table: once the provider has accepted a level, that is the strongest evidence.
         if (context != null) {
             OrionReasoningReceipt.acceptedFor(context, providerId, model)?.let { accepted ->
-                val upTo = Level.values().filter { order.indexOf(it) <= order.indexOf(accepted) }
-                return Support(upTo, true, "accepted by ${prettyProvider(providerId)} on this device")
+                // An accepted level proves THAT level works; it never proves the stronger ones do not. Capping the menu at
+                // the last accepted level locked the owner out of Max for good, so every level stays selectable: a refusal
+                // steps down and is remembered, an acceptance is simply recorded.
+                val all = known(id, m)?.let { k -> (k + accepted).distinct().sortedBy { order.indexOf(it) } }
+                    ?: probe(m).let { p -> (p + accepted).distinct().sortedBy { order.indexOf(it) } }
+                val withMax = (all + Level.values().toList()).distinct().sortedBy { order.indexOf(it) }
+                return Support(withMax, true, "accepted up to ${accepted.wire}; stronger levels are tried and stepped down if refused")
             }
         }
         known(id, m)?.let { return Support(it, true, "known to ${prettyProvider(providerId)}") }
@@ -268,22 +273,40 @@ internal object OrionReasoningReceipt {
     fun rememberRejected(c: Context, provider: String, model: String, level: OrionReasoningEffort.Level) {
         val k = "rej|" + key(provider, model)
         val current = prefs(c).getStringSet(k, emptySet()) ?: emptySet()
-        prefs(c).edit().putStringSet(k, current + OrionReasoningEffort.wireFor(provider, level)).apply()
+        prefs(c).edit().putStringSet(k, current + OrionReasoningEffort.wireFor(provider, level)).putLong("rejat|" + key(provider, model), System.currentTimeMillis()).apply()
     }
 
-    fun rejectedFor(c: Context, provider: String, model: String): Set<String> =
-        prefs(c).getStringSet("rej|" + key(provider, model), emptySet()) ?: emptySet()
+    /** A refusal is evidence about today's provider, not a permanent fact: providers add levels, so it is forgotten after three days. */
+    private const val FORGET_MS = 3L * 24 * 3600 * 1000
+
+    fun rejectedFor(c: Context, provider: String, model: String): Set<String> {
+        val at = prefs(c).getLong("rejat|" + key(provider, model), 0L)
+        if (at > 0L && System.currentTimeMillis() - at > FORGET_MS) {
+            prefs(c).edit().remove("rej|" + key(provider, model)).remove("rejat|" + key(provider, model)).apply()
+            return emptySet()
+        }
+        return prefs(c).getStringSet("rej|" + key(provider, model), emptySet()) ?: emptySet()
+    }
 
     /** The level attached to the request being sent, before any response confirms it. */
     fun pendingLevel(c: Context): OrionReasoningEffort.Level? = decode(prefs(c).getString(PENDING, null))?.level
 
     fun blacklist(c: Context, provider: String, model: String) {
         val current = prefs(c).getStringSet(BLACKLIST, emptySet()) ?: emptySet()
-        prefs(c).edit().putStringSet(BLACKLIST, current + key(provider, model)).apply()
+        prefs(c).edit().putStringSet(BLACKLIST, current + key(provider, model)).putLong("blat|" + key(provider, model), System.currentTimeMillis()).apply()
     }
 
-    fun isBlacklisted(c: Context, provider: String, model: String): Boolean =
-        (prefs(c).getStringSet(BLACKLIST, emptySet()) ?: emptySet()).contains(key(provider, model))
+    fun isBlacklisted(c: Context, provider: String, model: String): Boolean {
+        val listed = (prefs(c).getStringSet(BLACKLIST, emptySet()) ?: emptySet()).contains(key(provider, model))
+        if (!listed) return false
+        val at = prefs(c).getLong("blat|" + key(provider, model), 0L)
+        if (at > 0L && System.currentTimeMillis() - at > FORGET_MS) {
+            val cur = prefs(c).getStringSet(BLACKLIST, emptySet()) ?: emptySet()
+            prefs(c).edit().putStringSet(BLACKLIST, cur - key(provider, model)).remove("blat|" + key(provider, model)).apply()
+            return false
+        }
+        return true
+    }
 
     private fun key(provider: String, model: String) = provider.lowercase() + "|" + model.lowercase()
 

@@ -360,7 +360,7 @@ class Character {
         case 'signal': this.life.signal(c.kind, c.detail); break;
         case 'say': this.life.sayText(c.text, c.ms); this.life.mind.affect('say', c.text, this.t); break;
         case 'affect': this.life.mind.affect(c.role === 'hear' ? 'hear' : 'say', c.text || '', this.t); break;
-        case 'intent': this.life.mind.intent(c); break;
+        case 'intent': this.life.mind.intent({ v: c.v, a: c.ar, e: c.e, q: c.q, surprise: c.surprise }); break;
         case 'mouth': this.mouth.target = clamp(+c.v || 0, 0, 1); this.mouth.until = performance.now() + 220; break;
         case 'speak': this.speak(c.text || '', c.ms); break;
         case 'look': this.look.tx = clamp(+c.x || 0, -1, 1); this.look.ty = clamp(+c.y || 0, -1, 1); break;

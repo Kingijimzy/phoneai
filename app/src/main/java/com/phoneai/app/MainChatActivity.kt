@@ -1995,8 +1995,10 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                             } else {
                                 "[Uploaded file: uploads/$name, ${dest.length()} bytes. It is in the workspace; inspect it with a supported file tool before describing its contents.]"
                             }
-                            notes.add(fileNote + "\n" +
-                                (if (text.startsWith("error")) "" else text.take(12000)))
+                            val body = if (text.startsWith("error")) "" else text
+                            // Whole file when it fits; otherwise an honest head and the exact place of the full file (never a silent cut).
+                            notes.add(fileNote + "\n" + (if (body.length <= 12000) body else body.take(4000) +
+                                "\n[… showing the first 4000 of ${body.length} chars. The COMPLETE file is at uploads/$name: read all of it with a file tool before answering about it.]"))
                         } catch (e: Exception) { notes.add("[Could not copy a file: ${e.message}]") }
                     }
                     // A video is sampled into a few stills so a picture-reading model can actually see it.

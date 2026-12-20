@@ -477,7 +477,7 @@ internal object OrionCharacterBus {
             "intent" -> {
                 // Orion sets how she feels right now (valence -1..1, arousal/engagement/curiosity 0..1); her body follows continuously, nothing is played.
                 val o = JSONObject().put("a", "intent")
-                for (k in listOf("v", "a", "e", "q")) if (a.has(k)) o.put(k, a.optDouble(k).coerceIn(-1.0, 1.0))
+                for ((from, to) in listOf("v" to "v", "a" to "ar", "e" to "e", "q" to "q")) if (a.has(from)) o.put(to, a.optDouble(from).coerceIn(-1.0, 1.0))
                 if (a.optBoolean("surprise", false)) o.put("surprise", 1)
                 emit(o); "her state set; her body follows it"
             }

@@ -608,7 +608,7 @@ internal fun OrionComposeChatScreen(
     fun submitDraft() {
         if (listOf("think", "work", "act", "brows", "build", "draw", "run", "delegat").any { displayStatus.contains(it, true) }) {
             // Orion is mid-task: a typed message waits in line and goes out the moment he is free. Only an empty send stops him.
-            val waiting = OrionPaste.composeMarked(pastedBlocks, draft)
+            val waiting = OrionPaste.composeMarked(OrionPaste.spill(ctx, pastedBlocks), draft)
             if (waiting.isNotBlank() && selectedImages.isEmpty()) {
                 queued += waiting
                 draft = ""
@@ -617,7 +617,7 @@ internal fun OrionComposeChatScreen(
             return
         }
         if (draft.isBlank() && selectedImages.isEmpty() && pastedBlocks.isEmpty()) return
-        val value = OrionPaste.composeMarked(pastedBlocks, draft)
+        val value = OrionPaste.composeMarked(OrionPaste.spill(ctx, pastedBlocks), draft)
         val original = editingOriginal
         if (original != null && selectedImages.isEmpty()) {
             if (value.isNotBlank()) onEditSend(original, value)

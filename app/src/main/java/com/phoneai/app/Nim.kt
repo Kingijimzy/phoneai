@@ -342,7 +342,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
         // Count every network attempt here, including model catalogues and requests that fail to connect.
         noteHit(p.id)
         val readMs = if (p.id == "local") 240000 else readMs0
-        val conn = URL(url).openConnection() as HttpURLConnection
+        val conn = OrionDnsFallback.open(url)
         if (!attachConnection(conn)) {
             try { conn.disconnect() } catch (_: Exception) { }
             throw java.io.IOException("Stopped.")
@@ -410,7 +410,7 @@ internal class Nim internal constructor(private val ctx: Context, private val co
             throw AiException("Stopped before sending another request: this command reached Orion's 1000-request safety ceiling. No additional HTTP request was made.")
         }
         noteHit(p.id)
-        val conn = URL(url).openConnection() as HttpURLConnection
+        val conn = OrionDnsFallback.open(url)
         if (!attachConnection(conn)) {
             try { conn.disconnect() } catch (_: Exception) { }
             throw java.io.IOException("Stopped.")

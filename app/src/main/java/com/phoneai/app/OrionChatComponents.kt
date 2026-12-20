@@ -1485,7 +1485,7 @@ private fun PastedContentCard(block: String, key: String) {
         }
         if (open) {
             Spacer(Modifier.height(8.dp))
-            Text(block.take(6000) + if (block.length > 6000) "\n…" else "", color = ChatCopy, fontSize = 12.sp, lineHeight = 18.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+            Text(block.take(40000) + if (block.length > 40000) "\n… (${block.length - 40000} more chars; copy the card for all of it)" else "", color = ChatCopy, fontSize = 12.sp, lineHeight = 18.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
         }
     }
 }

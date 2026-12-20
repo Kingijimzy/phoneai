@@ -51,5 +51,23 @@ internal object OrionPaste {
     /** The message as plain text for copying or editing: pasted blocks inline, no markers. */
     fun plain(text: String): String { val (typed, blocks) = extract(text); return compose(blocks, typed) }
 
+    /** Above this a pasted block goes to the model as a file in the workspace, never as a wall of text that gets cut. */
+    const val FILE_THRESHOLD = 9000
+
+    /** The note sent for a big text: an honest head and the exact place of the complete file. Pure. */
+    fun fileNote(path: String, text: String, head: Int = 2500): String =
+        "[Text saved as $path — ${text.count { it == '\n' } + 1} lines, ${text.length} chars. First part:]\n" + text.take(head) +
+            "\n[… the COMPLETE text is in $path. Read the whole file with a file tool before answering about it; never guess the rest.]"
+
+    /** Big pasted blocks are written to uploads/ in the workspace and replaced by a file note; small ones pass through. */
+    fun spill(c: android.content.Context, blocks: List<String>): List<String> = blocks.mapIndexed { i, b ->
+        if (b.length <= FILE_THRESHOLD) b else runCatching {
+            val dir = java.io.File(c.filesDir, "orion-python/workspace/uploads").apply { mkdirs() }
+            val name = "pasted-" + System.currentTimeMillis() + "-" + i + ".txt"
+            java.io.File(dir, name).writeText(b)
+            fileNote("uploads/$name", b)
+        }.getOrDefault(b)
+    }
+
     fun label(block: String): String = "${block.count { it == '\n' } + 1} lines · ${block.length} chars"
 }
