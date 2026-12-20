@@ -197,7 +197,7 @@ class AccountConnectionsActivity : Activity() {
 
         addSection(root, "OPENCODE ACCOUNT") {
             addView(label(
-                "Tap Connect: your browser opens opencode.ai, you sign in and copy your key, and when you return Orion picks it up, stores it inside the app's Linux guest, and verifies it with a real model request. The terminal route below is for advanced use.",
+                "Tap Connect: Orion starts the official OpenCode sign-in (like Antigravity), picks OpenCode for you, and opens the sign-in link it prints in your browser. Approve there and come back; Orion verifies with a real model request. If no link appears, use the API key button.",
                 12f, Theme.MUTED
             ).apply { setPadding(0, dp(8), 0, dp(8)) })
             ocOutput = TextView(this@AccountConnectionsActivity).apply {
@@ -223,7 +223,7 @@ class AccountConnectionsActivity : Activity() {
             addView(ocButton, LinearLayout.LayoutParams(-1, -2))
             addView(actionButton("Send answer", ::submitOpenCodeAnswer), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             addView(actionButton("Use an API key instead (open opencode.ai/auth, paste key above)") { saveOpenCodeKeyFromBox() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-            addView(actionButton("Advanced: sign in through the OpenCode terminal") { connectOpenCodeTerminal() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            addView(actionButton("No sign-in link? Use my API key from opencode.ai") { connectOpenCodeKey() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             addView(actionButton("Send Enter") { runCatching { opencode?.writeLine(" ") } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
 
@@ -440,7 +440,7 @@ class AccountConnectionsActivity : Activity() {
     }
 
     /** Browser sign-in: open opencode.ai/auth, then pick the copied key up from the clipboard when the owner returns. */
-    private fun connectOpenCode() {
+    private fun connectOpenCodeKey() {
         ocWaitingForKey = true
         ocOutput.text = "Opening opencode.ai to sign in. Sign in, copy your API key, then come back here: Orion picks it up and finishes the connection by itself."
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://opencode.ai/auth"))) }
@@ -513,7 +513,7 @@ class AccountConnectionsActivity : Activity() {
         }
     }
 
-    private fun connectOpenCodeTerminal() {
+    private fun connectOpenCode() {
         ocButton.isEnabled = false
         ocOutput.text = "Installing the official OpenCode CLI in Alpine ARM64…"
         worker.execute {
@@ -523,10 +523,30 @@ class AccountConnectionsActivity : Activity() {
                 val session = installer.openLoginSession(filesDir.absolutePath)
                 opencode = session
                 runOnUiThread { if (!isFinishing) ocOutput.text = "OpenCode sign-in started. Answer its prompts in the box below." }
+                var pickedProvider = false
+                var confirmedMethod = false
+                var sawLink = false
+                val startedAt = System.currentTimeMillis()
                 while ((session.isAlive() || session.hasPendingOutput()) && !isFinishing) {
-                    val raw = session.readLine(1_000L) ?: session.readStderrLine(50L) ?: continue
+                    val raw = session.readLine(1_000L)
+                    if (raw == null) {
+                        if (!sawLink && System.currentTimeMillis() - startedAt > 40_000L) {
+                            sawLink = true // say it once
+                            runOnUiThread { ocOutput.append("\nNo sign-in link appeared. Use the API key button below instead.") }
+                        }
+                        session.readStderrLine(50L)?.let { /* shell noise */ }
+                        continue
+                    }
                     val line = OpenCodeRuntimeInstaller.clean(raw)
                     if (line.isBlank()) continue
+                    // Autopilot: choose OpenCode in the provider list, accept the default sign-in method, so one tap reaches the browser link.
+                    if (!pickedProvider && Regex("(?i)(integration|provider|select)").containsMatchIn(line)) {
+                        pickedProvider = true
+                        runCatching { session.writeLine("opencode") }
+                    } else if (pickedProvider && !confirmedMethod && Regex("(?i)(login method|how do you|sign in with|browser|oauth|authori[sz]e)").containsMatchIn(line)) {
+                        confirmedMethod = true
+                        runCatching { session.writeLine(" ") }
+                    }
                     runOnUiThread {
                         if (!isFinishing) {
                             val shown = line.trim().take(300)
@@ -537,6 +557,7 @@ class AccountConnectionsActivity : Activity() {
                             }
                             val url = Regex("https://[^\\s]+").find(line)?.value?.trimEnd('.', ')', ']')
                             if (url != null && Uri.parse(url).host?.let { it == "opencode.ai" || it.endsWith(".opencode.ai") } == true) {
+                                sawLink = true
                                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                             }
                         }
