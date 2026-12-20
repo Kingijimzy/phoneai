@@ -74,8 +74,9 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -123,6 +124,79 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.animation.fadeOut
+
+/** Top-bar overflow menu: grouped rows in a rounded panel, instead of a long list of default menu items. */
+@Composable
+private fun OrionChatOverflowMenu(
+    commandMode: Boolean,
+    onNewChat: () -> Unit,
+    onHistory: () -> Unit,
+    onSearch: () -> Unit,
+    onShare: () -> Unit,
+    onRename: () -> Unit,
+    onMode: () -> Unit,
+    onModel: () -> Unit,
+    onUsage: () -> Unit,
+    onPalette: () -> Unit,
+    onKeyboard: () -> Unit,
+    onTheme: () -> Unit,
+    onCharacter: () -> Unit,
+    onEverything: () -> Unit,
+    onClear: () -> Unit
+) {
+    val shape = RoundedCornerShape(20.dp)
+    @Composable fun group(title: String) {
+        Text(title, color = ChatMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp,
+            modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 4.dp))
+    }
+    @Composable fun divider() {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).height(1.dp).background(OrionUiPalette.border))
+    }
+    @Composable fun row(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, danger: Boolean = false, onClick: () -> Unit) {
+        val tint = if (danger) OrionUiPalette.danger else ChatCopy
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 42.dp).padding(horizontal = 6.dp)
+                .clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = label; role = Role.Button }
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(11.dp)
+        ) {
+            Box(Modifier.size(28.dp).clip(RoundedCornerShape(9.dp)).background(if (danger) OrionUiPalette.danger.copy(alpha = .12f) else Color(0x0FFFFFFF)),
+                contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = if (danger) OrionUiPalette.danger else ChatMuted, modifier = Modifier.size(16.dp))
+            }
+            Text(label, color = tint, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+    Column(
+        Modifier.width(248.dp).heightIn(max = 540.dp).verticalScroll(rememberScrollState())
+            .clip(shape).background(OrionUiPalette.panel)
+            .border(1.dp, OrionUiPalette.border, shape)
+            .padding(vertical = 6.dp)
+    ) {
+        group("CHAT")
+        row("New chat", Icons.Rounded.Add, onClick = onNewChat)
+        row("History", Icons.Rounded.History, onClick = onHistory)
+        row("Search in chat", Icons.Rounded.Search, onClick = onSearch)
+        row("Share transcript", Icons.Rounded.Share, onClick = onShare)
+        row("Rename chat", Icons.Rounded.Edit, onClick = onRename)
+        divider()
+        group("MODE & LOOK")
+        row(if (commandMode) "Switch to talk mode" else "Switch to command mode", Icons.Rounded.Bolt, onClick = onMode)
+        row("Model", Icons.Rounded.Tune, onClick = onModel)
+        row("Theme", Icons.Rounded.Bolt, onClick = onTheme)
+        row("Character settings", Icons.Rounded.Waves, onClick = onCharacter)
+        divider()
+        group("TOOLS")
+        row("Everything", Icons.Rounded.Apps, onClick = onEverything)
+        row("Command palette", Icons.Rounded.AutoAwesome, onClick = onPalette)
+        row("Keyboard", Icons.Rounded.Keyboard, onClick = onKeyboard)
+        row("Usage", Icons.Rounded.TaskAlt, onClick = onUsage)
+        divider()
+        row("Clear chat", Icons.Rounded.Delete, danger = true, onClick = onClear)
+    }
+}
 
 /** Choose power-of-two sampling so previews stay near 1200px even for very large photos. */
 internal fun orionImageSampleSize(width: Int, height: Int, maxDimension: Int = 1200): Int {
@@ -624,7 +698,12 @@ internal fun OrionComposeChatScreen(
         val value = OrionPaste.composeMarked(pastedBlocks, draft)
         val original = editingOriginal
         if (original != null && selectedImages.isEmpty()) {
-            if (value.isNotBlank()) onEditSend(original, value)
+            if (value.isNotBlank()) {
+                // Files that came with the message stay attached to the edited message.
+                val keptFiles = OrionSentFiles.split(OrionPaste.extract(original).first).second
+                val next = if (keptFiles.isEmpty()) value else value.trimEnd() + "\n\n" + keptFiles.joinToString("\n") { "▤ " + it }
+                onEditSend(original, next)
+            }
         } else {
             // Editing cannot carry a new picture, so a draft with pictures goes out as a normal message instead of dropping them.
             onSend(value)
@@ -801,30 +880,32 @@ internal fun OrionComposeChatScreen(
                     Modifier.size(40.dp).clip(CircleShape).semantics { contentDescription = "More options"; role = Role.Button }.clickable { menuExpanded = true },
                     contentAlignment = Alignment.Center
                 ) { Icon(Icons.Rounded.MoreVert, "More options", tint = ChatCopy, modifier = Modifier.size(19.dp)) }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }, modifier = Modifier.background(OrionUiPalette.panel)) {
-                    fun choose(action: String) {
-                        menuExpanded = false
-                        onMenuAction(action)
+                if (menuExpanded) {
+                    val menuOffsetY = with(androidx.compose.ui.platform.LocalDensity.current) { 46.dp.roundToPx() }
+                    Popup(
+                        alignment = Alignment.TopEnd,
+                        offset = IntOffset(0, menuOffsetY),
+                        onDismissRequest = { menuExpanded = false },
+                        properties = PopupProperties(focusable = true)
+                    ) {
+                        OrionChatOverflowMenu(
+                            commandMode = commandMode,
+                            onNewChat = { menuExpanded = false; onNewChat() },
+                            onHistory = { menuExpanded = false; onHistory() },
+                            onSearch = { menuExpanded = false; showSearch = !showSearch; if (!showSearch) searchQuery = "" },
+                            onShare = { menuExpanded = false; onMenuAction("share_chat") },
+                            onRename = { menuExpanded = false; onMenuAction("rename_chat") },
+                            onMode = { menuExpanded = false; onModeChange(!commandMode) },
+                            onModel = { menuExpanded = false; onMenuAction("model") },
+                            onUsage = { menuExpanded = false; onMenuAction("token_usage") },
+                            onPalette = { menuExpanded = false; onMenuAction("palette") },
+                            onKeyboard = { menuExpanded = false; onMenuAction("keyboard") },
+                            onTheme = { menuExpanded = false; onMenuAction("theme") },
+                            onCharacter = { menuExpanded = false; showCharacterSettings = true },
+                            onEverything = { menuExpanded = false; showEverything = true },
+                            onClear = { menuExpanded = false; onMenuAction("clear_chat") }
+                        )
                     }
-                    @Composable fun item(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, danger: Boolean = false, onClick: () -> Unit) =
-                        DropdownMenuItem(
-                            text = { Text(label, color = if (danger) OrionUiPalette.danger else ChatCopy) },
-                            leadingIcon = { Icon(icon, null, tint = if (danger) OrionUiPalette.danger else ChatMuted, modifier = Modifier.size(18.dp)) },
-                            onClick = { menuExpanded = false; onClick() })
-                    item(if (commandMode) "Talk mode" else "Command mode", Icons.Rounded.Bolt) { onModeChange(!commandMode) }
-                    item("New chat", Icons.Rounded.Add) { onNewChat() }
-                    item("History", Icons.Rounded.History) { onHistory() }
-                    item("Search chat", Icons.Rounded.Search) { showSearch = !showSearch; if (!showSearch) searchQuery = "" }
-                    item("Share transcript", Icons.Rounded.Share) { onMenuAction("share_chat") }
-                    item("Rename", Icons.Rounded.Edit) { onMenuAction("rename_chat") }
-                    item("Usage", Icons.Rounded.TaskAlt) { onMenuAction("token_usage") }
-                    item("Model", Icons.Rounded.Tune) { onMenuAction("model") }
-                    item("Command palette", Icons.Rounded.AutoAwesome) { onMenuAction("palette") }
-                    item("Keyboard", Icons.Rounded.Keyboard) { onMenuAction("keyboard") }
-                    item("Theme", Icons.Rounded.Bolt) { onMenuAction("theme") }
-                    item("Character settings", Icons.Rounded.Bolt) { showCharacterSettings = true }
-                    item("Everything", Icons.Rounded.Apps) { showEverything = true }
-                    item("Clear chat", Icons.Rounded.Delete, danger = true) { onMenuAction("clear_chat") }
                 }
             }
         }
@@ -919,6 +1000,16 @@ internal fun OrionComposeChatScreen(
                     val previousUserMessage = if (item.kind == "ai") {
                         (index - 1 downTo 0).firstOrNull { visibleLines[it].kind == "me" }?.let { visibleLines[it].text }
                     } else null
+                    val dayKey = orionDayKey(item.id)
+                    val previousDayKey = visibleLines.getOrNull(index - 1)?.let { orionDayKey(it.id) }
+                    if (dayKey != null && dayKey != previousDayKey) {
+                        Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.Center) {
+                            Text(orionDayLabel(item.id).orEmpty(), color = ChatMuted, fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold, letterSpacing = .4.sp,
+                                modifier = Modifier.clip(RoundedCornerShape(50)).background(OrionUiPalette.panel)
+                                    .padding(horizontal = 12.dp, vertical = 5.dp))
+                        }
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     androidx.compose.foundation.layout.Box(Modifier.orionEnter(key = if (index == visibleLines.lastIndex) item.id else null)) { ChatBubble(
                         item = item,
@@ -929,9 +1020,13 @@ internal fun OrionComposeChatScreen(
                         onRetry = previousUserMessage?.takeIf { it.isNotBlank() }?.let { prompt ->
                             { onRetry(prompt) }
                         },
-                        onEdit = if (item.kind == "me") { message ->
-                            editingOriginal = message
-                            draft = message
+                        onEdit = if (item.kind == "me") { original, editable ->
+                            // Match the raw stored text when rewinding, but put clean text in the composer.
+                            editingOriginal = original
+                            val (typedOnly, blocks) = OrionPaste.extract(original)
+                            val (body, _) = OrionSentFiles.split(typedOnly)
+                            draft = body
+                            pastedBlocks = blocks
                             composerFocusRequester.requestFocus()
                             keyboardController?.show()
                         } else null
@@ -955,6 +1050,9 @@ internal fun OrionComposeChatScreen(
                 // Task progress is represented by the single Activity Hub card above.
                 // Do not append a second copy of the latest activity event to the transcript.
             }
+            // Soft top fade: scrolled text melts into the metrics bar instead of cutting off under it.
+            Box(Modifier.fillMaxWidth().height(18.dp).align(Alignment.TopCenter)
+                .background(Brush.verticalGradient(listOf(Color(0xFF000000), Color.Transparent))))
             OrionLiveDock(busy = busy, onOpen = { showRunSheet = true }, modifier = Modifier.align(Alignment.BottomEnd))
             OrionPopupWindow(onOpenFull = { onBrowser(it) }, modifier = Modifier.align(Alignment.Center))
             androidx.compose.animation.AnimatedVisibility(
@@ -1002,7 +1100,7 @@ internal fun OrionComposeChatScreen(
                     }
                     Text("CANCEL", color = ChatCopy, fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(7.dp))
-                            .clickable(role = Role.Button) { editingOriginal = null; draft = "" }
+                            .clickable(role = Role.Button) { editingOriginal = null; draft = ""; pastedBlocks = emptyList() }
                             .semantics { contentDescription = "Cancel message editing"; role = Role.Button }
                             .padding(horizontal = 10.dp, vertical = 12.dp))
                 }
@@ -1385,15 +1483,18 @@ internal fun OrionChatHistoryScreen(
     onClearAll: () -> Unit,
     onOpen: (OrionSavedChat) -> Unit,
     onRename: (OrionSavedChat) -> Unit,
-    onDelete: (OrionSavedChat) -> Unit
+    onDelete: (OrionSavedChat) -> Unit,
+    pinnedIds: Set<String> = emptySet(),
+    onTogglePin: (OrionSavedChat) -> Unit = {}
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    val filtered = remember(chats, query) {
+    val filtered = remember(chats, query, pinnedIds) {
         val needle = query.trim().lowercase()
-        if (needle.isBlank()) chats else chats.filter { chat ->
+        val matched = if (needle.isBlank()) chats else chats.filter { chat ->
             chat.title.lowercase().contains(needle) ||
                 chat.messages.any { it.second.lowercase().contains(needle) }
         }
+        matched.sortedWith(compareByDescending<OrionSavedChat> { it.sessionId in pinnedIds }.thenByDescending { it.timestamp })
     }
     val dateFormat = remember { java.text.SimpleDateFormat("d MMM yyyy · h:mm a", java.util.Locale.getDefault()) }
     Column(Modifier.fillMaxSize().background(OrionUiPalette.background)) {
@@ -1459,6 +1560,7 @@ internal fun OrionChatHistoryScreen(
             ) {
                 itemsIndexed(filtered, key = { _, chat -> chat.sessionId }) { _, chat ->
                     val preview = chat.messages.lastOrNull()?.second.orEmpty().replace('\n', ' ').trim()
+                    val pinned = chat.sessionId in pinnedIds
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
                             .background(OrionUiPalette.panel)
@@ -1472,13 +1574,17 @@ internal fun OrionChatHistoryScreen(
                                 fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f))
+                            Text(if (pinned) "Unpin" else "Pin", color = if (pinned) OrionUiPalette.accent else OrionUiPalette.secondaryText, fontSize = 10.sp,
+                                fontWeight = if (pinned) FontWeight.SemiBold else FontWeight.Normal,
+                                modifier = Modifier.clickable { onTogglePin(chat) }.padding(horizontal = 7.dp, vertical = 7.dp))
                             Text("Rename", color = OrionUiPalette.secondaryText, fontSize = 10.sp,
                                 modifier = Modifier.clickable { onRename(chat) }.padding(horizontal = 7.dp, vertical = 7.dp))
                             Text("Delete", color = OrionUiPalette.muted, fontSize = 10.sp,
                                 modifier = Modifier.clickable { onDelete(chat) }.padding(start = 5.dp, end = 2.dp, top = 7.dp, bottom = 7.dp))
                         }
-                        Text(dateFormat.format(java.util.Date(chat.timestamp)) + "  ·  " +
-                            chat.messages.size + " messages", color = OrionUiPalette.muted, fontSize = 10.sp)
+                        Text((if (pinned) "PINNED  ·  " else "") + dateFormat.format(java.util.Date(chat.timestamp)) + "  ·  " +
+                            chat.messages.size + " messages", color = if (pinned) OrionUiPalette.accent else OrionUiPalette.muted, fontSize = 10.sp,
+                            fontWeight = if (pinned) FontWeight.SemiBold else FontWeight.Normal)
                         Text(preview.ifBlank { "Open conversation to view messages" },
                             color = OrionUiPalette.secondaryText, fontSize = 12.sp, lineHeight = 17.sp,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)

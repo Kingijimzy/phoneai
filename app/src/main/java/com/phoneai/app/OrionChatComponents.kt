@@ -55,7 +55,9 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.TaskAlt
@@ -395,8 +397,9 @@ internal fun ChatBubble(
     onOpenAttachment: (OrionChatAttachmentStore.Attachment) -> Unit = {},
     onShareAttachment: (OrionChatAttachmentStore.Attachment) -> Unit = {},
     onRetry: (() -> Unit)? = null,
-    onEdit: ((String) -> Unit)? = null
+    onEdit: ((original: String, draft: String) -> Unit)? = null
 ) {
+    val chatContext = LocalContext.current
     val mine = item.kind == "me"
     val note = item.kind == "note"
     val replyType = if (mine) OrionReplyType.NORMAL else classifyOrionReply(item)
@@ -422,7 +425,7 @@ internal fun ChatBubble(
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start
         ) {
             Column(
-                (if (mine) Modifier.widthIn(max = 320.dp) else Modifier.fillMaxWidth(if (note) 1f else .98f))
+                (if (mine) Modifier.widthIn(max = 336.dp) else Modifier.fillMaxWidth(if (note) 1f else .98f))
                     .then(
                         if (pictureOnly) Modifier
                         else if (mine) Modifier.clip(RoundedCornerShape(22.dp)).background(Color(0xFF1C1C21))
@@ -527,14 +530,14 @@ internal fun ChatBubble(
                                     Triple(body, files, pasted)
                                 } else Triple(item.text, emptyList<String>(), emptyList<String>())
                             }
-                            val longMine = mine && !note && (mineBody.length > 1400 || mineBody.count { it == '\n' } > 24)
+                            val longMine = mine && !note && (mineBody.length > 900 || mineBody.count { it == '\n' } > 14)
                             var mineOpen by remember(item.text) { mutableStateOf(false) }
                             if (mineBody.isNotBlank()) Text(
                                 text = AnnotatedString(mineBody),
                                 color = if (note) ChatMuted else ChatCopy,
                                 fontSize = if (note) 12.sp else 14.sp,
                                 lineHeight = if (note) 18.sp else 22.sp,
-                                maxLines = if (longMine && !mineOpen) 10 else if ((collapsible || note) && !openBlock) (if (note) 2 else 3) else Int.MAX_VALUE,
+                                maxLines = if (longMine && !mineOpen) 14 else if ((collapsible || note) && !openBlock) (if (note) 2 else 3) else Int.MAX_VALUE,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.animateContentSize(OrionMotion.resize()).clickable { if (longMine) mineOpen = !mineOpen else if (collapsible || note) openBlock = !openBlock else actionsVisible = !actionsVisible }
                             )
@@ -560,11 +563,17 @@ internal fun ChatBubble(
                                 Spacer(Modifier.height(8.dp))
                                 PastedContentCard(block, key = "${item.id}:$i")
                             }
-                            if (longMine) androidx.compose.foundation.layout.Box(
-                                Modifier.heightIn(min = 44.dp).fillMaxWidth().clickable(role = Role.Button) { mineOpen = !mineOpen }
-                                    .semantics { contentDescription = if (mineOpen) "Collapse message" else "Expand message" },
-                                contentAlignment = Alignment.CenterEnd
-                            ) { Icon(if (mineOpen) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = ChatMint, modifier = Modifier.size(22.dp)) }
+                            if (longMine) Row(
+                                Modifier.padding(top = 6.dp).heightIn(min = 40.dp).clip(RoundedCornerShape(50))
+                                    .background(Color(0x14FFFFFF)).clickable(role = Role.Button) { mineOpen = !mineOpen }
+                                    .semantics { contentDescription = if (mineOpen) "Show less of this message" else "Show the full message"; role = Role.Button }
+                                    .padding(horizontal = 11.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text(if (mineOpen) "Show less" else "Show full message", color = ChatCopy, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                Icon(if (mineOpen) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = ChatMint, modifier = Modifier.size(16.dp))
+                            }
                         }
                     }
                 }
@@ -580,16 +589,36 @@ internal fun ChatBubble(
                 }
                 if (!mine && !note) OrionSourcesRow(item.text, onOpenBrowser)
                 if (!mine && !note) OrionArtifactCardRow(item.text)
-                AnimatedVisibility(visible = actionsVisible && !note, enter = OrionMotion.chipEnter()) {
+                AnimatedVisibility(visible = actionsVisible && !note, enter = OrionMotion.chipEnter(), exit = OrionMotion.chipExit()) {
+                    val actionShape = RoundedCornerShape(20.dp)
                     Row(
-                        Modifier.padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        Modifier.padding(top = 8.dp).clip(actionShape).background(OrionUiPalette.panel)
+                            .border(1.dp, OrionUiPalette.border, actionShape).padding(horizontal = 4.dp, vertical = 3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        ChatActionIcon(Icons.Rounded.ContentCopy, "Copy message", ChatMuted) { clipboard.setText(AnnotatedString(OrionPaste.plain(item.text))); actionsVisible = false }
-                        if (mine && onEdit != null) ChatActionIcon(Icons.Rounded.Edit, "Edit and resend message", ChatCopy) { actionsVisible = false; onEdit(OrionPaste.plain(item.text)) }
-                        if (!mine && onRetry != null) ChatActionIcon(Icons.Rounded.Refresh, "Retry response", ChatCopy) { actionsVisible = false; onRetry() }
-                        ChatActionIcon(Icons.Rounded.VisibilityOff, "Hide message actions", ChatMuted) { actionsVisible = false }
+                        ChatActionChip(Icons.Rounded.ContentCopy, "Copy", ChatCopy) {
+                            clipboard.setText(AnnotatedString(OrionPaste.plain(item.text))); actionsVisible = false
+                        }
+                        ChatActionChip(Icons.Rounded.VolumeUp, "Speak", ChatCopy) {
+                            val service = PhoneAiService.instance
+                            if (service != null) service.speakMessage(OrionPaste.plain(item.text))
+                            else android.widget.Toast.makeText(chatContext, "Orion is not running yet.", android.widget.Toast.LENGTH_SHORT).show()
+                            actionsVisible = false
+                        }
+                        ChatActionChip(Icons.Rounded.Share, "Share", ChatCopy) {
+                            orionShareMessage(chatContext, OrionPaste.plain(item.text)); actionsVisible = false
+                        }
+                        if (mine && onEdit != null && OrionPaste.plain(item.text).isNotBlank()) {
+                            ChatActionChip(Icons.Rounded.Edit, "Edit", ChatCopy) {
+                                actionsVisible = false
+                                onEdit(item.text, OrionPaste.plain(item.text))
+                            }
+                        }
+                        if (!mine && onRetry != null) ChatActionChip(Icons.Rounded.Refresh, "Retry", ChatCopy) {
+                            actionsVisible = false; onRetry()
+                        }
+                        ChatActionChip(Icons.Rounded.VisibilityOff, "Close", ChatMuted) { actionsVisible = false }
                     }
                 }
             }
@@ -602,6 +631,39 @@ internal fun ChatBubble(
             }
         }
     }
+}
+
+/** Share one message as plain text through the Android share sheet. */
+internal fun orionShareMessage(context: android.content.Context, text: String) {
+    val body = text.trim()
+    if (body.isEmpty()) return
+    runCatching {
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_TEXT, body)
+        }
+        context.startActivity(android.content.Intent.createChooser(send, "Share message"))
+    }
+}
+
+/** Calendar day of a message id, or null for legacy ids that carry no time. */
+internal fun orionDayKey(id: Long): String? {
+    if (id !in 1_000_000_000_000L..4_000_000_000_000L) return null
+    return runCatching { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date(id)) }.getOrNull()
+}
+
+/** Day heading between messages: Today, Yesterday, or a short date. */
+internal fun orionDayLabel(id: Long, now: Long = System.currentTimeMillis()): String? {
+    val key = orionDayKey(id) ?: return null
+    val today = orionDayKey(now) ?: return null
+    if (key == today) return "Today"
+    val cal = java.util.Calendar.getInstance().apply { timeInMillis = now; add(java.util.Calendar.DAY_OF_YEAR, -1) }
+    if (key == orionDayKey(cal.timeInMillis)) return "Yesterday"
+    return runCatching {
+        val sameYear = java.text.SimpleDateFormat("yyyy", java.util.Locale.getDefault()).format(java.util.Date(id)) ==
+            java.text.SimpleDateFormat("yyyy", java.util.Locale.getDefault()).format(java.util.Date(now))
+        java.text.SimpleDateFormat(if (sameYear) "EEEE, d MMMM" else "d MMMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(id))
+    }.getOrNull()
 }
 
 /** Small local time under a message; only real epoch ids (new messages and saved history) show it. */
@@ -1463,10 +1525,29 @@ internal fun OrionLiveMetricsBar() {
                 color = if (anyFailure) Color(0xFFFF9A9A) else OrionUiPalette.secondaryText,
                 fontSize = 10.sp,
                 maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                letterSpacing = .2.sp
+                letterSpacing = .2.sp,
+                modifier = Modifier.weight(1f)
             )
         }
+    }
+}
+
+@Composable
+/** One labelled action inside a message action bar. */
+@Composable
+private fun ChatActionChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tint: Color, onClick: () -> Unit) {
+    Row(
+        Modifier.heightIn(min = 38.dp).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label + " message"; role = Role.Button }
+            .padding(horizontal = 9.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(15.dp))
+        Text(label, color = tint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

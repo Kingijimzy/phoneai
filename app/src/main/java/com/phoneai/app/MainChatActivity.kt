@@ -28,6 +28,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.graphics.toArgb
@@ -850,8 +851,11 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
         val content = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setContent {
+                val pinned = remember { mutableStateOf(OrionChatPins.prune(this@MainChatActivity, chats.map { it.sessionId }.toSet())) }
                 OrionChatHistoryScreen(
                     chats = chats,
+                    pinnedIds = pinned.value,
+                    onTogglePin = { chat -> pinned.value = OrionChatPins.toggle(this@MainChatActivity, chat.sessionId) },
                     onClose = { dialog.dismiss() },
                     onClearAll = {
                         AlertDialog.Builder(this@MainChatActivity)

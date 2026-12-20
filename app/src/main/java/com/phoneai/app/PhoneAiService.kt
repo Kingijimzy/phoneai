@@ -2300,6 +2300,18 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         }
     }
 
+    /** Read one message aloud from the chat; a second call stops the current speech. */
+    fun speakMessage(text: String) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        main.post {
+            if (!::voice.isInitialized) return@post
+            runCatching {
+                if (voice.isSpeaking()) voice.stopSpeaking() else voice.speak(clean)
+            }
+        }
+    }
+
     fun isVoiceActive(): Boolean = listening || handsActive || voice.isSpeaking()
 
     fun startLiveConversation() {
