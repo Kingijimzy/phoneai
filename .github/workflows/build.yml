@@ -151,6 +151,23 @@ jobs:
       - name: Run unit tests
         run: gradle testDebugUnitTest --no-daemon --stacktrace --console=plain
 
+      - name: Show failing tests
+        if: failure()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          for f in sorted(glob.glob("app/build/test-results/testDebugUnitTest/*.xml")):
+              try:
+                  root = ET.parse(f).getroot()
+              except Exception:
+                  continue
+              for case in root.iter("testcase"):
+                  for bad in list(case.findall("failure")) + list(case.findall("error")):
+                      msg = (bad.get("message") or "").replace("\n", " ")[:300]
+                      print(f"::error title={case.get('classname')}.{case.get('name')}::{msg}")
+          PY
+
       - name: Assemble debug APK
         run: gradle assembleDebug --no-daemon --stacktrace --console=plain
 
