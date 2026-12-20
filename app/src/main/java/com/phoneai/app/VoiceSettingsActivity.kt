@@ -299,8 +299,8 @@ class VoiceSettingsActivity : Activity() {
 
         card("LIVE-CALL PRESENTATION") {
             liveStyleButton = button("Live-call visual · " + liveStyleLabel()) {
-                val keys = arrayOf("orb", "dot_matrix", "eyes")
-                val names = arrayOf("Glass orb", "Dot matrix", "Eyes")
+                val keys = arrayOf("character", "orb", "dot_matrix", "eyes")
+                val names = arrayOf("Anime character", "Glass orb", "Dot matrix", "Eyes")
                 AlertDialog.Builder(this@VoiceSettingsActivity)
                     .setTitle("Live-call visual")
                     .setSingleChoiceItems(names, keys.indexOf(Prefs.liveCallStyle(this@VoiceSettingsActivity)).coerceAtLeast(0)) { dialog, which ->
@@ -375,6 +375,7 @@ class VoiceSettingsActivity : Activity() {
     }
 
     private fun liveStyleLabel(): String = when (Prefs.liveCallStyle(this)) {
+        "character" -> "Anime character"
         "dot_matrix" -> "Dot matrix"
         "eyes" -> "Eyes"
         else -> "Glass orb"

@@ -286,10 +286,11 @@ export class Life {
     const rx = this.rx;
     if (rx > 0.01) {
       const br = Math.sin(t * 1.4) * 0.6;
-      add.rightUpperArm = [2 * rx, 5 * rx, 13 * rx]; add.leftUpperArm = [2 * rx, -5 * rx, -13 * rx];
-      add.rightLowerArm = [0, (12 + br) * rx, 0]; add.leftLowerArm = [0, -(12 + br) * rx, 0];
-      add.rightShoulder = [0, 0, 3 * rx]; add.leftShoulder = [0, 0, -3 * rx];
-      add.rightHand = [0, 0, 6 * rx]; add.leftHand = [0, 0, -6 * rx];
+      // hang slightly away from the torso so hands clear the shirt and shorts instead of sinking into them
+      add.rightUpperArm = [2 * rx, 3 * rx, -2 * rx]; add.leftUpperArm = [2 * rx, -3 * rx, 2 * rx];
+      add.rightLowerArm = [0, (7 + br) * rx, 0]; add.leftLowerArm = [0, -(7 + br) * rx, 0];
+      add.rightShoulder = [0, 0, -2 * rx]; add.leftShoulder = [0, 0, 2 * rx];
+      add.rightHand = [0, 0, -3 * rx]; add.leftHand = [0, 0, 3 * rx];
     }
 
     // ---- weight shift: a slow lean from one hip to the other

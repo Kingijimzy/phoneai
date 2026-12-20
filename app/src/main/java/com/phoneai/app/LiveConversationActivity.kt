@@ -237,6 +237,17 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
         root.addView(actions, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(10) })
         root.addView(controls, LinearLayout.LayoutParams(-1, -2))
         setContentView(root)
+        applyCharacterStyle()
+    }
+
+    /** Anime character call: the character stage replaces the orb; the orb stays hidden but keeps driving state/mouth. */
+    private fun applyCharacterStyle() {
+        if (Prefs.liveCallStyle(this) == "character") {
+            runCatching { OrionCharacterDock.attach(this, big = true) }
+            visual.visibility = View.INVISIBLE
+        } else {
+            visual.visibility = View.VISIBLE
+        }
     }
 
     private fun control(iconName: String, captionText: String, fill: Int, stroke: Int, action: () -> Unit): LinearLayout {
@@ -356,6 +367,7 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
         }
         // Apply a Settings change immediately whenever this live screen resumes.
         visual.style = LiveCallVisualView.Style.fromPref(Prefs.liveCallStyle(this))
+        applyCharacterStyle()
         if (!autoStarted && Prefs.hands(this)) {
             autoStarted = true
             visual.post { startVoiceInput() }
