@@ -22,6 +22,14 @@ internal class Nim internal constructor(private val ctx: Context, private val co
     private val patientRound = ThreadLocal.withInitial { false }
 
     companion object {
+        /** True when at least two saved, allowed providers can answer this kind of request, so a failed route has somewhere to go. */
+        fun hasAlternateRoute(ctx: Context, vision: Boolean): Boolean = runCatching {
+            Providers.all.count { p ->
+                (Prefs.hasKey(ctx, p.id) || p.noKey) && (!vision || p.hasVision) &&
+                    ProviderBillingPolicy.isAllowed(p.id, Prefs.model(ctx, p, vision), p.requiresPaidOptIn, Prefs.allowPaidProviders(ctx))
+            } >= 2
+        }.getOrDefault(false)
+
         /** provider id -> time (ms) until which it is skipped (rate limited or bad key) */
         val cooldown = ConcurrentHashMap<String, Long>()
         /** Providers that failed for a lasting reason (no credit, bad key, no chat model). Skipped for a while instead of being retried on every request. */
