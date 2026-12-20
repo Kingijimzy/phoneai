@@ -25,6 +25,7 @@ class AccountConnectionsActivity : Activity() {
     private var antigravity: LinuxCommandSession? = null
     private var opencode: LinuxCommandSession? = null
     private val ocLines = ArrayDeque<String>()
+    private var ocWaitingForKey = false
     private lateinit var ocOutput: TextView
     private lateinit var ocInput: EditText
     private lateinit var ocButton: Button
@@ -196,7 +197,7 @@ class AccountConnectionsActivity : Activity() {
 
         addSection(root, "OPENCODE ACCOUNT") {
             addView(label(
-                "Sign in through the official OpenCode CLI, the same way as Antigravity. Answer its prompts below (type the provider name, e.g. opencode, then paste your key or follow its link). Orion verifies with a real model request before marking it connected, and your login stays inside the app's Linux guest.",
+                "Tap Connect: your browser opens opencode.ai, you sign in and copy your key, and when you return Orion picks it up, stores it inside the app's Linux guest, and verifies it with a real model request. The terminal route below is for advanced use.",
                 12f, Theme.MUTED
             ).apply { setPadding(0, dp(8), 0, dp(8)) })
             ocOutput = TextView(this@AccountConnectionsActivity).apply {
@@ -222,6 +223,7 @@ class AccountConnectionsActivity : Activity() {
             addView(ocButton, LinearLayout.LayoutParams(-1, -2))
             addView(actionButton("Send answer", ::submitOpenCodeAnswer), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             addView(actionButton("Use an API key instead (open opencode.ai/auth, paste key above)") { saveOpenCodeKeyFromBox() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            addView(actionButton("Advanced: sign in through the OpenCode terminal") { connectOpenCodeTerminal() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             addView(actionButton("Send Enter") { runCatching { opencode?.writeLine(" ") } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
 
@@ -428,11 +430,36 @@ class AccountConnectionsActivity : Activity() {
     private fun saveOpenCodeKeyFromBox() {
         val key = ocInput.text.toString().trim()
         if (!OpenCodeRuntimeInstaller.validKey(key)) {
+            ocWaitingForKey = true
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://opencode.ai/auth"))) }
             ocOutput.text = "Sign in at opencode.ai/auth, create or copy your key, paste it in the box above and tap this button again."
             return
         }
         ocInput.setText("")
+        saveOpenCodeKey(key)
+    }
+
+    /** Browser sign-in: open opencode.ai/auth, then pick the copied key up from the clipboard when the owner returns. */
+    private fun connectOpenCode() {
+        ocWaitingForKey = true
+        ocOutput.text = "Opening opencode.ai to sign in. Sign in, copy your API key, then come back here: Orion picks it up and finishes the connection by itself."
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://opencode.ai/auth"))) }
+            .onFailure { ocOutput.append("\nCould not open the browser. Open opencode.ai/auth yourself, copy the key and paste it in the box.") }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!ocWaitingForKey) return
+        val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+        val clip = runCatching { cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()?.trim() }.getOrNull()
+        if (clip != null && OpenCodeRuntimeInstaller.validKey(clip)) {
+            ocWaitingForKey = false
+            saveOpenCodeKey(clip)
+        }
+    }
+
+    private fun saveOpenCodeKey(key: String) {
+        ocWaitingForKey = false
         ocButton.isEnabled = false
         ocOutput.text = "Saving the key inside the Linux guest and verifying with a real model request…"
         worker.execute {
@@ -486,7 +513,7 @@ class AccountConnectionsActivity : Activity() {
         }
     }
 
-    private fun connectOpenCode() {
+    private fun connectOpenCodeTerminal() {
         ocButton.isEnabled = false
         ocOutput.text = "Installing the official OpenCode CLI in Alpine ARM64…"
         worker.execute {
