@@ -676,8 +676,8 @@ class SettingsActivity : Activity() {
         // ---- 3. voice
         val s3 = card(col, "Voice & response style")
         switchRow(s3, "Speak the answers", Prefs.voice(this)) { Prefs.setVoice(this, it) }
-        val liveStyleKeys = arrayOf("orb", "dot_matrix", "eyes")
-        val liveStyleNames = arrayOf("Glass orb", "Dot matrix", "Eyes")
+        val liveStyleKeys = arrayOf("character", "orb", "dot_matrix", "eyes")
+        val liveStyleNames = arrayOf("Anime character", "Glass orb", "Dot matrix", "Eyes")
         add(s3, button("Live-call visual · " + liveStyleNames[liveStyleKeys.indexOf(Prefs.liveCallStyle(this)).coerceAtLeast(0)], false) {
             val selected = liveStyleKeys.indexOf(Prefs.liveCallStyle(this)).coerceAtLeast(0)
             AlertDialog.Builder(this)

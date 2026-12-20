@@ -455,7 +455,14 @@ object Prefs {
     }
 
     /** Only the two user-approved live-call visuals are valid; old orb/wave values migrate to dots. */
-    fun liveCallStyle(c: Context): String = LiveCallStylePolicy.normalize(sp(c).getString("live_call_style", "orb"))
+    fun liveCallStyle(c: Context): String {
+        // The anime character is the default call visual; one-time move off the old default orb.
+        val p = sp(c)
+        if (!p.getBoolean("live_call_char_default", false)) {
+            p.edit().putBoolean("live_call_char_default", true).putString("live_call_style", "character").apply()
+        }
+        return LiveCallStylePolicy.normalize(p.getString("live_call_style", "character"))
+    }
     fun setLiveCallStyle(c: Context, v: String) = sp(c).edit()
         .putString("live_call_style", LiveCallStylePolicy.normalize(v)).apply()
 
