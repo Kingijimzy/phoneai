@@ -336,11 +336,10 @@ internal object OrionCharacterBus {
         if (key == lastFeelKey && now - lastFeelAt < 6000L) return // spoken and shown at once: react once
         lastFeelKey = key; lastFeelAt = now
         OrionAppearance.appCtx?.let { c -> runCatching { OrionCharacterDirector.maybeDirect(c, text) } }
+        // No clip is played: the words go to her inner state and her body follows the feeling continuously.
+        emit(JSONObject().put("a", "affect").put("role", "say").put("text", text.take(600)))
         val f = OrionCharacterMind.read(text)
-        if (f.motion == null) return
-        emit(JSONObject().put("a", "mood").put("v", f.mood).put("ttl", 14_000))
-        lastMood = f.mood
-        play(f.motion, f.seconds)
+        if (f.motion != null) { emit(JSONObject().put("a", "mood").put("v", f.mood).put("ttl", 14_000)); lastMood = f.mood }
     }
 
     private val handler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
@@ -395,11 +394,8 @@ internal object OrionCharacterBus {
         lastHeardKey = key; lastHeardTextAt = now
         val f = OrionCharacterMind.read(text)
         handler.post {
-            if (f.motion == null) { play("nod", 1.3f) }
-            else {
-                emit(JSONObject().put("a", "mood").put("v", f.mood).put("ttl", 8_000)); lastMood = f.mood
-                play(if (f.motion in setOf("laugh", "celebrate", "wave", "shy", "surprised", "worry", "sad", "shrug", "think", "nod")) f.motion else "nod", minOf(f.seconds, 3f))
-            }
+            emit(JSONObject().put("a", "affect").put("role", "hear").put("text", text.take(300)))
+            if (f.motion != null) { emit(JSONObject().put("a", "mood").put("v", f.mood).put("ttl", 8_000)); lastMood = f.mood }
         }
     }
 
@@ -477,6 +473,13 @@ internal object OrionCharacterBus {
                 val n = a.optString("name", a.optString("value"))
                 if (n !in builtin && n !in customNames(c)) "error: unknown motion '$n'. Motions: ${(builtin + customNames(c)).joinToString()}"
                 else { play(n, a.optDouble("seconds", 0.0).toFloat()); "playing $n" + (need()?.let { "; $it" } ?: "") }
+            }
+            "intent" -> {
+                // Orion sets how she feels right now (valence -1..1, arousal/engagement/curiosity 0..1); her body follows continuously, nothing is played.
+                val o = JSONObject().put("a", "intent")
+                for (k in listOf("v", "a", "e", "q")) if (a.has(k)) o.put(k, a.optDouble(k).coerceIn(-1.0, 1.0))
+                if (a.optBoolean("surprise", false)) o.put("surprise", 1)
+                emit(o); "her state set; her body follows it"
             }
             "gesture" -> {
                 val n = a.optString("name", a.optString("value"))

@@ -358,7 +358,9 @@ class Character {
         case 'vrma': this.playVrma(c.url, c.loop, c.speed); break;
         case 'outfit': this.outfit(c); break;
         case 'signal': this.life.signal(c.kind, c.detail); break;
-        case 'say': this.life.sayText(c.text, c.ms); break;
+        case 'say': this.life.sayText(c.text, c.ms); this.life.mind.affect('say', c.text, this.t); break;
+        case 'affect': this.life.mind.affect(c.role === 'hear' ? 'hear' : 'say', c.text || '', this.t); break;
+        case 'intent': this.life.mind.intent(c); break;
         case 'mouth': this.mouth.target = clamp(+c.v || 0, 0, 1); this.mouth.until = performance.now() + 220; break;
         case 'speak': this.speak(c.text || '', c.ms); break;
         case 'look': this.look.tx = clamp(+c.x || 0, -1, 1); this.look.ty = clamp(+c.y || 0, -1, 1); break;
@@ -486,7 +488,7 @@ class Character {
     if (this.expr) {
       const want = {};
       const add = (src) => { for (const n in src) want[n] = Math.max(want[n] || 0, src[n]); };
-      add(MOOD_EXPR[this.mood] || {}); add(p.expr);
+      add(MOOD_EXPR[this.mood] || {}); add(p.expr); add(this.life.mind.expr);
       const ke = snap ? 1 : 1 - Math.exp(-dt * 7);
       for (const n of EXPRS) { const c = this.exprCur[n] || 0, v = c + ((want[n] || 0) - c) * ke; this.exprCur[n] = v; this.expr.setValue(n, v); }
       // blink
@@ -511,6 +513,7 @@ class Character {
     // Energy and emphasis from the voice (real level when there is one, a plausible rhythm when there is not).
     const V = VOICE;
     const rise = target - (m.prev || 0); m.prev = target;
+    this.voiceE = V.e;
     V.e += (target - V.e) * Math.min(1, dt * (target > V.e ? 24 : 7));
     if (rise > (fake ? 0.12 : 0.18) && target > 0.5 && now - V.lastBeat > (fake ? 520 : 300) && (!fake || Math.random() < 0.55)) {
       V.lastBeat = now; V.beat = 1;

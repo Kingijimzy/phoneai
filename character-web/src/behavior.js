@@ -1,6 +1,7 @@
 // Orion's living body language: layered gestures (each arm, the head and the body move on their own layers), gestures chosen
 // from the words she is saying, weight shifts, eye saccades and gaze aversion, and a varied idle life. Nothing here is a loop of
 // one pose: every gesture is a multi-key spline, each one is blended in and out, and choices avoid repeating themselves.
+import { Mind } from './mind.js';
 const D = Math.PI / 180;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (x) => x * x * (3 - 2 * x);
@@ -179,6 +180,7 @@ export class Life {
     this.g = { x: 0, y: 0, tx: 0, ty: 0, jx: 0, jy: 0, jNext: 1, avertUntil: 0, avertNext: 3, ox: 0, oy: 0 };
     this.nextIdle = 6; this.nextBack = 3; this.sayClock = 0; this.say = null; this.lastGestureAt = -9; this.lastBig = -9; this.yawnT = 0;
     this.hour = new Date().getHours();
+    this.mind = new Mind();
   }
 
   daypart() { const h = new Date().getHours(); return h < 5 ? 'night' : h < 11 ? 'morning' : h < 18 ? 'day' : h < 23 ? 'evening' : 'night'; }
@@ -225,6 +227,7 @@ export class Life {
   stopSaying() { this.say = null; }
 
   fireSay(ev) {
+    return; // no scripted gestures: the Mind moves her from the voice and the feeling
     const t = this.ch.t;
     if (ev.kind === 'tail') { this.gesture('headTilt'); return; }
     const head = headFor(ev.s);
@@ -248,6 +251,8 @@ export class Life {
   // The voice has a beat but no words are known (a live call, a streamed voice): small head nods, an occasional hand.
   onBeat(strength) {
     const t = this.ch.t;
+    this.mind.beat(strength);
+    return;
     if (this.say) return;
     if (t - this.lastGestureAt < 1.3) return;
     if (Math.random() < 0.5) { this.gesture(strength > 0.75 && Math.random() < 0.5 ? pick(['chop', 'openPalm', 'flick', 'circle']) : pick(['nodSmall', 'headTilt'])); }
@@ -259,13 +264,13 @@ export class Life {
     this.sigAt = this.sigAt || {};
     if (t - (this.sigAt[kind] || -99) < (kind === 'typing' ? 1.2 : 6)) { if (kind === 'typing') this.attn = { x: 0, y: -0.42, until: t + 2.6 }; return; }
     this.sigAt[kind] = t;
-    if (kind === 'typing') { this.attn = { x: 0, y: -0.42, until: t + 2.6 }; if (t - (this.cool.leanIn || -99) > 14 && ch.mode === 'idle') { this.cool.leanIn = t; this.gesture('leanIn'); } }
-    else if (kind === 'image') { this.attn = { x: 0, y: -0.3, until: t + 3.5 }; this.gesture('leanIn'); ch.cmd({ a: 'mood', v: 'surprised', ttl: 1800 }); }
+    if (kind === 'typing') { this.attn = { x: 0, y: -0.42, until: t + 2.6 }; this.mind.poke({ e: 0.25, q: 0.2 }); }
+    else if (kind === 'image') { this.attn = { x: 0, y: -0.3, until: t + 3.5 }; this.mind.poke({ e: 0.35, a: 0.4, q: 0.3 }); this.mind.attend(0, -0.3, t + 3.5); }
     else if (kind === 'app') { this.attn = { x: rnd(0.5, 0.8) * (Math.random() < 0.5 ? -1 : 1), y: rnd(-0.1, 0.25), until: t + 0.9 }; }
-    else if (kind === 'battery_low') { this.gesture('sigh'); ch.cmd({ a: 'mood', v: 'sad', ttl: 7000 }); }
-    else if (kind === 'charging') { this.gesture('smileGlance'); ch.cmd({ a: 'mood', v: 'happy', ttl: 5000 }); }
-    else if (kind === 'wake') { this.gesture('stretch', { k: 0.8 }); }
-    else if (kind === 'notification') { this.attn = { x: 0.7, y: 0.2, until: t + 1.2 }; this.gesture('headTilt'); }
+    else if (kind === 'battery_low') { this.mind.poke({ v: -0.5, a: -0.15 }); }
+    else if (kind === 'charging') { this.mind.poke({ v: 0.45, a: 0.1 }); }
+    else if (kind === 'wake') { this.mind.poke({ a: 0.3, v: 0.1 }); }
+    else if (kind === 'notification') { this.attn = { x: 0.7, y: 0.2, until: t + 1.2 }; this.mind.poke({ a: 0.35, q: 0.3 }); }
   }
 
   // ---- called every frame. Returns the additive body (stance, breath) and a gaze offset.
@@ -325,18 +330,17 @@ export class Life {
     if (t > g.avertUntil) { g.tx = 0; g.ty = viewing ? 0.03 : 0; }
     g.ox += (g.tx + g.jx - g.ox) * (1 - Math.exp(-dt * 14)); g.oy += (g.ty + g.jy - g.oy) * (1 - Math.exp(-dt * 14));
 
-    // ---- listening: small nods while they talk
-    if (mode === 'listening') {
-      this.nextBack -= dt;
-      if (this.nextBack <= 0) { this.nextBack = rnd(2.4, 5.2); const r = Math.random(); this.gesture(r < 0.55 ? 'nodSmall' : r < 0.8 ? 'headTilt' : r < 0.9 ? 'leanIn' : 'smileGlance'); }
-    }
-
     // ---- idle: a varied life, not a loop. Quiet while something else (a motion, a gesture, a pose) is happening.
     if (mode === 'idle' && !ch.active && !ch.point) {
       this.nextIdle -= dt;
-      if (this.nextIdle <= 0) { this.nextIdle = rnd(4.5, 10); this.idleStep(); }
+      if (this.nextIdle <= 0) { this.nextIdle = 99; }
     } else if (this.nextIdle < 3) this.nextIdle = 3;
-    return { add, hipsX: this.hipsX, gaze: [g.ox, g.oy] };
+    const mo = this.mind.update(dt, t, mode, ch.voiceE || 0);
+    for (const n in mo.add) { const c = add[n] || [0, 0, 0], d = mo.add[n]; add[n] = [c[0] + d[0], c[1] + d[1], c[2] + d[2]]; }
+    this.mg = this.mg || [0, 0];
+    const kg = 1 - Math.exp(-dt * 12);
+    this.mg[0] += (mo.gaze[0] - this.mg[0]) * kg; this.mg[1] += (mo.gaze[1] - this.mg[1]) * kg;
+    return { add, hipsX: this.hipsX, gaze: [this.mg[0], this.mg[1]] };
   }
 
   idleStep() {
