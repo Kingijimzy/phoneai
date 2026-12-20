@@ -77,6 +77,9 @@ internal object OrionSelfReflection {
         val stale = OrionFollowUpStore.pending(c).count { now - it.createdAt > 3 * 86_400_000L }
         OrionPredictions.expireStale(c, now)
         val failing = OrionLessons.all(c).mapNotNull { Regex("""^RULE: '([^']+)' has failed""").find(it)?.groupValues?.get(1) }.distinct()
+        val looped = OrionToolGuard.loopedTools()
+        if (looped.isNotEmpty()) OrionBeliefs.form(c, "self", "I get stuck repeating the same call (${looped.keys.take(3).joinToString(", ")}); after one repeat I change the approach", 70,
+            "the repeat guard fired ${looped.values.sum()} time(s) since I started", looped.entries.take(3).map { "${it.key} x${it.value}" }, source = "auto", now = now)
         val degraded = runCatching { OrionSelfModel.degraded(c).map { it.tool } }.getOrDefault(emptyList())
         val r = analyse(journal, msgs, stale, OrionBeliefs.all(c), (failing + degraded).distinct())
         applyBeliefs(c, r, now)

@@ -449,6 +449,26 @@ class ModelSettingsActivity : Activity() {
             setPadding(dp(20), dp(8), dp(20), 0)
             addView(label("Stored encrypted with Android Keystore. The key is never inserted into the model prompt.", 12f, Theme.MUTED))
             addView(input, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+            addView(Button(this@ModelSettingsActivity).apply {
+                text = "Paste key from clipboard"
+                isAllCaps = false
+                setOnClickListener {
+                    val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                    val clip = cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this@ModelSettingsActivity)?.toString()
+                    if (ProviderSignIn.looksLikeKey(clip)) input.setText(clip!!.trim())
+                    else Toast.makeText(this@ModelSettingsActivity, "Nothing that looks like a key on the clipboard. Copy it from the provider's page first.", Toast.LENGTH_LONG).show()
+                }
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            ProviderSignIn.page(provider.id)?.let { page ->
+                addView(Button(this@ModelSettingsActivity).apply {
+                    text = "Sign in at " + provider.label + " and copy a key"
+                    isAllCaps = false
+                    setOnClickListener {
+                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(page))) }
+                            .onFailure { Toast.makeText(this@ModelSettingsActivity, "Open $page in your browser.", Toast.LENGTH_LONG).show() }
+                    }
+                }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            }
         }
         AlertDialog.Builder(this)
             .setTitle("Connect " + provider.label)

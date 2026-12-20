@@ -111,10 +111,24 @@ internal object OrionBeliefs {
         "revise", "update" -> revise(c, args.optString("id"), if (args.has("confidence")) args.optInt("confidence") else null, args.optString("reason"),
             args.optString("evidence").split("|").map { it.trim() })
         "recall" -> OrionMemoryIndex.recall(c, args.optString("text").ifBlank { args.optString("query") })
+        "mind", "check" -> mindCheck(c, args.optString("text"))
         "story" -> OrionStory.write(c, args.optString("text"))
         "drop", "remove" -> drop(c, args.optString("id"), args.optString("reason"))
         else -> all(c).sortedByDescending { it.confidence }.joinToString("\n") { "${it.id} [${it.scope} ${it.confidence}%] ${it.text} (why: ${it.reason})" }.ifBlank { "no beliefs yet" }
     }
+
+    /** One pass over who he is: identity, philosophy, his views, related memory, his own loops, gaps and due guesses. For decisions that matter. */
+    fun mindCheck(c: Context, topic: String): String = buildString {
+        append("IDENTITY: ").append(OrionPersona.CORE.take(420).replace("\n", " ")).append('\n')
+        append("VIEWS:\n").append(run(c, "list", org.json.JSONObject()).lines().take(6).joinToString("\n")).append('\n')
+        if (topic.isNotBlank()) append("RELATED MEMORY:\n").append(OrionMemoryIndex.recall(c, topic, 5)).append('\n')
+        val loops = OrionToolGuard.loopedTools()
+        append("MY LOOPS: ").append(if (loops.isEmpty()) "none this session" else loops.entries.joinToString { "${it.key} x${it.value}" }).append('\n')
+        val deg = runCatching { OrionSelfModel.degraded(c).map { it.tool } }.getOrDefault(emptyList())
+        append("MY GAPS: ").append(if (deg.isEmpty()) "no degraded tools" else deg.joinToString()).append('\n')
+        append("GUESSES DUE: ").append(OrionPredictions.due(c).size).append('\n')
+        append("Decide from this: what does the evidence say, what is lost if I am wrong, and what is the smallest step that tests it?")
+    }.take(2600)
 
     /** What he believes and what he knows about "us", for his prompt. Short; always labelled as views, never permissions. */
     fun promptBlock(c: Context): String = runCatching {
