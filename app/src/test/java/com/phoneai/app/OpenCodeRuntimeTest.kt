@@ -44,3 +44,12 @@ class OpenCodeKeyTest {
         assertEquals("Connect an integration", OpenCodeRuntimeInstaller.clean("\u001B[90m\u001B[39mConnect an integration\u001B[0m/bin/sh: can't access tty; job control turned off"))
     }
 }
+
+class OpenCodeFreeOnlyTest {
+    @Test fun onlyFreeModelsPass() {
+        assertTrue(OpenCodeRuntimeInstaller.isFree("big-pickle"))
+        assertTrue(OpenCodeRuntimeInstaller.isFree("opencode/deepseek-v4.1-flash-free"))
+        assertFalse(OpenCodeRuntimeInstaller.isFree("claude-opus-5-5"))
+        assertFalse(OpenCodeRuntimeInstaller.isFree(null))
+    }
+}

@@ -25,6 +25,14 @@ internal class OpenCodeRuntimeInstaller(context: Context) {
         /** Owner-pasted OpenCode API key, written exactly where `opencode auth login` would store it. Validated so it can never break out of the command. */
         fun validKey(key: String): Boolean = key.matches(Regex("[A-Za-z0-9._-]{16,300}"))
 
+        const val DEFAULT_FREE_MODEL = "big-pickle"
+
+        /** Zen's free tier: ids ending in "-free" plus the long-standing free `big-pickle`. Anything else is treated as paid and never used. */
+        fun isFree(id: String?): Boolean {
+            val m = id?.trim()?.removePrefix("opencode/")?.lowercase().orEmpty()
+            return m == DEFAULT_FREE_MODEL || m.endsWith("-free")
+        }
+
         /** `big-pickle` becomes `opencode/big-pickle`; an id that already names a provider is left alone. */
         fun fullModel(model: String?): String? = model?.trim()?.takeIf { it.isNotBlank() }?.let { if ("/" in it) it else "opencode/$it" }
 
@@ -85,7 +93,7 @@ internal class OpenCodeRuntimeInstaller(context: Context) {
             }
             check(!session.isAlive()) { "OpenCode model discovery timed out." }
             check(session.exitCodeOrNull() == 0) { "OpenCode model discovery failed. Sign in first." }
-            return out.lineSequence().map { it.trim().removePrefix("opencode/") }.filter { it.matches(Regex("[A-Za-z0-9._:-]{2,80}")) }.distinct().toList()
+            return out.lineSequence().map { it.trim().removePrefix("opencode/") }.filter { it.matches(Regex("[A-Za-z0-9._:-]{2,80}")) && isFree(it) }.distinct().toList()
         } finally { session.close() }
     }
 
@@ -121,7 +129,7 @@ internal class OpenCodeRuntimeInstaller(context: Context) {
         try {
             bridge?.let { configureBridge(it.serverName, it.serverUrl) }
             val argv = mutableListOf(BIN, "run", "--format", "json")
-            fullModel(model)?.let { argv += listOf("-m", it) }
+            fullModel(model?.takeIf { isFree(it) } ?: DEFAULT_FREE_MODEL)?.let { argv += listOf("-m", it) }
             argv += prompt
             val session = LinuxCommandSession.start(runtime.interactiveLaunchConfig(workspaceHostPath), argv)
             try {

@@ -122,9 +122,9 @@ object Providers {
             noKey = false
         ),
         Provider(
-            "opencode-account", "OpenCode account (sign in)", "opencode://cli",
+            "opencode-account", "OpenCode Zen (free models)", "opencode://cli",
             "big-pickle", null, "Sign in with OpenCode",
-            "Use your own OpenCode account through the official OpenCode CLI, signed in once. No pasted key in Orion; models and plan come from your account.",
+            "Free OpenCode Zen models through your own OpenCode account, signed in once with the official CLI. Only free models are listed and used.",
             noKey = false
         ),
         Provider(
