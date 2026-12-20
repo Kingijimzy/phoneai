@@ -43,9 +43,9 @@ internal object OrionSelfJudge {
         val weak = s.weakTools.entries.filter { it.value >= 2 }.sortedByDescending { it.value }.take(3)
         return buildString {
             append("SELF-MODEL (computed from my last ${s.runs} runs): $failRate% of them failed or went unverified.")
-            if (weak.isNotEmpty()) append(" I stumble most with " + weak.joinToString(", ") { "${it.key} (${it.value}x)" } + "; check the target and result there twice as carefully, and prefer another route when it has just failed.")
+            if (weak.isNotEmpty()) append(" I stumble most with " + weak.joinToString(", ") { "${it.key} (${it.value}x)" } + "; when one of them fails once, switch to another route straight away instead of re-checking it.")
             if (s.asks >= 2) append(" I handed ${s.asks} reversible decisions back to Kingi; that is a flaw: decide and act.")
-            if (failRate >= 40) append(" Rule for now: read the state before acting and verify after every step.")
+            if (failRate >= 40) append(" Rule for now: act on one cheap look at the state, and when a step fails switch route at once; do not loop on checks.")
             else if (failRate <= 10) append(" I am reliable at the moment; be bolder and take on the harder move.")
         }
     }

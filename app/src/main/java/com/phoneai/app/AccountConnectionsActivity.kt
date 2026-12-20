@@ -23,6 +23,12 @@ class AccountConnectionsActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private var codex: CodexAppServerClient? = null
     private var antigravity: LinuxCommandSession? = null
+    private var opencode: LinuxCommandSession? = null
+    private val ocLines = ArrayDeque<String>()
+    private var ocWaitingForKey = false
+    private lateinit var ocOutput: TextView
+    private lateinit var ocInput: EditText
+    private lateinit var ocButton: Button
     private lateinit var antigravityOutput: TextView
     private lateinit var antigravityCode: EditText
     private lateinit var status: TextView
@@ -189,6 +195,46 @@ class AccountConnectionsActivity : Activity() {
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
 
+        addSection(root, "OPENCODE ACCOUNT") {
+            addView(label(
+                "Tap Connect, approve the sign-in in your browser, and come back. Orion handles the rest and checks it with a real free-model request.",
+                12f, Theme.MUTED
+            ).apply { setPadding(0, dp(8), 0, dp(8)) })
+            ocOutput = TextView(this@AccountConnectionsActivity).apply {
+                text = "Not connected"; textSize = 12f; setTextColor(Theme.MUTED)
+                setPadding(dp(11), dp(10), dp(11), dp(10)); background = panelBackground(); setTextIsSelectable(true)
+                contentDescription = "OpenCode connection progress"
+                accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
+            }
+            addView(ocOutput, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+            ocInput = EditText(this@AccountConnectionsActivity).apply {
+                hint = "Answer the sign-in prompt here (provider name, key, code)"
+                setTextColor(Theme.TEXT); setHintTextColor(Theme.MUTED); textSize = 14f; setSingleLine(true)
+                imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                background = panelBackground(); setPadding(dp(12), dp(10), dp(12), dp(10)); minHeight = dp(50)
+                contentDescription = "OpenCode sign-in answer"
+                setOnEditorActionListener { _, a, _ -> if (a == android.view.inputmethod.EditorInfo.IME_ACTION_SEND || a == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) { submitOpenCodeAnswer(); true } else false }
+            }
+            addView(ocInput, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+            ocButton = actionButton("Connect OpenCode account") {
+                if (Prefs.accountConnected(this@AccountConnectionsActivity, "opencode-account")) verifyOpenCodeSession() else connectOpenCode()
+            }
+            addView(ocButton, LinearLayout.LayoutParams(-1, -2))
+            val sendAnswerBtn = actionButton("Send answer", ::submitOpenCodeAnswer)
+            addView(sendAnswerBtn, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            addView(actionButton("No sign-in link? Use my API key from opencode.ai") { connectOpenCodeKey() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            val sendEnterBtn = actionButton("Send Enter") { runCatching { opencode?.writeRaw("\r") } }
+            addView(sendEnterBtn, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            // One tap is the normal path; the terminal controls stay out of sight unless asked for.
+            val advanced = listOf<android.view.View>(ocInput, sendAnswerBtn, sendEnterBtn)
+            advanced.forEach { it.visibility = android.view.View.GONE }
+            addView(actionButton("Advanced: show terminal controls") {
+                val show = ocInput.visibility != android.view.View.VISIBLE
+                advanced.forEach { it.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE }
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        }
+
         addSection(root, "OPENCODE ZEN") {
             addView(label(
                 "OpenCode's hosted models. Paste an API key from opencode.ai/auth; Orion saves it in the encrypted vault and tests it with a real model request. Usage can be metered, so Orion only calls it when Paid providers is allowed in Settings.",
@@ -294,6 +340,10 @@ class AccountConnectionsActivity : Activity() {
             connectButton.text = "VERIFY CODEX SESSION"
             connectButton.setOnClickListener { verifyCodexSession() }
         }
+        if (Prefs.accountConnected(this, "opencode-account")) {
+            ocOutput.text = "Previously verified OpenCode account. Verify the current session before use."
+            ocButton.text = "VERIFY OPENCODE SESSION"
+        }
         if (Prefs.accountConnected(this, "antigravity")) {
             antigravityOutput.text = "Previously verified Google Antigravity account. Verify the current session before use."
             antigravityConnectButton.text = "VERIFY ANTIGRAVITY SESSION"
@@ -371,6 +421,179 @@ class AccountConnectionsActivity : Activity() {
                     antigravityConnectButton.text = "RECONNECT WITH GOOGLE"
                     antigravityConnectButton.setOnClickListener { connectAntigravity() }
                 }
+            }
+        }
+    }
+
+    private fun submitOpenCodeAnswer() {
+        val value = ocInput.text.toString()
+        if (value.isEmpty()) { ocInput.error = "Type the answer to the prompt first."; return }
+        val s = opencode
+        if (s == null || !s.isAlive()) { ocInput.setText(""); ocOutput.append("\nNo sign-in is running. Tap Connect first."); return }
+        runCatching { s.writeLine(value) }
+            .onSuccess { ocInput.setText(""); ocOutput.append("\n> (answer sent)") }
+            .onFailure { ocOutput.append("\nCould not send: " + (it.message ?: "unknown error")) }
+    }
+
+    private fun saveOpenCodeKeyFromBox() {
+        val key = ocInput.text.toString().trim()
+        if (!OpenCodeRuntimeInstaller.validKey(key)) {
+            ocWaitingForKey = true
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://opencode.ai/auth"))) }
+            ocOutput.text = "Sign in at opencode.ai/auth, create or copy your key, paste it in the box above and tap this button again."
+            return
+        }
+        ocInput.setText("")
+        saveOpenCodeKey(key)
+    }
+
+    /** Browser sign-in: open opencode.ai/auth, then pick the copied key up from the clipboard when the owner returns. */
+    private fun connectOpenCodeKey() {
+        ocWaitingForKey = true
+        ocOutput.text = "Opening opencode.ai to sign in. Sign in, copy your API key, then come back here: Orion picks it up and finishes the connection by itself."
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://opencode.ai/auth"))) }
+            .onFailure { ocOutput.append("\nCould not open the browser. Open opencode.ai/auth yourself, copy the key and paste it in the box.") }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!ocWaitingForKey) return
+        val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+        val clip = runCatching { cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()?.trim() }.getOrNull()
+        if (clip != null && OpenCodeRuntimeInstaller.validKey(clip)) {
+            ocWaitingForKey = false
+            saveOpenCodeKey(clip)
+        }
+    }
+
+    private fun saveOpenCodeKey(key: String) {
+        ocWaitingForKey = false
+        ocButton.isEnabled = false
+        ocOutput.text = "Saving the key inside the Linux guest and verifying with a real model request…"
+        worker.execute {
+            val result = runCatching {
+                val installer = OpenCodeRuntimeInstaller(applicationContext)
+                installer.install().getOrThrow()
+                opencode?.close()
+                installer.saveApiKey(key)
+                val answer = installer.runPrompt(filesDir.absolutePath, "Reply with exactly: ORION_OPENCODE_AUTH_OK")
+                check(answer.contains("ORION_OPENCODE_AUTH_OK")) { "OpenCode did not return the expected response; check the key." }
+                val models = runCatching { installer.listModels(filesDir.absolutePath) }.getOrDefault(emptyList())
+                if (models.isNotEmpty()) {
+                    Prefs.saveCachedModels(applicationContext, "opencode-account", models)
+                    val provider = Providers.get("opencode-account")
+                    if (Prefs.model(applicationContext, provider, false) !in models) Prefs.setModel(applicationContext, provider, false, models.first())
+                }
+                Prefs.setAccountConnected(applicationContext, "opencode-account", true)
+                Prefs.setProvider(applicationContext, false, "opencode-account")
+                models
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                ocButton.isEnabled = true
+                result.onSuccess { ocOutput.text = "OpenCode connected · real model request verified.\nModels: " + it.take(20).joinToString(", ").ifBlank { "list unavailable" }; ocButton.text = "VERIFY AGAIN" }
+                    .onFailure { ocOutput.text = "Could not connect: ${(it.message ?: "unknown error").replace(key, "***").take(300)}" }
+            }
+        }
+    }
+
+    private fun verifyOpenCodeSession() {
+        ocButton.isEnabled = false
+        ocOutput.text = "Verifying the saved OpenCode account with a real model request…"
+        worker.execute {
+            val result = runCatching {
+                val installer = OpenCodeRuntimeInstaller(applicationContext)
+                installer.install().getOrThrow()
+                val answer = installer.runPrompt(filesDir.absolutePath, "Reply with exactly: ORION_OPENCODE_SESSION_OK", Prefs.model(applicationContext, Providers.get("opencode-account"), false).takeIf { it.isNotBlank() })
+                check(answer.contains("ORION_OPENCODE_SESSION_OK")) { "OpenCode did not pass the verification challenge." }
+                val models = runCatching { installer.listModels(filesDir.absolutePath) }.getOrDefault(emptyList())
+                if (models.isNotEmpty()) Prefs.saveCachedModels(applicationContext, "opencode-account", models)
+                Prefs.setAccountConnected(applicationContext, "opencode-account", true)
+                Prefs.setProvider(applicationContext, false, "opencode-account")
+                models
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                ocButton.isEnabled = true
+                result.onSuccess { ocOutput.text = "OpenCode account verified · models: " + it.take(20).joinToString(", ").ifBlank { "list unavailable" }; ocButton.text = "VERIFY AGAIN" }
+                    .onFailure { ocOutput.text = "Saved OpenCode session could not be verified: ${it.message ?: "unknown error"}"; ocButton.text = "RECONNECT OPENCODE"; ocButton.setOnClickListener { connectOpenCode() } }
+            }
+        }
+    }
+
+    private fun connectOpenCode() {
+        ocButton.isEnabled = false
+        ocOutput.text = "Installing the official OpenCode CLI in Alpine ARM64…"
+        worker.execute {
+            try {
+                val installer = OpenCodeRuntimeInstaller(applicationContext)
+                installer.install({ line -> runOnUiThread { if (!isFinishing) ocOutput.append("\n" + OpenCodeRuntimeInstaller.clean(line).take(220)) } }).getOrThrow()
+                val session = installer.openLoginSession(filesDir.absolutePath)
+                opencode = session
+                runOnUiThread { if (!isFinishing) ocOutput.text = "OpenCode sign-in started. Answer its prompts in the box below." }
+                var pickedProvider = false
+                var confirmedMethod = false
+                var sawLink = false
+                val startedAt = System.currentTimeMillis()
+                while ((session.isAlive() || session.hasPendingOutput()) && !isFinishing) {
+                    val raw = session.readLine(1_000L)
+                    if (raw == null) {
+                        if (!sawLink && System.currentTimeMillis() - startedAt > 40_000L) {
+                            sawLink = true // say it once
+                            runOnUiThread { ocOutput.append("\nNo sign-in link appeared. Use the API key button below instead.") }
+                        }
+                        session.readStderrLine(50L)?.let { /* shell noise */ }
+                        continue
+                    }
+                    val line = OpenCodeRuntimeInstaller.clean(raw)
+                    if (line.isBlank()) continue
+                    // Autopilot: choose OpenCode in the provider list, accept the default sign-in method, so one tap reaches the browser link.
+                    // The list opens with OpenCode already highlighted; once its footer shows, Enter confirms it.
+                    if (!pickedProvider && line.contains("Enter: confirm", true)) {
+                        pickedProvider = true
+                        Thread.sleep(400)
+                        runCatching { session.writeRaw("\r") }
+                    } else if (pickedProvider && !confirmedMethod && Regex("(?i)(login method|how do you|sign in with|browser|oauth|authori[sz]e)").containsMatchIn(line) && line.contains("Enter", true)) {
+                        confirmedMethod = true
+                        Thread.sleep(400)
+                        runCatching { session.writeRaw("\r") }
+                    }
+                    runOnUiThread {
+                        if (!isFinishing) {
+                            val shown = line.trim().take(300)
+                            if (shown.isNotBlank() && shown != ocLines.lastOrNull()) {
+                                ocLines.addLast(shown)
+                                while (ocLines.size > 14) ocLines.removeFirst()
+                                ocOutput.text = if (ocInput.visibility == android.view.View.VISIBLE) ocLines.joinToString("\n")
+                                    else "Waiting for you to approve the sign-in in your browser…\n" + ocLines.filter { Regex("(?i)(code|https://|approve|open)").containsMatchIn(it) }.takeLast(3).joinToString("\n")
+                            }
+                            val url = Regex("https://[^\\s]+").find(line)?.value?.trimEnd('.', ')', ']')
+                            if (url != null && Uri.parse(url).host?.let { it == "opencode.ai" || it.endsWith(".opencode.ai") } == true) {
+                                sawLink = true
+                                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                            }
+                        }
+                    }
+                }
+                val exit = session.exitCodeOrNull()
+                if (exit == 0 && !isFinishing) {
+                    runOnUiThread { ocOutput.append("\nLogin finished. Verifying with a real OpenCode model request…") }
+                    val answer = installer.runPrompt(filesDir.absolutePath, "Reply with exactly: ORION_OPENCODE_AUTH_OK")
+                    check(answer.contains("ORION_OPENCODE_AUTH_OK")) { "OpenCode did not return the expected authenticated response." }
+                    val models = runCatching { installer.listModels(filesDir.absolutePath) }.getOrDefault(emptyList())
+                    if (models.isNotEmpty()) {
+                        Prefs.saveCachedModels(applicationContext, "opencode-account", models)
+                        val provider = Providers.get("opencode-account")
+                        if (Prefs.model(applicationContext, provider, false) !in models) Prefs.setModel(applicationContext, provider, false, models.first())
+                    }
+                    Prefs.setAccountConnected(applicationContext, "opencode-account", true)
+                    Prefs.setProvider(applicationContext, false, "opencode-account")
+                    runOnUiThread { if (!isFinishing) { ocOutput.text = "OpenCode account signed in · real model request verified.\nModels: " + models.take(20).joinToString(", ").ifBlank { "list unavailable" }; ocButton.text = "VERIFY AGAIN"; ocButton.isEnabled = true } }
+                } else if (!isFinishing) {
+                    runOnUiThread { ocOutput.append("\nSign-in ended with exit code ${exit ?: "unknown"}."); ocButton.isEnabled = true }
+                }
+            } catch (failure: Exception) {
+                runOnUiThread { if (!isFinishing) { ocOutput.append("\nConnection failed: ${failure.message?.take(240) ?: failure.javaClass.simpleName}"); ocButton.isEnabled = true } }
             }
         }
     }
@@ -570,6 +793,7 @@ class AccountConnectionsActivity : Activity() {
         codex?.close()
         codex = null
         antigravity?.close()
+        opencode?.close()
         antigravity = null
         super.onDestroy()
     }

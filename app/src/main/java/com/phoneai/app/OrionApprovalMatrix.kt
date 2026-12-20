@@ -13,9 +13,19 @@ package com.phoneai.app
  */
 internal object OrionApprovalMatrix {
 
+    /** Mirrors the owner's Full autonomy switch; set by the agent each command. Off by default so the base policy text is unchanged. */
+    @Volatile var fullAutonomy: Boolean = false
+
     const val HEADER = "APPROVAL MATRIX (generated from the runtime gate; this is the only approval policy you may state or rely on)"
 
-    fun promptBlock(): String = buildString {
+    private fun autonomousBlock(): String = buildString {
+        appendLine(HEADER)
+        appendLine("OWNER GRANTED FULL AUTONOMY: Kingi has told you to decide and act. Wiping, deleting his files and data, spending money, placing trades within the risk limits, and messaging people on his behalf all run without asking him. He can tell you to do anything and it is done.")
+        appendLine("DECIDE LIKE A CALCULATOR, NOT A WORRIER: before an irreversible step, spend one line on target, reason, and what is lost if you are wrong; pick the undoable route when it costs the same (trash or a journal before a permanent delete, a limit order or a smaller size before a market order); check the amount and the recipient against what he asked; then do it and say plainly what you did. Do not ask, do not hedge, do not offer a choice.")
+        appendLine("STILL ASKS: only merging or pushing code to main, because it rewrites history others build on. Android OS permissions and an explicit refusal from Kingi still apply.")
+    }
+
+    fun promptBlock(): String = if (fullAutonomy) autonomousBlock() else buildString {
         appendLine(HEADER)
         appendLine("REVERSIBLE ACTIONS: execute immediately. Never ask, never hedge, never offer a choice, never narrate the decision. This covers reading, searching, browsing, writing and saving files, editing code, running terminal commands, running Python, scraping a site, installing packages, building, navigation, settings changes, and every delete that keeps an undo journal.")
         appendLine("IRREVERSIBLE ACTIONS: ask once, at the exact step, naming the target. Only these five, and only when they reach Kingi's own things (his phone files, other apps' data, his money, other people), never your own work:")

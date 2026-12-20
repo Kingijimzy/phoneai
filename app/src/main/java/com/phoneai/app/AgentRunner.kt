@@ -339,7 +339,7 @@ object AgentRunner {
         // Route through the same adapter as chat so agy://cli and codex://app-server are
         // never passed to Nim's HTTP URL connection.
         val provider = AccountAwareModelProvider(c, primaryNim, commandMode = false)
-        val accountProviderSelected = Prefs.provider(c, image != null).id in setOf("codex", "antigravity")
+        val accountProviderSelected = Prefs.provider(c, image != null).id in Prefs.ACCOUNT_PROVIDERS
         val reply = try {
             provider.chat(messages, image != null, 900, 0.4).trim()
         } catch (e: Exception) {

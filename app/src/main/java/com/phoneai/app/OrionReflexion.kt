@@ -49,8 +49,7 @@ internal object OrionReflexion {
         (if (deliverableBuilt) PRESENT_FIRST else "") +
         "[ORION REFLEXION $attempt/$MAX_REFLECTIONS_PER_COMMAND] The last tool round failed:\n" +
             results.take(4).joinToString("\n") { "- " + it.take(300).replace("\n", " ") } +
-            "\nDo not give up and do not report failure yet. In one or two sentences diagnose the root cause " +
-            "(wrong arguments, missing package, wrong route, permission, bad assumption), then try a DIFFERENT route " +
-            "with your tools (install what is missing in the Linux shell, use another tool, fix the input, or write a small " +
-            "extension). Only if a different route is genuinely impossible, tell the owner exactly what is blocking and what you tried."
+            "\nNo apology and no long diagnosis: one sentence on the cause, then make a DIFFERENT call right now " +
+            "(other tool, install what is missing, fix the input, or write a small script). Anything is possible until an attempt " +
+            "shows otherwise. Only after a different route has also failed, tell the owner the exact blocker, what you tried, and the next route."
 }

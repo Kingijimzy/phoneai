@@ -35,6 +35,13 @@ internal class LinuxCommandSession private constructor(
         }
     }
 
+    /** Writes exactly these characters, no newline added: for terminal keys such as Enter (carriage return). */
+    fun writeRaw(value: String) {
+        check(!closed.get() && process.isAlive) { "Linux command session is not running" }
+        require(value.isNotEmpty() && value.length <= 64 && !value.contains('\u0000'))
+        synchronized(stdin) { stdin.write(value); stdin.flush() }
+    }
+
     /** Returns the next stdout line, or null when the timeout expires/process exits. */
     fun readLine(timeoutMs: Long = 30_000L): String? {
         require(timeoutMs >= 0)

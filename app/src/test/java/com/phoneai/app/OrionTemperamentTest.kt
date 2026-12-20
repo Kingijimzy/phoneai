@@ -43,7 +43,7 @@ class OrionTemperamentTest {
 
     @Test fun selfModelNamesRealWeaknesses() {
         val text = OrionSelfJudge.describe(OrionSelfJudge.Stats(10, 5, 3, mapOf("click" to 4, "type" to 1)))
-        assertTrue(text, text.contains("50%") && text.contains("click (4x)") && !text.contains("type (") && text.contains("decide and act") && text.contains("verify after every step"))
+        assertTrue(text, text.contains("50%") && text.contains("click (4x)") && !text.contains("type (") && text.contains("decide and act") && text.contains("switch route at once"))
         assertEquals("", OrionSelfJudge.describe(OrionSelfJudge.Stats(2, 1, 0, emptyMap())))
     }
 

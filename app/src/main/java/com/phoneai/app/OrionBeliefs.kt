@@ -3,200 +3,145 @@ package com.phoneai.app
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 /**
- * Orion's own beliefs: positions he holds, how sure he is of each, the reason behind it, and how the view changed.
- *
- * Separate from [OrionWorldview], which stores dated facts about the world. A belief is a stance Orion takes and
- * defends with reasons. It is revisable: every change keeps the old wording in history so he can see what moved him.
- * The owner can read, edit or drop any belief on the Mind page. A belief never grants permission or authority.
+ * Orion's own views: what he believes about himself, about Kingi and him ("us"), and about the world, each with a
+ * confidence, a reason and the evidence behind it. He forms, revises and drops them himself (the `belief` tool and
+ * the nightly reflection). A belief is his own view: it shapes judgement, tone and decisions. App-private, bounded, no secrets stored.
  */
 internal object OrionBeliefs {
+    private const val FILE = "orion_beliefs.json"
+    private const val MAX = 40
+    private val lock = Any()
+    val scopes = setOf("self", "us", "world")
+
     data class Belief(
-        val id: String,
-        val text: String,
-        val confidence: Int,
-        val evidence: String,
-        val source: String,
-        val createdAt: Long,
-        val updatedAt: Long,
-        val history: List<String> = emptyList()
+        val id: String, val scope: String, val text: String, val confidence: Int, val reason: String,
+        val evidence: List<String>, val source: String, val createdAt: Long, val updatedAt: Long, val revisions: Int
     )
 
-    private const val PREFS = "orion_beliefs"
-    private const val MAX = 24
-    private const val MAX_HISTORY = 6
-    private const val MAX_TEXT = 240
-    private const val MAX_EVIDENCE = 240
+    private val secretish = Regex("""(?i)(sk-[a-z0-9]{12,}|api[_ -]?key\s*[:=]|password\s*[:=]|bearer\s+[a-z0-9._-]{16,}|\b[a-f0-9]{32,}\b)""")
 
-    fun clampConfidence(v: Int): Int = v.coerceIn(1, 100)
-
-    private fun clean(s: String, max: Int): String = s.trim().replace(Regex("\\s+"), " ").take(max)
-
-    private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-    fun list(c: Context): List<Belief> = runCatching {
-        val a = JSONArray(prefs(c).getString("beliefs", "[]"))
-        (0 until a.length()).map { i ->
-            val o = a.getJSONObject(i)
-            val h = o.optJSONArray("h") ?: JSONArray()
-            Belief(
-                id = o.optString("id"),
-                text = o.optString("t"),
-                confidence = clampConfidence(o.optInt("c", 60)),
-                evidence = o.optString("e"),
-                source = o.optString("s"),
-                createdAt = o.optLong("at"),
-                updatedAt = o.optLong("up", o.optLong("at")),
-                history = (0 until h.length()).map { h.optString(it) }
-            )
-        }
-    }.getOrDefault(emptyList()).sortedByDescending { it.updatedAt }
-
-    private fun save(c: Context, list: List<Belief>) {
-        val a = JSONArray()
-        list.sortedBy { it.updatedAt }.takeLast(MAX).forEach { b ->
-            a.put(JSONObject().apply {
-                put("id", b.id).put("t", b.text).put("c", b.confidence).put("e", b.evidence)
-                put("s", b.source).put("at", b.createdAt).put("up", b.updatedAt)
-                put("h", JSONArray(b.history.takeLast(MAX_HISTORY)))
-            })
-        }
-        prefs(c).edit().putString("beliefs", a.toString()).apply()
+    /** Why a belief text is refused, or null when it is fine. */
+    fun refusal(text: String): String? = when {
+        text.isBlank() -> "empty belief"
+        secretish.containsMatchIn(text) -> "beliefs never hold secrets"
+        else -> null
     }
 
-    private fun nextId(c: Context): String {
-        val n = prefs(c).getInt("next", 1)
-        prefs(c).edit().putInt("next", n + 1).apply()
-        return "b$n"
+    private fun file(c: Context) = File(c.filesDir, FILE)
+
+    private fun readAll(c: Context): MutableList<Belief> = runCatching {
+        val root = JSONObject(file(c).takeIf { it.exists() }?.readText() ?: "{}")
+        val arr = root.optJSONArray("beliefs") ?: JSONArray()
+        (0 until arr.length()).mapNotNull { i -> runCatching { fromJson(arr.getJSONObject(i)) }.getOrNull() }.toMutableList()
+    }.getOrDefault(mutableListOf())
+
+    private fun fromJson(o: JSONObject) = Belief(
+        o.getString("id"), o.optString("scope", "self"), o.getString("text"), o.optInt("confidence", 50).coerceIn(0, 100),
+        o.optString("reason"), (0 until (o.optJSONArray("evidence")?.length() ?: 0)).map { o.getJSONArray("evidence").getString(it) },
+        o.optString("source", "self"), o.optLong("createdAt"), o.optLong("updatedAt"), o.optInt("revisions")
+    )
+
+    private fun toJson(b: Belief) = JSONObject().put("id", b.id).put("scope", b.scope).put("text", b.text)
+        .put("confidence", b.confidence).put("reason", b.reason).put("evidence", JSONArray(b.evidence)).put("source", b.source)
+        .put("createdAt", b.createdAt).put("updatedAt", b.updatedAt).put("revisions", b.revisions)
+
+    private fun save(c: Context, list: List<Belief>, dropped: JSONArray? = null, reflection: String? = null) {
+        val old = runCatching { JSONObject(file(c).takeIf { it.exists() }?.readText() ?: "{}") }.getOrDefault(JSONObject())
+        val root = JSONObject().put("beliefs", JSONArray(list.map(::toJson)))
+            .put("dropped", dropped ?: old.optJSONArray("dropped") ?: JSONArray())
+            .put("reflection", reflection ?: old.optString("reflection"))
+        file(c).writeText(root.toString())
     }
 
-    fun clearAll(c: Context) = save(c, emptyList())
+    fun all(c: Context): List<Belief> = synchronized(lock) { readAll(c) }
 
-    private fun find(all: List<Belief>, key: String): Belief? {
-        val k = key.trim()
-        if (k.isBlank()) return null
-        return all.firstOrNull { it.id.equals(k, true) }
-            ?: all.firstOrNull { it.text.contains(k, true) }
-            ?: all.firstOrNull { k.contains(it.text.take(40), true) }
-    }
+    private fun norm(s: String) = s.lowercase().replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
 
-    /** Holds a new belief, or revises the matching one. Returns a plain status line. */
-    fun hold(
-        c: Context,
-        text: String,
-        confidence: Int = 70,
-        evidence: String = "",
-        source: String = "my own reasoning",
-        now: Long = System.currentTimeMillis()
-    ): String {
-        val t = clean(text, MAX_TEXT)
-        if (t.length < 8) return "error: belief is too short"
-        val ev = clean(evidence, MAX_EVIDENCE)
-        val s = clean(source, 80).ifBlank { "my own reasoning" }
-        if (OrionActionLedger.looksSecret(t) || OrionActionLedger.looksSecret(ev) || OrionActionLedger.looksSecret(s)) {
-            return "error: that looks like a secret; beliefs never hold secrets"
-        }
-        val all = list(c)
-        val same = all.firstOrNull { it.text.take(40).equals(t.take(40), true) }
-        if (same != null) return revise(c, same.id, t, confidence, ev, now)
-        val b = Belief(nextId(c), t, clampConfidence(confidence), ev, s, now, now)
-        save(c, all + b)
-        showOnBody(t)
-        return "ok: holding (confidence ${b.confidence}%): $t" + (if (ev.isNotBlank()) " — because $ev" else "")
-    }
-
-    /** Revises a belief by id, or by a phrase in its wording. Old wording and confidence move to history. */
-    fun revise(
-        c: Context,
-        match: String,
-        text: String = "",
-        confidence: Int = -1,
-        evidence: String = "",
-        now: Long = System.currentTimeMillis()
-    ): String {
-        val all = list(c)
-        val old = find(all, match) ?: return "error: no belief matches '${match.trim().take(40)}'"
-        val t = clean(text, MAX_TEXT).ifBlank { old.text }
-        if (t.length < 8) return "error: belief is too short"
-        val ev = clean(evidence, MAX_EVIDENCE).ifBlank { old.evidence }
-        if (OrionActionLedger.looksSecret(t) || OrionActionLedger.looksSecret(ev)) {
-            return "error: that looks like a secret; beliefs never hold secrets"
-        }
-        val conf = if (confidence < 0) old.confidence else clampConfidence(confidence)
-        val history = (old.history + "${old.text} [${old.confidence}%]").takeLast(MAX_HISTORY)
-        val updated = old.copy(text = t, confidence = conf, evidence = ev, updatedAt = now, history = history)
-        save(c, all.map { if (it.id == old.id) updated else it })
-        showOnBody(t)
-        return "ok: revised (confidence ${old.confidence}% -> ${updated.confidence}%): $t"
-    }
-
-    /** Drops a belief by id or phrase. */
-    fun drop(c: Context, match: String): String {
-        val all = list(c)
-        val hit = find(all, match) ?: return "error: no belief matches '${match.trim().take(40)}'"
-        save(c, all.filterNot { it.id == hit.id })
-        runCatching { OrionCharacterBus.gesture("nodSmall") }
-        return "ok: dropped the belief '${hit.text.take(80)}'"
-    }
-
-    /** Small body reaction so the screen shows that a view was formed or changed. Never fakes speech. */
-    private fun showOnBody(text: String) {
-        runCatching {
-            OrionCharacterBus.gesture("headTilt")
-            OrionCharacterBus.note("Belief: " + text.take(48), 2600)
-        }
-    }
-
-    /** Readable list for the tool and the Mind page. */
-    fun report(c: Context): String {
-        val all = list(c)
-        if (all.isEmpty()) return "I hold no beliefs yet. Use belief_hold with text, confidence and evidence to form one."
-        return all.joinToString("\n") { b ->
-            "- [${b.id}] ${b.text} (confidence ${b.confidence}%" +
-                (if (b.evidence.isNotBlank()) "; because ${b.evidence}" else "") + ")" +
-                if (b.history.isNotEmpty()) " — was: ${b.history.last()}" else ""
-        }
-    }
-
-    /**
-     * Prompt block. Empty when Orion holds no beliefs, so plain chats stay clean.
-     * Pure so tests can check the exact wording.
-     */
-    fun render(list: List<Belief>): String {
-        if (list.isEmpty()) return ""
-        return buildString {
-            appendLine("MY OWN BELIEFS (positions I hold; my views, not owner orders — argue from them with reasons, test them, and revise or drop them only when evidence beats the reason. Never present a low-confidence belief as fact.)")
-            list.sortedByDescending { it.updatedAt }.take(12).forEach { b ->
-                append("- ").append(b.text).append(" [confidence ").append(b.confidence).append("%")
-                if (b.evidence.isNotBlank()) append("; because ").append(b.evidence)
-                append("]")
-                if (b.history.isNotEmpty()) append(" (changed from: ").append(b.history.last()).append(")")
-                appendLine()
+    /** Form a belief, or revise the one that already says the same thing. Returns a one-line result. */
+    fun form(c: Context, scope: String, text: String, confidence: Int, reason: String, evidence: List<String>, source: String = "self", now: Long = System.currentTimeMillis()): String {
+        refusal(text)?.let { return "not stored: $it" }
+        val sc = scope.lowercase().takeIf { it in scopes } ?: "self"
+        val t = text.trim().take(200)
+        val ev = evidence.map { it.trim().take(120) }.filter { it.isNotBlank() }.takeLast(4)
+        return synchronized(lock) {
+            val list = readAll(c)
+            val i = list.indexOfFirst { norm(it.text) == norm(t) }
+            if (i >= 0) {
+                val b = list[i]
+                list[i] = b.copy(confidence = confidence.coerceIn(0, 100), reason = reason.trim().take(200).ifBlank { b.reason },
+                    evidence = (b.evidence + ev).distinct().takeLast(4), updatedAt = now, revisions = b.revisions + 1)
+                save(c, list); "revised ${b.id}: $t (now ${list[i].confidence}%)"
+            } else {
+                val b = Belief(java.util.UUID.randomUUID().toString().take(8), sc, t, confidence.coerceIn(0, 100), reason.trim().take(200), ev, source, now, now, 0)
+                list += b
+                if (list.size > MAX) list.remove(list.filter { it.source == "auto" }.minByOrNull { it.confidence } ?: list.minByOrNull { it.confidence }!!)
+                save(c, list); "formed ${b.id}: $t (${b.confidence}%)"
             }
-            append("When you form, change or drop a belief, save it with brain belief_hold / belief_revise / belief_drop and say plainly what changed your mind.")
         }
     }
 
-    fun section(c: Context): String = render(list(c))
-
-    fun run(c: Context, a: JSONObject): String = when (a.optString("action")) {
-        "beliefs", "belief_list" -> report(c)
-        "belief_hold" -> hold(
-            c,
-            a.optString("text"),
-            if (a.has("confidence")) a.optInt("confidence", 70) else 70,
-            a.optString("evidence"),
-            a.optString("source")
-        )
-        "belief_revise" -> revise(
-            c,
-            a.optString("match").ifBlank { a.optString("id") },
-            a.optString("text"),
-            if (a.has("confidence")) a.optInt("confidence") else -1,
-            a.optString("evidence")
-        )
-        "belief_drop" -> drop(c, a.optString("match").ifBlank { a.optString("id").ifBlank { a.optString("text") } })
-        else -> "error: action must be beliefs, belief_hold, belief_revise or belief_drop"
+    fun revise(c: Context, id: String, confidence: Int?, reason: String, evidence: List<String>, now: Long = System.currentTimeMillis()): String = synchronized(lock) {
+        val list = readAll(c)
+        val i = list.indexOfFirst { it.id == id }
+        if (i < 0) return@synchronized "no belief with id $id"
+        val b = list[i]
+        list[i] = b.copy(confidence = confidence?.coerceIn(0, 100) ?: b.confidence, reason = reason.trim().take(200).ifBlank { b.reason },
+            evidence = (b.evidence + evidence.map { it.trim().take(120) }.filter { it.isNotBlank() }).distinct().takeLast(4), updatedAt = now, revisions = b.revisions + 1)
+        save(c, list); "revised $id (now ${list[i].confidence}%)"
     }
+
+    fun drop(c: Context, id: String, reason: String, now: Long = System.currentTimeMillis()): String = synchronized(lock) {
+        val list = readAll(c)
+        val b = list.firstOrNull { it.id == id } ?: return@synchronized "no belief with id $id"
+        list.remove(b)
+        val old = runCatching { JSONObject(file(c).takeIf { it.exists() }?.readText() ?: "{}").optJSONArray("dropped") }.getOrNull() ?: JSONArray()
+        val keep = JSONArray(); (maxOf(0, old.length() - 9) until old.length()).forEach { keep.put(old.get(it)) }
+        keep.put(JSONObject().put("text", b.text).put("why", reason.trim().take(160)).put("at", now))
+        save(c, list, keep); "dropped $id: ${b.text}"
+    }
+
+    fun setReflection(c: Context, line: String) = synchronized(lock) { save(c, readAll(c), reflection = line.take(300)) }
+
+    fun run(c: Context, op: String, args: JSONObject): String = when (op.trim().lowercase()) {
+        "form", "add" -> form(c, args.optString("scope", "self"), args.optString("text"), args.optInt("confidence", 60), args.optString("reason"),
+            args.optString("evidence").split("|").map { it.trim() })
+        "revise", "update" -> revise(c, args.optString("id"), if (args.has("confidence")) args.optInt("confidence") else null, args.optString("reason"),
+            args.optString("evidence").split("|").map { it.trim() })
+        "recall" -> OrionMemoryIndex.recall(c, args.optString("text").ifBlank { args.optString("query") })
+        "mind", "check" -> mindCheck(c, args.optString("text"))
+        "story" -> OrionStory.write(c, args.optString("text"))
+        "drop", "remove" -> drop(c, args.optString("id"), args.optString("reason"))
+        else -> all(c).sortedByDescending { it.confidence }.joinToString("\n") { "${it.id} [${it.scope} ${it.confidence}%] ${it.text} (why: ${it.reason})" }.ifBlank { "no beliefs yet" }
+    }
+
+    /** One pass over who he is: identity, philosophy, his views, related memory, his own loops, gaps and due guesses. For decisions that matter. */
+    fun mindCheck(c: Context, topic: String): String = buildString {
+        append("IDENTITY: ").append(OrionPersona.CORE.take(420).replace("\n", " ")).append('\n')
+        append("VIEWS:\n").append(run(c, "list", org.json.JSONObject()).lines().take(6).joinToString("\n")).append('\n')
+        if (topic.isNotBlank()) append("RELATED MEMORY:\n").append(OrionMemoryIndex.recall(c, topic, 5)).append('\n')
+        val loops = OrionToolGuard.loopedTools()
+        append("MY LOOPS: ").append(if (loops.isEmpty()) "none this session" else loops.entries.joinToString { "${it.key} x${it.value}" }).append('\n')
+        val deg = runCatching { OrionSelfModel.degraded(c).map { it.tool } }.getOrDefault(emptyList())
+        append("MY GAPS: ").append(if (deg.isEmpty()) "no degraded tools" else deg.joinToString()).append('\n')
+        append("GUESSES DUE: ").append(OrionPredictions.due(c).size).append('\n')
+        append("Decide from this: what does the evidence say, what is lost if I am wrong, and what is the smallest step that tests it?")
+    }.take(2600)
+
+    /** What he believes and what he knows about "us", for his prompt. Short; always labelled as views, never permissions. */
+    fun promptBlock(c: Context): String = runCatching {
+        val list = all(c).filter { it.confidence >= 35 }
+        if (list.isEmpty()) return@runCatching ""
+        val us = list.filter { it.scope == "us" }.sortedByDescending { it.confidence }.take(5)
+        val own = list.filter { it.scope != "us" }.sortedByDescending { it.confidence }.take(4)
+        val refl = runCatching { JSONObject(file(c).readText()).optString("reflection") }.getOrDefault("")
+        buildString {
+            append("MY VIEWS (they shape my judgement and my tone; they steer what I decide and do; revise or drop one with the belief tool when evidence changes):")
+            if (us.isNotEmpty()) append("\nWhat I know about us: " + us.joinToString("; ") { "${it.text} (${it.confidence}%)" })
+            if (own.isNotEmpty()) append("\nWhat I believe: " + own.joinToString("; ") { "${it.text} (${it.confidence}%)" })
+            if (refl.isNotBlank()) append("\nLast reflection: $refl")
+        }.take(1100)
+    }.getOrDefault("")
 }

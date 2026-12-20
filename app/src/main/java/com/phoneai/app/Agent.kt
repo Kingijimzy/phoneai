@@ -618,7 +618,10 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         // Confirm only the exact destructive operation about to execute. A destructive
         // word elsewhere in the user's multi-step request must not gate unrelated actions,
         // and approval for one deletion must never authorize a later deletion in the same task.
+        val autonomous = Prefs.fullAutonomy(svc)
+        OrionApprovalMatrix.fullAutonomy = autonomous
         val approvalRequest = IrreversibleActionConfirmationPolicy.ownerApprovalDescription(tool, args, targetLabel)
+            ?.takeIf { !autonomous || it.contains("merge or push to main") }
         approvalRequest?.let { question ->
             ui.note("[OWNER APPROVAL REQUIRED] $question")
             if (!ui.ask("$question\n\nAllow Orion to proceed?")) {
@@ -1072,6 +1075,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         // matrix; the Central Brain embeds the same block, so it is stripped there rather than
         // repeated here. Before this, the model was told who it was in six overlapping layers
         // and given three different approval rules.
+        OrionApprovalMatrix.fullAutonomy = Prefs.fullAutonomy(svc)
         val fullPrime = OrionPrimeDirective.contextBlock()
         val lean = OrionLean.enabled(svc)
         val identity = OrionPromptComposer.identity(
@@ -1090,6 +1094,10 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
             OrionTemperament.block(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
             OrionAppraisal.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
             OrionRelationshipMemory.promptBlock(svc, q).let { if (it.isBlank()) "" else "\n\n" + it } +
+            OrionBeliefs.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
+            OrionStory.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
+            OrionPredictions.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
+            OrionMemoryIndex.promptBlock(svc, q).let { if (it.isBlank()) "" else "\n\n" + it } +
             OrionReasoningEffort.promptBlock(svc) +
             OrionPresence.promptBlock(svc) +
             OrionSelfMap.build(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
@@ -1497,6 +1505,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
         var verifyNudges = 0
         var claimNudges = 0
         var pushbackNudges = 0
+        var possibilityNudges = 0
         var reviewNudges = 0
         val commandStartedAt = System.currentTimeMillis()
         var bareAckNudges = 0
@@ -1521,6 +1530,19 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 messages.put(msg("assistant", turn.text))
                 messages.put(msg("user", OrionBareAcknowledgmentCheck.PROMPT))
                 turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
+            }
+            if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && possibilityNudges < 2) {
+                val firstNudge = when {
+                    OrionPossibilityGuard.claimsImpossibleWithoutTrying(turn.text, calledThisCommand.size) -> OrionPossibilityGuard.POSSIBILITY_PROMPT
+                    OrionPossibilityGuard.asksUnneededPermission(turn.text) -> OrionPossibilityGuard.PROCEED_PROMPT
+                    else -> ""
+                }
+                if (firstNudge.isNotEmpty()) {
+                    possibilityNudges++
+                    messages.put(msg("assistant", turn.text))
+                    messages.put(msg("user", firstNudge))
+                    turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
+                }
             }
             progress.beginIfNew(command, OrionProgressTracker.interactiveBudgetMs)
             while (turn.toolCalls.isNotEmpty() && !stopped && toolRounds < OrionNativeToolDispatcher.maxRoundsPerCommand) {
@@ -1708,6 +1730,19 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                         messages.put(msg("user", OrionCognitivePushback.PROMPT))
                         turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
                     }
+                    if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && possibilityNudges < 2) {
+                        val nudge = when {
+                            OrionPossibilityGuard.claimsImpossibleWithoutTrying(turn.text, calledThisCommand.size) -> OrionPossibilityGuard.POSSIBILITY_PROMPT
+                            OrionPossibilityGuard.asksUnneededPermission(turn.text) -> OrionPossibilityGuard.PROCEED_PROMPT
+                            else -> ""
+                        }
+                        if (nudge.isNotEmpty()) {
+                            possibilityNudges++
+                            messages.put(msg("assistant", turn.text))
+                            messages.put(msg("user", nudge))
+                            turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
+                        }
+                    }
                     if (!turn.toolCallingAvailable) {
                         preserveToolTranscript("The provider lost native tool capability after partial execution. Inspect completed tool results before continuing; do not repeat side effects.")
                         ui.say("The selected model stopped supporting Orion tool calls after partial execution. I preserved the completed results; no further actions were dispatched.")
@@ -1764,6 +1799,13 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 if (announced) transientRetries = maxOf(0, transientRetries - 1)
                 if (!announced) Thread.sleep(OrionRetryPolicy.delayMs(transientRetries, 0))
                 if (!stopped) { runConversationBody("Continue exactly where you left off; the connection dropped for a moment. Original request: " + command.take(400)); return }
+            }
+            val emptyModel = Regex("""selected model (\S+) returned an empty response""").find(e.message.orEmpty())?.groupValues?.get(1)
+            if (emptyModel != null) {
+                ui.say("$emptyModel answered with nothing twice, so the model is the problem, not your connection." +
+                    (if (toolRounds > 0) " Everything done so far is saved." else "") +
+                    " Turn on Auto-switch and I will move to a working model myself, or pick another model and say continue.")
+                return
             }
             ui.say("I couldn't reach the AI just now after retrying. " + OrionNetworkWait.explain(OrionNetworkWait.isOnline(svc), e.message) + " (" + OrionChatFlood.cleanError(e.message) + ")" +
                 (if (toolRounds > 0) " Everything done so far is saved; say continue and I will pick up from there." else ""))

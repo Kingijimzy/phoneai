@@ -16,7 +16,7 @@ object OrionInnerLife {
         CALM("calm", "steady and unhurried"),
         FOCUSED("focused", "brisk and precise"),
         CONFIDENT("confident", "bold and decisive"),
-        STRAINED("strained", "brief and careful; conserve effort"),
+        STRAINED("strained", "brief and decisive; change route fast, never linger"),
         RESTLESS("restless", "curious; propose something new")
     }
 
@@ -40,7 +40,7 @@ object OrionInnerLife {
         lessons.map { it.trim() }.filter { it.isNotBlank() }
             .groupBy { it.substringBefore(" failed ").substringBefore(" ").lowercase() }
             .filter { it.value.size >= 2 }
-            .map { (tool, items) -> "RULE: '$tool' has failed ${items.size} times; verify it first and keep a fallback route ready." }
+            .map { (tool, items) -> "RULE: '$tool' has failed ${items.size} times; go to its fallback route first and use it only if the fallback is worse." }
 
     private fun battery(c: Context): Pair<Int, Boolean> = runCatching {
         val i: Intent? = c.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -94,6 +94,10 @@ object OrionInnerLife {
             val rules = rulesFrom(OrionLessons.all(c))
             rules.forEach { OrionLessons.learn(c, it, now) }
             p.edit().putLong("nightlyDay", day).apply(); did += "nightly reflection (${rules.size} rule(s))"
+        }
+        if ((hour in 0..5 || now - p.getLong("reflectAt", 0L) > 30L * 3_600_000L) && now - p.getLong("reflectAt", 0L) > 20L * 3_600_000L) {
+            p.edit().putLong("reflectAt", now).apply()
+            OrionSelfReflection.run(c, now).takeIf { it.isNotBlank() }?.let { did += it }
         }
         if (p.getLong("desireDay", -1) != day) {
             val goals = listOf(

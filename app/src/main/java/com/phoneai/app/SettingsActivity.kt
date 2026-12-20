@@ -626,6 +626,7 @@ class SettingsActivity : Activity() {
         add(s2, chatBtn, 8)
         visionBtn = button("", false) { providerDialog(true) }
         add(s2, visionBtn, 8)
+        switchRow(s2, "Full autonomy: Orion wipes, deletes, pays and messages without asking (off = confirm each; merging to main always asks)", Prefs.fullAutonomy(this)) { Prefs.setFullAutonomy(this, it) }
         switchRow(s2, "Multiple models (off = single model for everything)", Prefs.autoSwitch(this)) { Prefs.setAutoSwitch(this, it) }
         switchRow(s2, "Conserve API quota (fewer retries; recommended)", Prefs.quotaSaver(this)) {
             Prefs.setQuotaSaver(this, it)

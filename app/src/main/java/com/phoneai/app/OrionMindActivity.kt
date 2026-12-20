@@ -191,21 +191,21 @@ class OrionMindActivity : Activity() {
             })
         }
 
-        card("HIS OWN BELIEFS", "Positions Orion holds himself, with how sure he is and why. He forms and revises them with brain belief_hold / belief_revise. Drop any view you disagree with.") {
+        card("HIS OWN BELIEFS", "Views Orion holds himself, with how sure he is and why. He forms and revises them with the belief tool and the nightly reflection. Drop any view you disagree with.") {
             fun refresh(container: LinearLayout) {
                 container.removeAllViews()
-                val beliefs = OrionBeliefs.list(this@OrionMindActivity)
+                val beliefs = OrionBeliefs.all(this@OrionMindActivity)
                 if (beliefs.isEmpty()) { container.addView(label("He holds no beliefs yet.", 12f, Theme.MUTED)); return }
                 beliefs.forEach { b ->
                     val row = LinearLayout(this@OrionMindActivity).apply { orientation = LinearLayout.HORIZONTAL }
                     row.addView(label(
-                        b.text + "\n" + b.confidence + "% sure" +
-                            (if (b.evidence.isNotBlank()) " · " + b.evidence else "") +
-                            (if (b.history.isNotEmpty()) "\nwas: " + b.history.last() else ""),
+                        b.text + "\n" + b.scope + " · " + b.confidence + "% sure" +
+                            (if (b.reason.isNotBlank()) " · " + b.reason else "") +
+                            (if (b.revisions > 0) "\nrevised " + b.revisions + " time" + (if (b.revisions > 1) "s" else "") else ""),
                         12f, Theme.MUTED
                     ), LinearLayout.LayoutParams(0, -2, 1f))
                     row.addView(button("Drop") {
-                        OrionBeliefs.drop(this@OrionMindActivity, b.id); refresh(container); toast("Dropped")
+                        OrionBeliefs.drop(this@OrionMindActivity, b.id, "Dropped by Kingi on the Mind page"); refresh(container); toast("Dropped")
                     }, LinearLayout.LayoutParams(-2, -2))
                     gap(container, row)
                 }
@@ -218,7 +218,7 @@ class OrionMindActivity : Activity() {
             gap(this, button("Add belief") {
                 val t = box.text.toString()
                 if (t.isNotBlank()) {
-                    OrionBeliefs.hold(this@OrionMindActivity, t, 70, "", "Kingi (mind page)")
+                    OrionBeliefs.form(this@OrionMindActivity, "self", t, 70, "Added by Kingi on the Mind page", emptyList(), source = "owner")
                     box.setText(""); refresh(list); toast("Added")
                 }
             })

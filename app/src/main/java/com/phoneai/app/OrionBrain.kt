@@ -237,7 +237,15 @@ internal object OrionBrain {
         "note" -> OrionMindStore.addSelfNote(c, a.optString("text"))
         "self" -> OrionSelf.describe(c)
         "world", "world_learn", "world_forget" -> OrionWorldview.run(c, a)
-        "beliefs", "belief_list", "belief_hold", "belief_revise", "belief_drop" -> OrionBeliefs.run(c, a)
+        "beliefs", "belief_list", "belief_hold", "belief_revise", "belief_drop" -> {
+            val op = when (a.optString("action")) {
+                "belief_hold" -> "form"
+                "belief_revise" -> "revise"
+                "belief_drop" -> "drop"
+                else -> "list"
+            }
+            OrionBeliefs.run(c, op, a)
+        }
         "strategy" -> "Ranked routes (measured):\n" + OrionStrategy.summary(OrionWorldState.build(c))
         "foresight" -> a.optString("name").trim().let { n ->
             if (n.isBlank()) "Predictions vs outcomes:\n" + OrionForesight.calibration()
