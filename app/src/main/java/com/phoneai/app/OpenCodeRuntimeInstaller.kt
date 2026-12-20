@@ -62,7 +62,7 @@ internal class OpenCodeRuntimeInstaller(context: Context) {
     /** `opencode auth login` needs a terminal for its prompts, so it runs under `script`, which supplies a pty. The owner answers in the app. */
     fun openLoginSession(workspaceHostPath: String): LinuxCommandSession {
         val config = runtime.interactiveLaunchConfig(workspaceHostPath)
-        return LinuxCommandSession.start(config, listOf("script", "-qec", "stty cols 90 rows 30 2>/dev/null; TERM=xterm-256color $BIN auth login", "/dev/null"))
+        return LinuxCommandSession.start(config, listOf("script", "-qec", "stty cols 90 rows 30 2>/dev/null; TERM=xterm-256color $BIN auth login -p opencode", "/dev/null"))
     }
 
     /** The same file `opencode auth login` writes for an API-key provider; used when the pasted-key route is simpler than the terminal prompts. */

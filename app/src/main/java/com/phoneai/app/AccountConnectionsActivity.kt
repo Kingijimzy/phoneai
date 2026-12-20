@@ -197,7 +197,7 @@ class AccountConnectionsActivity : Activity() {
 
         addSection(root, "OPENCODE ACCOUNT") {
             addView(label(
-                "Tap Connect: Orion starts the official OpenCode sign-in (like Antigravity), picks OpenCode for you, and opens the sign-in link it prints in your browser. Approve there and come back; Orion verifies with a real model request. If no link appears, use the API key button.",
+                "Tap Connect, approve the sign-in in your browser, and come back. Orion handles the rest and checks it with a real free-model request.",
                 12f, Theme.MUTED
             ).apply { setPadding(0, dp(8), 0, dp(8)) })
             ocOutput = TextView(this@AccountConnectionsActivity).apply {
@@ -221,9 +221,18 @@ class AccountConnectionsActivity : Activity() {
                 if (Prefs.accountConnected(this@AccountConnectionsActivity, "opencode-account")) verifyOpenCodeSession() else connectOpenCode()
             }
             addView(ocButton, LinearLayout.LayoutParams(-1, -2))
-            addView(actionButton("Send answer", ::submitOpenCodeAnswer), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            val sendAnswerBtn = actionButton("Send answer", ::submitOpenCodeAnswer)
+            addView(sendAnswerBtn, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             addView(actionButton("No sign-in link? Use my API key from opencode.ai") { connectOpenCodeKey() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-            addView(actionButton("Send Enter") { runCatching { opencode?.writeRaw("\r") } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            val sendEnterBtn = actionButton("Send Enter") { runCatching { opencode?.writeRaw("\r") } }
+            addView(sendEnterBtn, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            // One tap is the normal path; the terminal controls stay out of sight unless asked for.
+            val advanced = listOf<android.view.View>(ocInput, sendAnswerBtn, sendEnterBtn)
+            advanced.forEach { it.visibility = android.view.View.GONE }
+            addView(actionButton("Advanced: show terminal controls") {
+                val show = ocInput.visibility != android.view.View.VISIBLE
+                advanced.forEach { it.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE }
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
 
         addSection(root, "OPENCODE ZEN") {
@@ -555,7 +564,8 @@ class AccountConnectionsActivity : Activity() {
                             if (shown.isNotBlank() && shown != ocLines.lastOrNull()) {
                                 ocLines.addLast(shown)
                                 while (ocLines.size > 14) ocLines.removeFirst()
-                                ocOutput.text = ocLines.joinToString("\n")
+                                ocOutput.text = if (ocInput.visibility == android.view.View.VISIBLE) ocLines.joinToString("\n")
+                                    else "Waiting for you to approve the sign-in in your browser…\n" + ocLines.filter { Regex("(?i)(code|https://|approve|open)").containsMatchIn(it) }.takeLast(3).joinToString("\n")
                             }
                             val url = Regex("https://[^\\s]+").find(line)?.value?.trimEnd('.', ')', ']')
                             if (url != null && Uri.parse(url).host?.let { it == "opencode.ai" || it.endsWith(".opencode.ai") } == true) {
