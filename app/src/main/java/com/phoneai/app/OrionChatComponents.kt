@@ -1535,7 +1535,6 @@ internal fun OrionLiveMetricsBar() {
     }
 }
 
-@Composable
 /** One labelled action inside a message action bar. */
 @Composable
 private fun ChatActionChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tint: Color, onClick: () -> Unit) {
