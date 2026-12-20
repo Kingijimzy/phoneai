@@ -222,9 +222,8 @@ class AccountConnectionsActivity : Activity() {
             }
             addView(ocButton, LinearLayout.LayoutParams(-1, -2))
             addView(actionButton("Send answer", ::submitOpenCodeAnswer), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-            addView(actionButton("Use an API key instead (open opencode.ai/auth, paste key above)") { saveOpenCodeKeyFromBox() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             addView(actionButton("No sign-in link? Use my API key from opencode.ai") { connectOpenCodeKey() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-            addView(actionButton("Send Enter") { runCatching { opencode?.writeLine(" ") } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            addView(actionButton("Send Enter") { runCatching { opencode?.writeRaw("\r") } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
 
         addSection(root, "OPENCODE ZEN") {
@@ -540,12 +539,15 @@ class AccountConnectionsActivity : Activity() {
                     val line = OpenCodeRuntimeInstaller.clean(raw)
                     if (line.isBlank()) continue
                     // Autopilot: choose OpenCode in the provider list, accept the default sign-in method, so one tap reaches the browser link.
-                    if (!pickedProvider && Regex("(?i)(integration|provider|select)").containsMatchIn(line)) {
+                    // The list opens with OpenCode already highlighted; once its footer shows, Enter confirms it.
+                    if (!pickedProvider && line.contains("Enter: confirm", true)) {
                         pickedProvider = true
-                        runCatching { session.writeLine("opencode") }
-                    } else if (pickedProvider && !confirmedMethod && Regex("(?i)(login method|how do you|sign in with|browser|oauth|authori[sz]e)").containsMatchIn(line)) {
+                        Thread.sleep(400)
+                        runCatching { session.writeRaw("\r") }
+                    } else if (pickedProvider && !confirmedMethod && Regex("(?i)(login method|how do you|sign in with|browser|oauth|authori[sz]e)").containsMatchIn(line) && line.contains("Enter", true)) {
                         confirmedMethod = true
-                        runCatching { session.writeLine(" ") }
+                        Thread.sleep(400)
+                        runCatching { session.writeRaw("\r") }
                     }
                     runOnUiThread {
                         if (!isFinishing) {
