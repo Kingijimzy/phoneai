@@ -31,4 +31,12 @@ class OrionChatDedupTest {
         val b = "Checked the workspace and the build folder. The save file is corrupt, so the game cannot load it at all."
         assertFalse(OrionChatDedup.sameAnswer(a, b))
     }
+
+    @Test fun aShorterCopyNeverErasesAnAnswerAlreadyShown() {
+        val long = "The box is instabox-orion on Debian 13 with four cores and 7964 MB of RAM. " + "Root is at 81 percent with 2.9 G free, which is the constraint. ".repeat(6)
+        assertFalse(OrionChatDedup.mayReplace(long, long.take(100)))
+        assertFalse(OrionChatDedup.mayReplace(long, "Done."))
+        assertTrue(OrionChatDedup.mayReplace(long, long + " Plus one more line."))
+        assertTrue(OrionChatDedup.mayReplace("Short.", "A different but longer reply."))
+    }
 }

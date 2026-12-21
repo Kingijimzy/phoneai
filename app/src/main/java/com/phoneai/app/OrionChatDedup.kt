@@ -21,6 +21,18 @@ internal object OrionChatDedup {
         return shorter >= 60 && tokenSimilar(a, b)
     }
 
+    /**
+     * True when [next] may take the place of the already shown [shown]: it is not clearly shorter. A shorter text that is just
+     * the opening of [shown], or a much shorter different text, would make part of the answer the owner read vanish.
+     */
+    fun mayReplace(shown: String, next: String): Boolean {
+        val a = norm(shown); val b = norm(next)
+        if (b.isEmpty()) return false
+        if (b.length >= a.length * 0.9) return true
+        if (a.length < 200) return true
+        return !(a.startsWith(b) || b.length < a.length * 0.5)
+    }
+
     private fun tokens(s: String): Set<String> =
         s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().split(' ').filter { it.isNotEmpty() }.toSet()
 

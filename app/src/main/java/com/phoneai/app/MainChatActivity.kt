@@ -2314,6 +2314,12 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                 composeLines.add(OrionChatLine(OrionChatIds.next(), "ai", OrionChatFormat.tidy(text)))
                 streamingMessageId = null
                 streamingBuffer.setLength(0)
+            } else if (kind == "ai" && draftId != null && partial.length > 200 && !OrionChatDedup.mayReplace(partial, text)) {
+                // The final text is far shorter than the answer already streamed and is not a form of it (a rewrite pass, a status line):
+                // the streamed answer stays and the final text is added below it, so nothing the owner saw disappears.
+                composeLines.add(OrionChatLine(OrionChatIds.next(), "ai", OrionChatFormat.tidy(text)))
+                streamingMessageId = null
+                streamingBuffer.setLength(0)
             } else if (kind == "ai" && draftId != null) {
                 val index = composeLines.indexOfFirst { it.id == draftId }
                 if (index >= 0) composeLines[index] = OrionChatLine(draftId, "ai", OrionChatFormat.tidy(text))
@@ -2329,8 +2335,11 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                 val repeated = composeLines.asReversed().takeWhile { it.kind != "me" }
                     .any { it.kind == "ai" && it.text.isNotBlank() && it.text.trim() == text.trim() }
                 if (last?.kind == "ai" && last.text.isNotBlank() && OrionChatDedup.sameAnswer(last.text, text)) {
-                    val index = composeLines.lastIndex
-                    composeLines[index] = OrionChatLine(last.id, "ai", OrionChatFormat.tidy(text))
+                    // Replace the shown answer only with one that is as complete; a shorter copy of it never erases what was already read.
+                    if (OrionChatDedup.mayReplace(last.text, text)) {
+                        val index = composeLines.lastIndex
+                        composeLines[index] = OrionChatLine(last.id, "ai", OrionChatFormat.tidy(text))
+                    }
                 } else if (!repeated && (last?.kind != "ai" || last.text != text)) {
                     composeLines.add(OrionChatLine(OrionChatIds.next(), kind, if (kind == "ai") OrionChatFormat.tidy(text) else text))
                 }

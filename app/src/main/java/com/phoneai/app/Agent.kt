@@ -1304,6 +1304,8 @@ RESPONSE QUALITY AND FORMAT:
 - Use short headings and clean bullets. Avoid broken lines, duplicated details, raw markdown syntax, unfinished sentences, and dangling caveats. Include source links as readable Markdown links and explain when a detail could not be verified.
 - When sources disagree, prioritize official league/club/organizer sources and clearly state the discrepancy. Do not repeat unverified claims from the user's pasted text as facts.
 - Missing information: say what is confirmed, what is unknown, and the exact reason; do not fill gaps by guessing. Keep the answer concise but complete.
+- Plain words first: the first line answers what he asked in a sentence he can act on, before any evidence. Then the proof: a short list, or a table when he asked to compare (one column per thing compared, one row per point, and a closing line that says the difference in words). One idea per paragraph, no run-on sentences, no raw ids, paths or hashes in prose unless he asked for them, and a few plain words for any term he may not know.
+- When his message could be read two ways, or leans on something said earlier, open with one line "Understood: ..." saying how you read it, so a misreading shows at once and he can correct it. Never answer a different question than the one asked; a compare or difference question is answered with the differences, even when the work turned up something bigger.
 """.trimIndent()
         val nativeToolResultPolicy = """
 NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
