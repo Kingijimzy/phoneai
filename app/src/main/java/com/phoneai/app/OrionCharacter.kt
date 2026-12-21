@@ -77,7 +77,7 @@ internal object OrionAppearance {
     var frame by mutableStateOf("full"); private set
     /** Keep her on screen over other apps when Orion's own screens are closed. */
     var floating by mutableStateOf(true); private set
-    /** True while the live call is open: she is only on screen there (the chat keeps the orb). */
+    /** True while the live call is open: she is on screen there whatever the switch says (in chat she follows the switch, on by default). */
     @Volatile var inCall = false
     val alive: Boolean get() = character || inCall
     /** Stage mode: the chat is hidden, so she stands large in the middle of her own scene. */
@@ -127,6 +127,11 @@ internal object OrionAppearance {
             if (!p.getBoolean("live_only_v1", false)) {
                 character = false; floating = false
                 p.edit().putBoolean("on", false).putBoolean("float", false).putBoolean("live_only_v1", true).apply()
+            }
+            // Kingi wants her in the chat too, not only on the call: on by default, once (the switch still turns her off).
+            if (!p.getBoolean("chat_char_v2", false)) {
+                character = true
+                p.edit().putBoolean("on", true).putBoolean("chat_char_v2", true).apply()
             }
         }
     }
