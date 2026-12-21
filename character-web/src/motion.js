@@ -15,6 +15,7 @@ for (const name in CLIPS) {
 const SOFT = new Set(['head', 'neck', 'spine', 'chest', 'upperChest']);
 const _a = new THREE.Quaternion(), _b = new THREE.Quaternion();
 const rnd = (a, b) => a + Math.random() * (b - a);
+const tm = (s) => s.t % s.c.d; // every clip here loops seamlessly (end pose == start pose), so a segment is whole repeats of it
 
 function sample(clip, t, bone, out) {
   const arr = clip.q[bone]; if (!arr) return false;
@@ -30,12 +31,14 @@ function sampleHipsY(clip, t) {
 }
 
 // categories: which captures fit which state
+const HOLD = { idle: [14, 28], listening: [9, 16], speaking: [10, 20], thinking: [8, 12] };
 const PICK = {
-  idle: [['idle', 0.36], ['q_idle', 0.28], ['q_fold', 0.1], ['listen', 0.12], ['nod', 0.06], ['q_call', 0.08]],
-  listening: [['idle', 0.25], ['q_idle', 0.2], ['listen', 0.2], ['nod', 0.15], ['q_yes', 0.1], ['q_fold', 0.1]],
-  speaking: [['talk', 0.42], ['q_talk', 0.34], ['q_interact', 0.1], ['shrug', 0.07], ['idle', 0.07]],
-  thinking: [['think', 0.7], ['q_fold', 0.15], ['idle', 0.15]]
+  idle: [['q_idle', 0.6], ['listen', 0.4]],
+  listening: [['listen', 0.5], ['idle', 0.3], ['nod', 0.2]],
+  speaking: [['talk', 0.55], ['q_talk', 0.45]],
+  thinking: [['think', 0.8], ['q_fold', 0.2]]
 };
+const pickFor = (state, mind) => { const l = PICK[state]; return (state === 'idle' && mind && mind.s.v > 0.45 && Math.random() < 0.5) ? 'idle' : pickWeighted(l); };
 const pickWeighted = (list) => { let r = Math.random(), s = 0; for (const [n, w] of list) { s += w; if (r <= s) return n; } return list[0][0]; };
 
 export class MotionDirector {
@@ -43,16 +46,17 @@ export class MotionDirector {
     this.A = null; this.B = null; this.fade = 1; this.fadeDur = 0.45; this.weight = 0; this.enabled = Object.keys(LIB).length > 0;
     this.lastMode = ''; this.hold = 0; this.oneShot = null; this.restY = 1;
   }
-  seg(name, len, speed) {
+  // never a random slice at a random speed: always the capture from its first frame, at its own speed, for whole repeats
+  seg(name, state) {
     const c = LIB[name]; if (!c) return null;
-    const l = Math.min(len || rnd(2.6, 5), c.d - 0.2), start = rnd(0, Math.max(0, c.d - l - 0.1));
-    return { name, c, t: start, end: start + l, speed: speed || rnd(0.9, 1.1) };
+    const hold = HOLD[state] || [8, 16], reps = Math.max(1, Math.round(rnd(hold[0], hold[1]) / c.d));
+    return { name, c, t: 0, end: c.d * reps - 0.001, speed: 1 };
   }
   go(s, fade) { if (!s) return; this.A = this.B || s; this.B = s; this.fade = this.A === s ? 1 : 0; this.fadeDur = fade || 0.45; }
   // a whole clip once (wave, laugh, shrug, nod): then back to the state's own captures
   play(name, speed) {
     const c = LIB[name]; if (!c) return false;
-    this.oneShot = true; this.go({ name, c, t: 0, end: c.d - 0.05, speed: speed || 1 }, 0.35); return true;
+    this.oneShot = true; this.go({ name, c, t: 0, end: c.d - 0.05, speed: speed || 1 }, 0.6); return true;
   }
   has(name) { return !!LIB[name]; }
   names() { return Object.keys(LIB); }
@@ -63,13 +67,13 @@ export class MotionDirector {
     const changed = state !== this.lastMode; this.lastMode = state;
     const cur = this.B;
     const over = !cur || cur.t >= cur.end;
-    if (changed && !this.oneShot) { this.go(this.seg(pickWeighted(PICK[state]), undefined), 0.5); }
+    if (changed && !this.oneShot) { this.go(this.seg(pickFor(state, mind), state), 1.0); }
     else if (over) {
       this.oneShot = false;
-      let n = pickWeighted(PICK[state]);
+      let n = pickFor(state, mind);
       // an energetic or curious mind leans toward its own kind of capture
-      if (state === 'speaking' && mind && mind.s.q > 0.6 && Math.random() < 0.5) n = 'think';
-      this.go(this.seg(n), rnd(0.4, 0.6));
+      if (state === 'speaking' && mind && mind.s.q > 0.6 && Math.random() < 0.3) n = 'think';
+      this.go(this.seg(n, state), 1.1);
     }
     for (const s of [this.A, this.B]) if (s) s.t = Math.min(s.end, s.t + dt * s.speed);
     this.fade = Math.min(1, this.fade + dt / this.fadeDur);
@@ -80,14 +84,14 @@ export class MotionDirector {
     if (!this.enabled || !this.B || this.weight < 0.01) return;
     const f = this.fade * this.fade * (3 - 2 * this.fade), q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
     for (const name in bones) {
-      if (!sample(this.B.c, this.B.t, name, q)) continue;
-      if (this.A && this.A !== this.B && f < 1 && sample(this.A.c, this.A.t, name, q2)) q.copy(q2).slerp(q, f);
+      if (!sample(this.B.c, tm(this.B), name, q)) continue;
+      if (this.A && this.A !== this.B && f < 1 && sample(this.A.c, tm(this.A), name, q2)) q.copy(q2).slerp(q, f);
       const w = this.weight * (SOFT.has(name) ? 0.88 : 1);
       bones[name].quaternion.slerp(q, w);
     }
     if (hips) {
-      let y = sampleHipsY(this.B.c, this.B.t);
-      if (this.A && this.A !== this.B && f < 1) y = sampleHipsY(this.A.c, this.A.t) * (1 - f) + y * f;
+      let y = sampleHipsY(this.B.c, tm(this.B));
+      if (this.A && this.A !== this.B && f < 1) y = sampleHipsY(this.A.c, tm(this.A)) * (1 - f) + y * f;
       const off = y * hipsHeight * this.weight;
       hips.position.y += off - (this.lastOff || 0); this.lastOff = off;
     }

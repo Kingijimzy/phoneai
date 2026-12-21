@@ -50,7 +50,7 @@ export class Mind {
     if (role === 'hear') this.nodV += 3 + s.e * 4;       // she registers what she was told
     this.lastEvent = t;
     // meaning decides which captured move fits; the director plays it once and returns to her state's own motion
-    const s2 = String(text || ''), cool = t - (this.lastClipAt || -99) > 7;
+    const s2 = String(text || ''), cool = t - (this.lastClipAt || -99) > 25;
     let ev = null;
     if (/\b(haha+|lol|lmao|hehe|funny|joke|hilarious)\b|😂|🤣/i.test(s2)) ev = 'laugh';
     else if (/\b(hi|hello|hey|good (morning|evening|night)|bye|goodbye|see you|welcome back)\b/i.test(s2) && s2.length < 140) ev = 'wave';
