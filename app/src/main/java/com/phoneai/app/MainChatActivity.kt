@@ -1995,7 +1995,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                             } else {
                                 "[Uploaded file: uploads/$name, ${dest.length()} bytes. It is in the workspace; inspect it with a supported file tool before describing its contents.]"
                             }
-                            val body = if (text.startsWith("error")) "" else text
+                            val body = if (text.startsWith("error: could not") || text.startsWith("error: no readable")) "" else text
                             // Whole file when it fits; otherwise an honest head and the exact place of the full file (never a silent cut).
                             notes.add(fileNote + "\n" + (if (body.length <= 12000) body else body.take(4000) +
                                 "\n[… showing the first 4000 of ${body.length} chars. The COMPLETE file is at uploads/$name: read all of it with a file tool before answering about it.]"))

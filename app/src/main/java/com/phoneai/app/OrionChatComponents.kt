@@ -1464,7 +1464,9 @@ private fun ChatActionIcon(icon: androidx.compose.ui.graphics.vector.ImageVector
 
 /** A long paste the owner sent: a file-style card with a preview that opens in place, instead of a wall of text. */
 @Composable
-private fun PastedContentCard(block: String, key: String) {
+private fun PastedContentCard(rawBlock: String, key: String) {
+    OrionPaste.appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val block = remember(rawBlock) { OrionPaste.resolve(rawBlock) }
     var open by remember(key) { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val preview = remember(block) { block.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().trim().take(90) }

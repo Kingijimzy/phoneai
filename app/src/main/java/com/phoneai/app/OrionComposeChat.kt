@@ -613,6 +613,7 @@ internal fun OrionComposeChatScreen(
                 queued += waiting
                 draft = ""
                 pastedBlocks = emptyList()
+                editingOriginal = null
             } else if (waiting.isBlank()) onStop()
             return
         }
@@ -693,7 +694,9 @@ internal fun OrionComposeChatScreen(
         if (visibleLines.isEmpty()) return@LaunchedEffect
         val layout = listState.layoutInfo
         val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index
-        val nearBottom = lastVisible == null || layout.totalItemsCount - 1 - lastVisible <= 2
+        val tailGap = layout.visibleItemsInfo.lastOrNull()?.let { it.offset + it.size - layout.viewportEndOffset } ?: 0
+        // The last row being visible is not enough: a tall streaming answer is always "visible" even when the reader scrolled up inside it.
+        val nearBottom = (lastVisible == null || layout.totalItemsCount - 1 - lastVisible <= 2) && tailGap <= 240
         if (visibleLines.lastOrNull()?.kind == "me" || nearBottom) {
             kotlinx.coroutines.yield()
             val lastItem = layout.totalItemsCount - 1
@@ -866,7 +869,7 @@ internal fun OrionComposeChatScreen(
                             { onRetry(prompt) }
                         },
                         onEdit = if (item.kind == "me") { message ->
-                            editingOriginal = message
+                            editingOriginal = item.text
                             draft = message
                             composerFocusRequester.requestFocus()
                             keyboardController?.show()

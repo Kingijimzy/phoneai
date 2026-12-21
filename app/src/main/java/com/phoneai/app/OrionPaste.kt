@@ -49,7 +49,19 @@ internal object OrionPaste {
     }
 
     /** The message as plain text for copying or editing: pasted blocks inline, no markers. */
-    fun plain(text: String): String { val (typed, blocks) = extract(text); return compose(blocks, typed) }
+    fun plain(text: String): String { val (typed, blocks) = extract(text); return compose(blocks.map { resolve(it) }, typed) }
+
+    /** Set once a paste is seen, so a file note can be turned back into the full text for the card, Copy and Edit. */
+    @Volatile var appContext: android.content.Context? = null
+
+    private val NOTE_PATH = Regex("""^\[Text saved as (uploads/[A-Za-z0-9._-]+) """)
+
+    /** The full text behind a file note (what the owner actually pasted); any other block comes back unchanged. */
+    fun resolve(block: String): String {
+        val c = appContext ?: return block
+        val rel = NOTE_PATH.find(block)?.groupValues?.get(1) ?: return block
+        return runCatching { java.io.File(c.filesDir, "orion-python/workspace/$rel").takeIf { it.isFile }?.readText() }.getOrNull() ?: block
+    }
 
     /** Above this a pasted block goes to the model as a file in the workspace, never as a wall of text that gets cut. */
     const val FILE_THRESHOLD = 9000
@@ -61,6 +73,7 @@ internal object OrionPaste {
 
     /** Big pasted blocks are written to uploads/ in the workspace and replaced by a file note; small ones pass through. */
     fun spill(c: android.content.Context, blocks: List<String>): List<String> = blocks.mapIndexed { i, b ->
+        appContext = c.applicationContext
         if (b.length <= FILE_THRESHOLD) b else runCatching {
             val dir = java.io.File(c.filesDir, "orion-python/workspace/uploads").apply { mkdirs() }
             val name = "pasted-" + System.currentTimeMillis() + "-" + i + ".txt"
