@@ -7,3 +7,4 @@
 
 ## Motion capture
 Body animation clips (idle, listening, talking, thinking, nod, shrug, wave, laugh) are Mixamo (Adobe) motion-capture animations on the Y Bot skeleton, retargeted to the VRM humanoid by character-web/tools/fbx2clips.mjs and bundled in character.js. Mixamo content is free for use in apps and projects; it may not be redistributed as standalone animation files.
+Additional clips (idle, talking hands, fold arms, shake no, nod yes, rail call, interact) are from the Quaternius Universal Animation Library (CC0 1.0, https://quaternius.itch.io/universal-animation-library), taken as VRM Animation files from the public VTube Pro asset library; only those CC0-sourced clips were used, none of its code.

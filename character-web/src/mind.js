@@ -55,6 +55,7 @@ export class Mind {
     if (/\b(haha+|lol|lmao|hehe|funny|joke|hilarious)\b|😂|🤣/i.test(s2)) ev = 'laugh';
     else if (/\b(hi|hello|hey|good (morning|evening|night)|bye|goodbye|see you|welcome back)\b/i.test(s2) && s2.length < 140) ev = 'wave';
     else if (/(i don'?t know|no idea|not sure|who knows|maybe|perhaps|whatever|can'?t say)/i.test(s2)) ev = 'shrug';
+    else if (/^\W*(no|nope|never|absolutely not|not really)\b/i.test(s2) && s2.length < 90) ev = 'q_no';
     else if (role === 'hear' && /\b(yes|yeah|right|exactly|okay|ok|true|agree|sure)\b/i.test(s2)) ev = 'nod';
     if (ev && cool) { this.event = ev; this.lastClipAt = t; }
   }

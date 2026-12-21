@@ -31,10 +31,10 @@ function sampleHipsY(clip, t) {
 
 // categories: which captures fit which state
 const PICK = {
-  idle: [['idle', 0.8], ['listen', 0.12], ['nod', 0.08]],
-  listening: [['idle', 0.45], ['listen', 0.3], ['nod', 0.25]],
-  speaking: [['talk', 0.8], ['idle', 0.1], ['shrug', 0.1]],
-  thinking: [['think', 0.85], ['idle', 0.15]]
+  idle: [['idle', 0.36], ['q_idle', 0.28], ['q_fold', 0.1], ['listen', 0.12], ['nod', 0.06], ['q_call', 0.08]],
+  listening: [['idle', 0.25], ['q_idle', 0.2], ['listen', 0.2], ['nod', 0.15], ['q_yes', 0.1], ['q_fold', 0.1]],
+  speaking: [['talk', 0.42], ['q_talk', 0.34], ['q_interact', 0.1], ['shrug', 0.07], ['idle', 0.07]],
+  thinking: [['think', 0.7], ['q_fold', 0.15], ['idle', 0.15]]
 };
 const pickWeighted = (list) => { let r = Math.random(), s = 0; for (const [n, w] of list) { s += w; if (r <= s) return n; } return list[0][0]; };
 
