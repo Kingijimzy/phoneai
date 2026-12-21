@@ -691,8 +691,9 @@ private fun ShellActivityCard(raw: String) {
         else -> OrionActivityWords.status(transcript.phase)
     }
     val clipboard = LocalClipboardManager.current
-    var expanded by remember(raw) { mutableStateOf(false) }
-    var open by remember(raw) { mutableStateOf(failed || running) }
+    // Keyed on what the card IS, not its growing text, so a card the owner collapsed stays collapsed while output streams in.
+    var expanded by remember(transcript.command) { mutableStateOf(false) }
+    var open by remember(transcript.command) { mutableStateOf(failed || running) }
     val mono = androidx.compose.ui.text.font.FontFamily.Monospace
     val outputPreview = if (expanded) output.takeLast(8000) else output.takeLast(900)
     Column(
@@ -794,7 +795,7 @@ private fun ToolActivityCard(raw: String) {
     val marker = raw.lineSequence().firstOrNull().orEmpty()
     val detail = OrionChatFlood.cleanResult(raw.substringAfter("\n", "")).take(2400)
     val clipboard = LocalClipboardManager.current
-    var expanded by remember(raw) { mutableStateOf(false) }
+    var expanded by remember(marker) { mutableStateOf(false) }
     val warning = marker.startsWith("[APPROVAL:")
     val result = marker.startsWith("[TOOL_RESULT:")
     val failed = marker.contains("ERROR") || marker.contains("FAILED") || marker.contains("DENIED")

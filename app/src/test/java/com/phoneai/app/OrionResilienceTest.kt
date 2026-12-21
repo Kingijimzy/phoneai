@@ -23,3 +23,20 @@ class OrionResilienceTest {
         assertTrue(note.length < 3500)
     }
 }
+
+class OrionChatBusyAndCodeTest {
+    @Test fun busyMatchesWholeStatusWordsOnly() {
+        assertTrue(isBusyStatus("Thinking…"))
+        assertTrue(isBusyStatus("Running a command"))
+        assertTrue(!isBusyStatus("NETWORK READY"))
+        assertTrue(!isBusyStatus("Needs your contact"))
+        assertTrue(!isBusyStatus("Listening…"))
+    }
+
+    @Test fun longCodeIsKeptWhenNothingWasSaved() {
+        val code = (1..20).joinToString("\n") { "line$it" }
+        val out = OrionChatText.tidyKeep("a\n```kotlin\n$code\n```\nb")
+        assertTrue(out.contains("line20"))
+        assertTrue(OrionChatText.tidy("a\n```kotlin\n$code\n```\nb").contains("20 lines"))
+    }
+}

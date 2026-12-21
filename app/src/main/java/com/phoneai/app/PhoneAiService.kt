@@ -2084,7 +2084,8 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             // Never refuse him mid-task: the running loop reads this at its next step (see OrionSteering).
             OrionSteering.offer(t)
             appendTranscript("me", t)
-            main.post { mainChatListener?.onStatus("Read your message. Folding it in at my next step", currentMode()) }
+            // It must appear in the chat too: the composer only queues when it sees a busy status, so a send in a gap lands here.
+            main.post { mainChatListener?.onMessage("me", t); mainChatListener?.onStatus("Read your message. Folding it in at my next step", currentMode()) }
             return
         }
         if (Regex("^(goodbye|bye|bye bye|end call|end the call|hang up|stop listening|that's all|that is all)[.!]?$").matches(t.lowercase())) {

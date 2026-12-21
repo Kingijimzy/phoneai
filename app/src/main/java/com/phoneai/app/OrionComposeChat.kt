@@ -80,6 +80,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -577,8 +578,13 @@ internal fun OrionComposeChatScreen(
     var pastedBlocks by remember { mutableStateOf(emptyList<String>()) }
     var editingOriginal by rememberSaveable { mutableStateOf<String?>(null) }
     val latestActivityEvent = activityEvents.maxByOrNull { it.timestampMs }
+    // An event that never reached a finished state (process killed, network died) must not pin the screen on "Thinking" forever.
+    val nowMs by androidx.compose.runtime.produceState(System.currentTimeMillis()) {
+        while (true) { kotlinx.coroutines.delay(15_000); value = System.currentTimeMillis() }
+    }
     val activeActivityEvent = activityEvents
         .filter { it.status == OrionActivityStatus.ACTIVE || it.status == OrionActivityStatus.WAITING }
+        .filter { nowMs - it.timestampMs < 240_000L || isBusyStatus(status) }
         .maxByOrNull { it.timestampMs }
     val displayStatus = activeActivityEvent?.let(::companionStatusForEvent) ?: status
     val companionActivity = activeActivityEvent?.let(::companionActivityForEvent)
@@ -604,9 +610,13 @@ internal fun OrionComposeChatScreen(
     val composerFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
-    val queued = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    // Survives rotation and activity recreation.
+    val queued = androidx.compose.runtime.saveable.rememberSaveable(
+        saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<String>, String>(
+            save = { it.toList() }, restore = { it.toMutableStateList() })
+    ) { androidx.compose.runtime.mutableStateListOf<String>() }
     fun submitDraft() {
-        if (listOf("think", "work", "act", "brows", "build", "draw", "run", "delegat").any { displayStatus.contains(it, true) }) {
+        if (isBusyStatus(displayStatus)) {
             // Orion is mid-task: a typed message waits in line and goes out the moment he is free. Only an empty send stops him.
             val waiting = OrionPaste.composeMarked(OrionPaste.spill(ctx, pastedBlocks), draft)
             if (waiting.isNotBlank() && selectedImages.isEmpty()) {
@@ -615,6 +625,7 @@ internal fun OrionComposeChatScreen(
                 pastedBlocks = emptyList()
                 editingOriginal = null
             } else if (waiting.isBlank()) onStop()
+            else android.widget.Toast.makeText(ctx, "Orion is busy. Send the picture when he is done, or tap stop first.", android.widget.Toast.LENGTH_SHORT).show()
             return
         }
         if (draft.isBlank() && selectedImages.isEmpty() && pastedBlocks.isEmpty()) return
@@ -725,8 +736,7 @@ internal fun OrionComposeChatScreen(
             }
         }
     }
-    val busy = listOf("think", "work", "act", "brows", "build", "draw", "run", "delegat")
-        .any { displayStatus.contains(it, true) }
+    val busy = isBusyStatus(displayStatus)
     // A waiting message goes out once Orion has been idle for a moment (a status flicker between steps must not fire it).
     LaunchedEffect(busy, queued.size) {
         if (!busy && queued.isNotEmpty()) {
@@ -1401,3 +1411,9 @@ private fun OrionPictureStrip(pictures: List<OrionChatAttachmentStore.Attachment
         OrionImageViewer(Uri.fromFile(OrionChatAttachmentStore.file(ctx, a)), onDismiss = { viewing = null }, onOpenExternal = { viewing = null; onOpenAttachment(a) })
     }
 }
+
+
+private val BUSY_WORDS = Regex("""\b(think|work|act|brows|build|draw|run|delegat)""", RegexOption.IGNORE_CASE)
+
+/** Busy means a status WORD starts with one of these; "NETWORK" or "CONTACT" must not count. */
+internal fun isBusyStatus(status: String): Boolean = BUSY_WORDS.containsMatchIn(status)
