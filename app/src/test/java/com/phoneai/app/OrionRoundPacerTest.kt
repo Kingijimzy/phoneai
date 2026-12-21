@@ -13,4 +13,11 @@ class OrionRoundPacerTest {
     @Test fun saysDecideWhenNothingExists() {
         assertTrue(OrionRoundPacer.note(30, 20, false).contains("Decide now"))
     }
+
+    @Test fun aTellMeRequestGetsTheAnswerFirstNudgeAfterAFewRounds() {
+        val ask = "tell me how you would achieve it and which file version would fit"
+        assertTrue(OrionRoundPacer.askNote(4, ask).contains("ANSWER FIRST"))
+        assertEquals("", OrionRoundPacer.askNote(2, ask))
+        assertEquals("", OrionRoundPacer.askNote(9, "build the app and push it"))
+    }
 }

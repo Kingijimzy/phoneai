@@ -92,6 +92,35 @@ internal object OrionOutsideReach {
     }
 
     /** Pure: added to a failed tool result when it looks like a missing capability, so the second try looks outside instead of repeating. */
+
+    /** Fragments that show which outside platform a tool call used, so a success is remembered without Orion having to log it. */
+    private val FINGERPRINTS = listOf(
+        "/ai/run/@cf/black-forest-labs" to "cloudflare-flux", "api.cloudflare.com/client/v4/accounts" to "cloudflare-flux",
+        "stablehorde.net" to "stablehorde", "api.stability.ai" to "stability", "hf.space" to "hf-space-flux",
+        "api.open-meteo.com" to "open-meteo", "images.unsplash" to "unsplash-source", "api.github.com/search" to "github-search"
+    )
+
+    /** Called after every tool result: a call that used a known platform and worked (or failed) goes into his record on its own. */
+    fun learn(c: Context, args: String, result: String, failed: Boolean) {
+        runCatching {
+            val a = args.lowercase()
+            val id = FINGERPRINTS.firstOrNull { a.contains(it.first) }?.second ?: return
+            val rec = load(c); val r = rec.optJSONObject(id) ?: JSONObject()
+            if (failed) r.put("bad", r.optInt("bad") + 1) else r.put("ok", r.optInt("ok") + 1)
+            r.put("last", result.replace(Regex("\\s+"), " ").take(120)); r.put("at", System.currentTimeMillis())
+            rec.put(id, r); save(c, rec)
+        }
+    }
+
+    /** At the start of a request: the outside ways that already worked for what it needs, so he starts from what he knows. */
+    fun knownWays(c: Context, request: String): String {
+        val rec = load(c)
+        val worked = rank(request, rec).filter { it.need !in setOf("anything", "search", "library") && rec.optJSONObject(it.id)?.optInt("ok", 0).let { n -> n != null && n > 0 } }.take(2)
+        if (worked.isEmpty()) return ""
+        return "WHAT HAS ALREADY WORKED FOR ME HERE: " + worked.joinToString("; ") { o -> val r = rec.getJSONObject(o.id); "${o.id} (worked ${r.optInt("ok")}x)" } +
+            ". Start with it; if it needs keys Kingi already gave, they are in the vault or his earlier messages: look there before asking him again."
+    }
+
     fun onFailureHint(tool: String, result: String): String {
         val r = result.lowercase()
         val missing = listOf("not available", "unavailable", "cannot", "can't", "no such", "not installed", "not supported", "blocked", "denied", "not found", "no module").any { it in r }

@@ -39,4 +39,10 @@ class OrionChatDedupTest {
         assertTrue(OrionChatDedup.mayReplace(long, long + " Plus one more line."))
         assertTrue(OrionChatDedup.mayReplace("Short.", "A different but longer reply."))
     }
+
+    @Test fun aThoughtGluedOntoASentenceIsCutAtItsMarker() {
+        val shown = OrionChatDedup.tidy("Not measured on your device.[THOUGHT1] Verify the build sheet then push.\nthe real deliverable.\n\nNext paragraph stays.")
+        assertFalse(shown.contains("THOUGHT")); assertFalse(shown.contains("Verify the build"))
+        assertTrue(shown.contains("Not measured on your device.")); assertTrue(shown.contains("Next paragraph stays."))
+    }
 }

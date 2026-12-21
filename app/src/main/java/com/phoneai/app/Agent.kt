@@ -1098,6 +1098,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
             OrionPredictions.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
             OrionMemoryIndex.promptBlock(svc, q).let { if (it.isBlank()) "" else "\n\n" + it } +
             OrionBigTask.brief(q, OrionForecast.summary(svc, 3)).let { if (it.isBlank()) "" else "\n\n" + it } +
+            runCatching { OrionOutsideReach.knownWays(svc, q) }.getOrDefault("").let { if (it.isBlank()) "" else "\n\n" + it } +
             OrionReasoningEffort.promptBlock(svc) +
             OrionPresence.promptBlock(svc) +
             OrionSelfMap.build(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
@@ -1642,6 +1643,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 if (OrionReflexion.roundFailed(lastRoundResults)) failedToolRounds++
                 val paceNote = progress.statusBlock() +
                     OrionRoundPacer.note(toolRounds, failedToolRounds, OrionReflexion.deliverableBuilt(calledThisCommand.toList())) +
+                    OrionRoundPacer.askNote(toolRounds, command) +
                     OrionDelegation.note(toolRounds, calledThisCommand.toList(), OrionWorkers.runningCount(), OrionWorkers.MAX_PARALLEL,
                         OrionDelegation.sessionSpawned(), OrionDelegation.sessionAsked())
                 OrionLiveMetrics.onTools(outcomes.size, outcomes.count { OrionReflexion.looksFailed(it.content) })
@@ -1655,6 +1657,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     ui.note(activityNote(outcome.call.name, outcome.call.arguments, outcome.content))
                     val failed = OrionReflexion.looksFailed(outcome.content)
                     progress.record(outcome.call.name, outcome.call.arguments, outcome.content, failed)
+                    OrionOutsideReach.learn(svc, outcome.call.arguments.toString(), outcome.content, failed)
                     var durableNote = ""
                     if (failed) {
                         val seenBefore = runCatching { OrionFailureMemory.record(svc, outcome.call.name, outcome.content) }.getOrDefault(0)

@@ -13,8 +13,8 @@ internal object OrionMarkdownSegments {
         data class Stat(val rows: List<Pair<String, String>>, val big: String, val caption: String) : Seg()
     }
 
-    private val IMG_LINE = Regex("""^\s*!\[([^\]]*)]\((https?://[^)\s]+)(?:\s+"[^"]*")?\)\s*$""")
-    private val BARE_IMG = Regex("""^\s*(https?://\S+?\.(?:png|jpe?g|webp|gif)(?:\?\S*)?)\s*$""", RegexOption.IGNORE_CASE)
+    private val IMG_LINE = Regex("""^\s*!\[([^\]]*)]\(((?:https?://|file://|content://|/)[^)\s]+)(?:\s+"[^"]*")?\)\s*$""")
+    private val BARE_IMG = Regex("""^\s*((?:https?://|file://|/(?=(?:sdcard|storage|data|mnt)/))\S+?\.(?:png|jpe?g|webp|gif)(?:\?\S*)?)\s*$""", RegexOption.IGNORE_CASE)
 
     private fun cells(line: String): List<String> = line.trim().removePrefix("|").removeSuffix("|").split("|").map { it.trim() }
     private fun isSeparator(line: String): Boolean {

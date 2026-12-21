@@ -49,9 +49,26 @@ internal object OrionChatDedup {
      * paragraph repeated back to back (a streamed draft printed again with the final) shows once.
      * Fenced code is left untouched.
      */
+    private val THOUGHT_MARK = Regex("""\[THOUGHT\d*]""")
+
+    /** The scratch note runs from its marker to the end of that paragraph, even when it was glued onto the end of a sentence. */
+    internal fun stripThoughts(text: String): String {
+        val out = StringBuilder(); var skipping = false
+        for (line in text.lines()) {
+            if (line.isBlank()) { skipping = false; out.append(line).append('\n'); continue }
+            if (skipping) continue
+            val m = THOUGHT_MARK.find(line)
+            if (m == null) { out.append(line).append('\n'); continue }
+            skipping = true
+            val keep = line.substring(0, m.range.first).trimEnd()
+            if (keep.isNotBlank()) out.append(keep).append('\n')
+        }
+        return out.toString().trimEnd('\n')
+    }
+
     fun tidy(text: String): String {
         if (text.isBlank() || text.contains("```")) return text
-        val noThought = if (text.contains("[THOUGHT]")) text.lines().filterNot { it.trimStart().startsWith("[THOUGHT]") }.joinToString("\n") else text
+        val noThought = if (THOUGHT_MARK.containsMatchIn(text)) stripThoughts(text) else text
         val paragraphs = noThought.split(Regex("\\n\\s*\\n"))
         if (paragraphs.size < 2) return noThought.trim().ifEmpty { noThought }
         val out = ArrayList<String>(paragraphs.size)

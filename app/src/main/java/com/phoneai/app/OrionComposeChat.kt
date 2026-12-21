@@ -135,6 +135,18 @@ internal fun orionImageSampleSize(width: Int, height: Int, maxDimension: Int = 1
 private val ORION_HEADING_PATTERN = Regex("""^\s{0,3}(#{1,3})\s+(.+)$""")
 private val ORION_BULLET_PATTERN = Regex("""^(\s*)(?:([-*+])\s+|(\d+[.)])\s+)(.+)$""")
 private val ORION_TASK_PATTERN = Regex("""^(\s*)[-*+]\s+\[([ xX])]\s+(.+)$""")
+private val ORION_COLOUR_TAG = Regex("""\{\{(?:badge-)?(green|red|amber|yellow|blue|purple|cyan|muted):\s*([^}]+)\}\}""")
+
+private fun orionTone(name: String): androidx.compose.ui.graphics.Color = when (name) {
+    "green" -> androidx.compose.ui.graphics.Color(0xFF4CD08A)
+    "red" -> androidx.compose.ui.graphics.Color(0xFFFF6B6B)
+    "amber", "yellow" -> androidx.compose.ui.graphics.Color(0xFFFFB86B)
+    "blue" -> androidx.compose.ui.graphics.Color(0xFF6BA8FF)
+    "purple" -> androidx.compose.ui.graphics.Color(0xFF9B91F2)
+    "cyan" -> androidx.compose.ui.graphics.Color(0xFF62CBE8)
+    else -> OrionUiPalette.muted
+}
+
 private val ORION_INLINE_TOKEN_PATTERN = Regex("""\[([^\]]+)]\((https?://[^\s)]+)\)|\*\*(.+?)\*\*|~~(.+?)~~|`([^`]+)`|(?<![*\w])\*([^*\n]+)\*(?!\w)|((?:https?://|(?<![\w/.:-])(?:localhost|127\.0\.0\.1):\d+)[^\s)]*)|\{\{(badge-)?(green|red|amber|yellow|blue|purple|cyan|muted):\s*([^}]+)\}\}""")
 
 internal fun normalizeOrionMarkdownTables(source: String): String {
@@ -262,8 +274,11 @@ internal fun formatOrionMarkdown(source: String): AnnotatedString {
                     )
                 }
                 match.groups[3] != null -> {
-                    out.append(match.groupValues[3])
-                    out.addStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold), start, out.length)
+                    // A colour tag inside bold ("**{{green:Done}}**") shows its colour and never its braces.
+                    val inner = match.groupValues[3]
+                    val tag = ORION_COLOUR_TAG.find(inner)
+                    out.append(if (tag != null) inner.replace(ORION_COLOUR_TAG) { it.groupValues[2].trim() } else inner)
+                    out.addStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = if (tag != null) orionTone(tag.groupValues[1]) else androidx.compose.ui.graphics.Color.Unspecified), start, out.length)
                 }
                 match.groups[4] != null -> {
                     out.append(match.groupValues[4])
@@ -284,15 +299,7 @@ internal fun formatOrionMarkdown(source: String): AnnotatedString {
                     )
                 }
                 match.groups[10] != null -> {
-                    val tone = when (match.groupValues[9]) {
-                        "green" -> androidx.compose.ui.graphics.Color(0xFF4CD08A)
-                        "red" -> androidx.compose.ui.graphics.Color(0xFFFF6B6B)
-                        "amber", "yellow" -> androidx.compose.ui.graphics.Color(0xFFFFB86B)
-                        "blue" -> androidx.compose.ui.graphics.Color(0xFF6BA8FF)
-                        "purple" -> androidx.compose.ui.graphics.Color(0xFF9B91F2)
-                        "cyan" -> androidx.compose.ui.graphics.Color(0xFF62CBE8)
-                        else -> OrionUiPalette.muted
-                    }
+                    val tone = orionTone(match.groupValues[9])
                     out.append(if (match.groupValues[8].isNotEmpty()) " " + match.groupValues[10].trim() + " " else match.groupValues[10].trim())
                     out.addStyle(
                         if (match.groupValues[8].isNotEmpty()) androidx.compose.ui.text.SpanStyle(color = tone, fontWeight = FontWeight.SemiBold, background = tone.copy(alpha = 0.16f))

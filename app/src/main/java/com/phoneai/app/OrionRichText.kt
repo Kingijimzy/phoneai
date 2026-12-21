@@ -57,7 +57,7 @@ internal fun OrionRichText(
                 is OrionMarkdownSegments.Seg.Stat -> OrionStatBox(seg)
                 is OrionMarkdownSegments.Seg.Image -> {
                     var viewing by remember(seg.url) { mutableStateOf(false) }
-                    val uri = remember(seg.url) { Uri.parse(seg.url) }
+                    val uri = remember(seg.url) { if (seg.url.startsWith("/")) Uri.fromFile(java.io.File(seg.url)) else Uri.parse(seg.url) }
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         OrionImageCard(uri, maxWidth = 360.dp, maxHeight = 420.dp, onClick = { viewing = true })
                         if (seg.alt.isNotBlank()) Text(seg.alt, color = OrionUiPalette.muted, fontSize = 12.sp)
