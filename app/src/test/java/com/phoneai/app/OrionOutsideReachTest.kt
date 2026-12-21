@@ -53,6 +53,6 @@ class OrionBigTaskTest {
     @Test fun bigRequestsGetTheBriefAndSmallOnesDoNot() {
         assertTrue(OrionBigTask.brief("build me a website for a burger restaurant with a menu and images").contains("spawn_worker"))
         assertEquals("", OrionBigTask.brief("what time is it"))
-        assertTrue(OrionBigTask.brief("build a dashboard for my sales data please", "shell 40% of 9").contains("shell 40%"))
+        assertTrue(OrionBigTask.brief("build a dashboard for my monthly sales data with charts and filters please", "shell 40% of 9").contains("shell 40%"))
     }
 }
