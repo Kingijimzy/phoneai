@@ -474,6 +474,11 @@ internal object OrionCharacterBus {
                 if (n !in builtin && n !in customNames(c)) "error: unknown motion '$n'. Motions: ${(builtin + customNames(c)).joinToString()}"
                 else { play(n, a.optDouble("seconds", 0.0).toFloat()); "playing $n" + (need()?.let { "; $it" } ?: "") }
             }
+            "clip" -> {
+                // A real motion-capture move (wave, laugh, shrug, nod, think, talk, listen, idle). She plays it once and goes back to her own motion.
+                val n = a.optString("name", a.optString("value")).lowercase().trim()
+                if (n.isBlank()) "clip needs {name}: wave, laugh, shrug, nod, think, talk, listen or idle" else { emit(JSONObject().put("a", "clip").put("name", n).put("speed", a.optDouble("speed", 1.0))); "playing the $n capture" }
+            }
             "intent" -> {
                 // Orion sets how she feels right now (valence -1..1, arousal/engagement/curiosity 0..1); her body follows continuously, nothing is played.
                 val o = JSONObject().put("a", "intent")

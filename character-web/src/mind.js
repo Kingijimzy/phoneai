@@ -49,6 +49,14 @@ export class Mind {
     if (r.surprise) this.startleV += 5;
     if (role === 'hear') this.nodV += 3 + s.e * 4;       // she registers what she was told
     this.lastEvent = t;
+    // meaning decides which captured move fits; the director plays it once and returns to her state's own motion
+    const s2 = String(text || ''), cool = t - (this.lastClipAt || -99) > 7;
+    let ev = null;
+    if (/\b(haha+|lol|lmao|hehe|funny|joke|hilarious)\b|😂|🤣/i.test(s2)) ev = 'laugh';
+    else if (/\b(hi|hello|hey|good (morning|evening|night)|bye|goodbye|see you|welcome back)\b/i.test(s2) && s2.length < 140) ev = 'wave';
+    else if (/(i don'?t know|no idea|not sure|who knows|maybe|perhaps|whatever|can'?t say)/i.test(s2)) ev = 'shrug';
+    else if (role === 'hear' && /\b(yes|yeah|right|exactly|okay|ok|true|agree|sure)\b/i.test(s2)) ev = 'nod';
+    if (ev && cool) { this.event = ev; this.lastClipAt = t; }
   }
   intent(o) { for (const k of ['v', 'a', 'e', 'q']) if (typeof o[k] === 'number') this.s[k] = clamp(o[k], k === 'v' ? -1 : 0, 1); this.lastEvent = this.t || 0; if (o.surprise) this.startleV += 5; }
   poke(o) { for (const k in o) if (k in this.s) this.s[k] = clamp(this.s[k] + o[k], k === 'v' ? -1 : 0, 1); if (o.a > 0.25) this.startleV += 3; }
@@ -108,7 +116,8 @@ export class Mind {
         hand: [wrist * 0.6, sg * twist * 0.5, -sg * wrist * 0.4 * hs]
       };
     };
-    const R = arm('R', this.g.R, 1), L = arm('L', this.g.L, 5);
+    const own = 1 - (this.mocap || 0); // real captured arms replace the procedural ones
+    const R = arm('R', this.g.R * own, 1), L = arm('L', this.g.L * own, 5);
     const m = (n, a) => { const c = add[n] || [0, 0, 0]; add[n] = [c[0] + a[0], c[1] + a[1], c[2] + a[2]]; };
     m('rightUpperArm', R.up); m('rightLowerArm', R.lo); m('rightHand', R.hand);
     m('leftUpperArm', L.up); m('leftLowerArm', L.lo); m('leftHand', L.hand);

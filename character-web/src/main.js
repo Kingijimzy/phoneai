@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip } from '@pixiv/three-vrm-animation';
 import { Room } from './room.js';
+import { MotionDirector } from './motion.js';
 import { Layers, Life, GESTURES, GESTURE_NAMES, sampleSpline } from './behavior.js';
 
 const D = Math.PI / 180;
@@ -256,6 +257,7 @@ class Character {
     this.layers = new Layers(); this.lifeOut = null; this.hipsX = 0;
     this.fps = 30; this.last = 0; this.running = false; this.t = 0; this.paused = false; this.fast = 0;
     this.life = new Life(this);
+    this.motion = new MotionDirector();
     this.size();
     addEventListener('resize', () => this.size());
     this.renderer.domElement.addEventListener('pointerdown', () => host().onTap());
@@ -358,8 +360,9 @@ class Character {
         case 'vrma': this.playVrma(c.url, c.loop, c.speed); break;
         case 'outfit': this.outfit(c); break;
         case 'signal': this.life.signal(c.kind, c.detail); break;
-        case 'say': this.life.sayText(c.text, c.ms); this.life.mind.affect('say', c.text, this.t); break;
-        case 'affect': this.life.mind.affect(c.role === 'hear' ? 'hear' : 'say', c.text || '', this.t); break;
+        case 'say': this.life.sayText(c.text, c.ms); this.life.mind.affect('say', c.text, this.t); this.motionEvent(); break;
+        case 'affect': this.life.mind.affect(c.role === 'hear' ? 'hear' : 'say', c.text || '', this.t); this.motionEvent(); break;
+        case 'clip': if (this.motion) this.motion.play(c.name, c.speed); break;
         case 'intent': this.life.mind.intent({ v: c.v, a: c.ar, e: c.e, q: c.q, surprise: c.surprise }); break;
         case 'mouth': this.mouth.target = clamp(+c.v || 0, 0, 1); this.mouth.until = performance.now() + 220; break;
         case 'speak': this.speak(c.text || '', c.ms); break;
@@ -455,6 +458,7 @@ class Character {
     return out;
   }
 
+  motionEvent() { const m = this.life.mind; if (m.event && this.motion) { this.motion.play(m.event); m.event = null; } }
   applyPose(dt, snap) {
     const t = this.t;
     if (!snap && dt > 0) this.lifeOut = this.life.update(dt, t, this.mode, this.mode === 'speaking');
@@ -472,6 +476,9 @@ class Character {
     }
     if (this.bones.hips && this.lifeOut) this.bones.hips.position.x += (this.lifeOut.hipsX - this.bones.hips.position.x) * (snap ? 1 : 1 - Math.exp(-dt * 2));
     if (this.bones.hips) { const target = this.restY + p.hipsY; this.bones.hips.position.y += (target - this.bones.hips.position.y) * (snap ? 1 : 1 - Math.exp(-dt * 6 * speed)); }
+
+    // real motion capture over the procedural body: the director picks segments by her state; gaze, mouth and face stay live on top
+    if (this.motion) { this.motion.update(snap ? 0 : dt, this.mode, this.life.mind); this.life.mind.mocap = this.motion.weight; this.motion.apply(this.bones, this.bones.hips, this.restY || 1); }
 
     // look: eyes through the VRM look-at target, a little head follows
     const lk0 = p.look || [this.look.tx, this.look.ty], gz = this.lifeOut ? this.lifeOut.gaze : [0, 0];
