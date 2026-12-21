@@ -1405,6 +1405,11 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     .also { r -> if (OrionReflexion.looksFailed(r)) runCatching { OrionFailureNotes.record(svc, name, r) } }
                     .let { r -> r + OrionKilledScript.hint(name, r) }
                     .let { r -> if (OrionReflexion.looksFailed(r) && !OrionKilledScript.wasKilled(name, r)) r + OrionBlockers.hint(name, r) else r }
+                    .let { r -> if (OrionReflexion.looksFailed(r) && name != "reach" && name != "belief") r + runCatching {
+                        // Second try: what he already knows about this, from every store, before he repeats the call.
+                        val known = OrionMemoryIndex.recall(svc, name + " " + args.toString().take(120) + " " + r.take(160), 3)
+                        (if (known.startsWith("nothing related")) "" else "\nBEFORE THE SECOND TRY, what I already know: " + known.replace("\n", " | ").take(420)) + OrionOutsideReach.onFailureHint(name, r)
+                    }.getOrDefault("") else r }
                     .let { r -> if (name in setOf("shell", "bg_job", "python_exec")) runCatching { OrionPortCheck.annotate(r) }.getOrDefault(r) else r }
                     .let { r -> runCatching { OrionFixMemory.observe(svc, name, args.toString(), OrionReflexion.looksFailed(r), OrionFailureNotes.meaningful(r)) }.getOrDefault("").let { n -> if (n.isEmpty()) r else r + n } }
                     .let { r -> runCatching { OrionSelfWatch.note(name, args.toString(), r) }.getOrDefault("").let { n -> if (n.isEmpty()) r else r + "\n" + n } }

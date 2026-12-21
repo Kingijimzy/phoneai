@@ -32,7 +32,8 @@ internal object OrionDelegation {
         if (toolsUsed.any { it in DELEGATING }) return ""
         if (workersMax <= 0 || workersRunning >= workersMax) return ""
         val distinct = toolsUsed.toSet().size
-        return "\nTEAM (evidence): round $round of this request and you have done every step yourself ($distinct different tools). " +
+        val lead = if (round >= 4) "DELEGATE NOW: " else ""
+        return "\n${lead}TEAM (evidence): round $round of this request and you have done every step yourself ($distinct different tools). " +
             "Workers idle: ${workersMax - workersRunning} of $workersMax; this session you have started $sessionSpawned workers and asked $sessionAsked agents. " +
             "You are the brain: independent sub-jobs (research, build, check, a long wait) can go to spawn_worker {objectives: one per line} or ask_agent while you keep the thread; collect with worker_result. Only if it actually helps."
     }
