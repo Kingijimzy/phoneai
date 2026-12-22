@@ -179,6 +179,15 @@ jobs:
           name: PhoneAI-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
+      - name: Build the on-device test APK
+        run: gradle assembleDebugAndroidTest --no-daemon --stacktrace --console=plain
+
+      - name: Keep the test APK for the emulator job
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhoneAI-androidtest
+          path: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+
       - name: Publish the APK as a release (easy download on your phone)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
@@ -187,3 +196,47 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: Phone AI build ${{ github.run_number }}
           files: app/build/outputs/apk/debug/app-debug.apk
+
+  # Starts the real app on an emulator and runs the on-device tests. Advisory for now (continue-on-error) until the first runs prove it stable.
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: PhoneAI-apk
+          path: apks
+      - uses: actions/download-artifact@v4
+        with:
+          name: PhoneAI-androidtest
+          path: apks
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the on-device tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          script: |
+            adb install -r apks/app-debug.apk || adb install -r --abi arm64-v8a apks/app-debug.apk
+            adb install -r apks/app-debug-androidTest.apk
+            adb logcat -c
+            adb shell am instrument -w -e debug false com.phoneai.app.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt
+            adb logcat -d -s AndroidRuntime:E ActivityManager:I > logcat.txt || true
+            grep -q "OK (" instrument.txt
+      - name: Keep the emulator results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhoneAI-emulator-results
+          path: |
+            instrument.txt
+            logcat.txt
