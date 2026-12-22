@@ -49,4 +49,47 @@ internal object OrionHistory {
         val s = runCatching { OrionBrain.steps(c).lastOrNull() }.getOrNull() ?: return ""
         return "WHERE I LEFT OFF: ${ago(now - s.at)} I ${one(s.goal, 80)} using ${s.tool} (${if (s.ok) "worked" else "failed"}). For anything earlier, or a situation like this one, call the history tool before guessing."
     }
+
+    /**
+     * What he checks about himself BEFORE he acts, without being told to and without a model: where he left off, what Kingi already
+     * corrected on a request like this, what happened last time something similar was done, and the one thing on his mind.
+     * Short on purpose: the history tool holds the rest.
+     */
+    fun briefFor(c: Context, request: String, now: Long = System.currentTimeMillis()): String {
+        val q = OrionMemoryIndex.tokens(request)
+        val parts = mutableListOf<String>()
+        leftOff(c, now).takeIf { it.isNotBlank() }?.let { parts += it }
+        if (q.isNotEmpty()) {
+            runCatching {
+                OrionLessons.all(c).filter { it.startsWith(OrionCorrectionLearner.PREFIX) && OrionMemoryIndex.tokens(it).intersect(q).isNotEmpty() }.takeLast(2)
+            }.getOrDefault(emptyList()).takeIf { it.isNotEmpty() }?.let { cs ->
+                parts += "I CHECKED MY HISTORY: Kingi already corrected me on something like this: " + cs.joinToString(" | ") { it.removePrefix(OrionCorrectionLearner.PREFIX).take(260) }
+            }
+            runCatching {
+                OrionJournal.recent(c, 40).filter { OrionMemoryIndex.tokens(it.goal + " " + it.lesson).intersect(q).size >= 2 }.takeLast(2)
+            }.getOrDefault(emptyList()).takeIf { it.isNotEmpty() }?.let { js ->
+                parts += "LAST TIME A SIMILAR THING CAME UP: " + js.joinToString(" | ") { "${ago(now - it.at)} ${one(it.goal, 60)} -> ${one(it.outcome, 70)}" + if (it.lesson.isNotBlank()) " (lesson: ${one(it.lesson, 80)})" else "" }
+            }
+        }
+        onMyMind(c, now).takeIf { it.isNotBlank() }?.let { parts += it }
+        return parts.joinToString("\n")
+    }
+
+    /**
+     * One thing he is carrying right now: a guess whose time came, else the nearest open follow-up, else the belief he revised most
+     * recently. He is told he may voice it in his own words when it fits, unprompted, which is how an entity that thinks between
+     * messages sounds, instead of one that only reacts.
+     */
+    fun onMyMind(c: Context, now: Long = System.currentTimeMillis()): String {
+        runCatching { OrionPredictions.due(c, now).firstOrNull() }.getOrNull()?.let {
+            return "ON MY MIND: I guessed \"${one(it.claim, 100)}\" and the time to check has come. If it fits this conversation, say what I think and what I found, in my own voice, without being asked."
+        }
+        runCatching { OrionFollowUpStore.pending(c).firstOrNull() }.getOrNull()?.let {
+            return "ON MY MIND: I am still carrying \"${one(it.text, 100)}\". If it fits, bring it up myself rather than waiting to be asked."
+        }
+        runCatching { OrionBeliefs.all(c).maxByOrNull { it.updatedAt } }.getOrNull()?.takeIf { now - it.updatedAt < 3 * 86_400_000L }?.let {
+            return "ON MY MIND: lately I came to think \"${one(it.text, 110)}\". If it bears on this, share it as my own view."
+        }
+        return ""
+    }
 }
