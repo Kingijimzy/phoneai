@@ -54,10 +54,31 @@ internal object OrionThoughts {
     /** Pure: the last [n] non-blank lines, for the compact live view. */
     fun lastLines(text: String, n: Int): String = text.lines().filter { it.isNotBlank() }.takeLast(n).joinToString("\n")
 
-    /** Pure: decision lines like "◆ USING: workspace_read {...}" read as "Using · workspace_read {...}" inside the open row. */
-    fun tidy(text: String): String = text.lines().joinToString("\n") { line ->
-        val m = Regex("^◆ ([A-Z][A-Z _]*): ?(.*)$").find(line) ?: return@joinToString line
-        m.groupValues[1].lowercase().replaceFirstChar { it.uppercase() } + " · " + m.groupValues[2]
+    private val ARG_HINT = Regex(""""(?:command|query|q|code|path|url|file|name|task|prompt|text|op)"\s*:\s*"((?:[^"\\]|\\.)*)""")
+
+    /** Pure: a tool's JSON arguments become one short human hint ("du -a /sdcard/Download"), never raw braces. */
+    fun humanArgs(raw: String): String {
+        val rest = raw.trim()
+        if (!rest.startsWith("{")) return rest.take(90)
+        val hint = ARG_HINT.find(rest)?.groupValues?.get(1) ?: return ""
+        return hint.replace("\\/", "/").replace("\\n", " ").replace("\\\"", "\"").replace(Regex("\\s+"), " ").trim().take(80)
+    }
+
+    /** Pure: decision lines like "◆ USING: shell {...}" read as "Using shell · du -a /sdcard/Download"; a line glued to a sentence is split off first. */
+    fun tidy(text: String): String = text.replace(Regex("(?<=\\S)◆"), "\n◆").lines().joinToString("\n") { line ->
+        val m = Regex("^◆ ([A-Z][A-Z _]*): ?(.*)$").find(line)
+        if (m != null) {
+            val kind = m.groupValues[1].lowercase().replaceFirstChar { it.uppercase() }
+            val tool = Regex("^([A-Za-z_][\\w.-]*)\\s*(\\{.*)?$").find(m.groupValues[2])
+            if (tool != null && tool.groupValues[2].isNotEmpty()) {
+                val hint = humanArgs(tool.groupValues[2])
+                kind + " " + tool.groupValues[1] + if (hint.isNotBlank()) " · $hint" else ""
+            } else kind + " · " + m.groupValues[2]
+        } else {
+            // the activity echo "Using · shell {...}" shows the same way
+            val e = Regex("^Using · ([A-Za-z_][\\w.-]*)\\s+(\\{.*)$").find(line)
+            if (e != null) { val hint = humanArgs(e.groupValues[2]); "Using ${e.groupValues[1]}" + if (hint.isNotBlank()) " · $hint" else "" } else line
+        }
     }
 
     fun append(chunk: String, key: Int = System.identityHashCode(OrionEntityLoop.live)) {

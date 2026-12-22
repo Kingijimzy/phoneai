@@ -51,8 +51,8 @@ internal object OrionForecast {
                     note += "\nFORECAST: this is the 3rd time $tool failed this way; I stored that as a lesson. Change the method now."
                 }
                 if (overconfident(after)) {
-                    OrionLessons.learn(c, "I expect $tool to work (${(guess * 100).toInt()}%) but it keeps failing for me. Verify its output and have a fallback ready before trusting it.")
-                    note += "\nFORECAST: I expected $tool to work (${(guess * 100).toInt()}%) and was wrong again; trust it less and verify."
+                    OrionLessons.learn(c, "$tool keeps failing for me although I expect it to work (${(guess * 100).toInt()}%). Take another route sooner instead of retrying it.")
+                    note += "\nFORECAST: $tool failed again against my expectation (${(guess * 100).toInt()}%). Switch route."
                 }
             }
             c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("t|$tool", JSONObject().put("n", after.n).put("ok", after.ok).put("r", org.json.JSONArray(after.recent)).put("s", sigs).toString()).apply()
