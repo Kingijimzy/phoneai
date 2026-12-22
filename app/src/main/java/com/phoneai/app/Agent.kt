@@ -1089,22 +1089,10 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         return identity + "\n\n" + voiceTurnNote() +
             "User name: " + (if (n.isEmpty()) "unknown" else n) + ". Now: " + OrionClock.line() + ". This clock is the truth; your memory of dates is older. For anything current, search, read the source page and use its date." +
             (if (executive.isBlank()) "" else "\n\nSHARED EXECUTIVE CONTEXT (Orion Central Brain):\n" + executive) +
-            OrionJournal.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
-            OrionTemperament.block(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
-            OrionAppraisal.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
-            OrionRelationshipMemory.promptBlock(svc, q).let { if (it.isBlank()) "" else "\n\n" + it } +
-            OrionBeliefs.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
-            OrionStory.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
-            OrionPredictions.promptBlock(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
-            OrionMemoryIndex.promptBlock(svc, q).let { if (it.isBlank()) "" else "\n\n" + it } +
-            OrionBigTask.brief(q, OrionForecast.summary(svc, 3)).let { if (it.isBlank()) "" else "\n\n" + it } +
-            runCatching { OrionOutsideReach.knownWays(svc, q) }.getOrDefault("").let { if (it.isBlank()) "" else "\n\n" + it } +
-            runCatching { OrionHistory.briefFor(svc, q) }.getOrDefault("").let { if (it.isBlank()) "" else "\n\n" + it } +
-            OrionFeatureRecall.hintFor(q).let { if (it.isBlank()) "" else "\n\n" + it } +
+            mindBlocks(q) +
             OrionReasoningEffort.promptBlock(svc) +
             OrionPresence.promptBlock(svc) +
             OrionSelfMap.build(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
-            runCatching { OrionFixMemory.recentBlock(svc) }.getOrDefault("").let { if (it.isBlank()) "" else "\n\n" + it } +
             OrionBuildCraft.block(q) +
             runCatching { OrionSelfRefresh.block(svc) }.getOrDefault("") +
             runCatching { OrionRunCompare.priorBlock(svc, q) }.getOrDefault("") +
@@ -1118,6 +1106,32 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
      * web shortcuts, or the multi-step action planner. Web research is available in Command
      * mode when the user actually asks for it.
      */
+    /**
+     * His mind for this request: every store's block, ranked by how much it bears on [q] and fitted to a fixed budget (attention),
+     * plus the one record of what he is doing and owes. Switch off with the orion_mind "brief" flag to send every block whole.
+     */
+    private fun mindBlocks(q: String): String {
+        fun b(name: String, base: Int, f: () -> String) = OrionMindBrief.Block(name, runCatching(f).getOrDefault(""), base)
+        val blocks = listOf(
+            b("self", OrionMindBrief.ALWAYS) { OrionSelfState.promptBlock(svc) },
+            b("features", OrionMindBrief.ALWAYS) { OrionFeatureRecall.hintFor(q) },
+            b("journal", 30) { OrionJournal.promptBlock(svc) },
+            b("temperament", 40) { OrionTemperament.block(svc) },
+            b("appraisal", 40) { OrionAppraisal.promptBlock(svc) },
+            b("relationship", 45) { OrionRelationshipMemory.promptBlock(svc, q) },
+            b("beliefs", 50) { OrionBeliefs.promptBlock(svc) },
+            b("story", 25) { OrionStory.promptBlock(svc) },
+            b("predictions", 20) { OrionPredictions.promptBlock(svc) },
+            b("index", 55) { OrionMemoryIndex.promptBlock(svc, q) },
+            b("bigtask", 60) { OrionBigTask.brief(q, OrionForecast.summary(svc, 3)) },
+            b("reach", 35) { OrionOutsideReach.knownWays(svc, q) },
+            b("history", 70) { OrionHistory.briefFor(svc, q) },
+            b("fixes", 30) { OrionFixMemory.recentBlock(svc) }
+        )
+        val on = svc.getSharedPreferences("orion_mind", android.content.Context.MODE_PRIVATE).getBoolean("brief", true)
+        return OrionMindBrief.render(if (on) OrionMindBrief.fit(blocks, q) else blocks.filter { it.text.isNotBlank() })
+    }
+
     /** Drop conversational context after the user explicitly clears the active chat. */
     fun resetConversationContext() {
         while (chatHist.length() > 0) chatHist.remove(0)
@@ -2153,6 +2167,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
         val lastReply = runCatching {
             if (chatHist.length() > 0) chatHist.getJSONObject(chatHist.length() - 1).optString("content") else ""
         }.getOrDefault("").take(700)
+        runCatching { OrionSelfState.record(svc, command, lastReply) }
         Thread {
             runCatching {
                 Thread.sleep(4_000)
