@@ -201,7 +201,10 @@ internal class OrionProgressTracker {
         return buildString {
             append("\n\nWHERE I AM: round ").append(rounds)
             append(" of ").append(maxRounds)
-            append(", ").append(elapsedMs(now) / 1000).append("s elapsed, ").append(remainingMs(now) / 1000).append("s budget left.")
+            append(", ").append(elapsedMs(now) / 1000).append("s in.")
+            // Not a countdown: a number that only shrinks makes him rush and skip checks. The clock ends a run that stops moving, not one that is working.
+            if (remainingMs(now) < budgetMs / 4) append(" Little room is left before a stall would end this run: make the next step count, or hand the rest over as a follow-up.")
+            else append(" Pace yourself by the work, not the clock: plan the remaining steps, do them properly, verify, and if more is left than fits, finish what is solid and queue the rest as a follow-up instead of rushing.")
             append("\nWHAT CHANGED: ").append(changed).append('.')
             if (tried.isNotBlank()) append("\nALREADY TRIED: ").append(tried).append('.')
             if (blocker.isNotBlank()) append("\nBLOCKER: ").append(blocker.take(160))

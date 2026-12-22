@@ -1325,8 +1325,10 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
 """.trimIndent()
         val finalSystem = safeSystem + "\n\n" + responseQualityPolicy + "\n\n" + nativeToolResultPolicy
         val messages = JSONArray().put(msg("system", finalSystem))
-        val from = 0
-        for (i in from until chatHist.length()) messages.put(chatHist.getJSONObject(i))
+        val histRows = (0 until chatHist.length()).map { chatHist.getJSONObject(it) }
+        val from = OrionRollingWindow.cutIndex(histRows.map { it.optString("role") })
+        if (from > 0) OrionRollingWindow.summaryOf(histRows.subList(0, from)).takeIf { it.isNotBlank() }?.let { messages.put(msg("system", it)) }
+        for (i in from until histRows.size) messages.put(histRows[i])
         // Boss mode: a clearly multi-part request is split into workers by the app; the brain is told to watch and verify.
         val foremanNote = if (background) "" else runCatching { OrionForeman.begin(svc, command) }.getOrDefault("")
         messages.put(msg("user", if (foremanNote.isBlank()) command else command + "\n\n" + foremanNote))

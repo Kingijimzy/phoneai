@@ -50,6 +50,22 @@ internal object OrionHistory {
         return "WHERE I LEFT OFF: ${ago(now - s.at)} I ${one(s.goal, 80)} using ${s.tool} (${if (s.ok) "worked" else "failed"}). For anything earlier, or a situation like this one, call the history tool before guessing."
     }
 
+    /** Pure: how the previous chat ended, as one short brief. [tail] is (role, text) oldest first. Empty when there is nothing worth saying. */
+    fun lastChatBrief(title: String, agoText: String, tail: List<Pair<String, String>>): String {
+        val lastUser = tail.lastOrNull { it.first == "me" }?.second?.let { one(it, 140) } ?: return ""
+        val lastReply = tail.lastOrNull { it.first != "me" }?.second?.let { one(it, 200) }.orEmpty()
+        return buildString {
+            append("THE CHAT BEFORE THIS ONE (").append(agoText).append(if (title.isNotBlank()) ", \"${one(title, 50)}\"" else "").append("): Kingi's last request was \"").append(lastUser).append("\"")
+            if (lastReply.isNotBlank()) append(" and I ended with \"").append(lastReply).append("\"")
+            append(". Carry on from it if he refers to it; do not make him repeat himself. Older chats are searchable with chat_read / discussion_search.")
+        }
+    }
+
+    fun lastChat(c: Context, now: Long = System.currentTimeMillis()): String = runCatching {
+        val (first, rows) = OrionConversationRepository.previousChatTail(c)
+        if (first == null) "" else lastChatBrief(first.title, ago(now - rows.last().timestamp), rows.map { it.role to it.snippet })
+    }.getOrDefault("")
+
     /**
      * What he checks about himself BEFORE he acts, without being told to and without a model: where he left off, what Kingi already
      * corrected on a request like this, what happened last time something similar was done, and the one thing on his mind.
@@ -59,6 +75,7 @@ internal object OrionHistory {
         val q = OrionMemoryIndex.tokens(request)
         val parts = mutableListOf<String>()
         leftOff(c, now).takeIf { it.isNotBlank() }?.let { parts += it }
+        lastChat(c, now).takeIf { it.isNotBlank() }?.let { parts += it }
         if (q.isNotEmpty()) {
             runCatching {
                 OrionLessons.all(c).filter { it.startsWith(OrionCorrectionLearner.PREFIX) && OrionMemoryIndex.tokens(it).intersect(q).isNotEmpty() }.takeLast(2)

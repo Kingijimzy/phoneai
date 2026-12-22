@@ -331,6 +331,22 @@ class OrionConversationRepository private constructor(context: Context) :
         return rows
     }
 
+    /** The last few lines of the most recent chat that is NOT the open one: what a new chat should know about how the previous one ended. Oldest first. */
+    @Synchronized
+    fun previousChatTail(context: Context, limit: Int = 4): Pair<SearchHit?, List<SearchHit>> {
+        migrateLegacy(context)
+        val db = readableDatabase
+        val rows = ArrayList<SearchHit>()
+        val sid = db.rawQuery("SELECT id FROM sessions WHERE is_active=0 ORDER BY updated_at DESC LIMIT 1", null).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            ?: return Pair(null, rows)
+        val sql = "SELECT m.session_id,m.id,m.role,m.created_at,s.title,m.content FROM messages m JOIN sessions s ON s.id=m.session_id WHERE m.session_id=? ORDER BY m.sort_order DESC LIMIT ?"
+        db.rawQuery(sql, arrayOf(sid, limit.coerceIn(1, 8).toString())).use { c ->
+            while (c.moveToNext()) rows += SearchHit(c.getString(0), c.getString(1), c.getString(2), c.getLong(3), c.getString(4), c.getString(5).take(500), "", "")
+        }
+        rows.reverse()
+        return Pair(rows.firstOrNull(), rows)
+    }
+
     /** Record the actual executor result against the active session and objective ID. */
     @Synchronized
     fun recordObjectiveEvidence(context: Context, objectiveId: String, tool: String, outcome: String, summary: String, turnId: String? = null): ObjectiveEvidence? {
