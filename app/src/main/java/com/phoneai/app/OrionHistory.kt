@@ -62,7 +62,7 @@ internal object OrionHistory {
     }
 
     fun lastChat(c: Context, now: Long = System.currentTimeMillis()): String = runCatching {
-        val (first, rows) = OrionConversationRepository.previousChatTail(c)
+        val (first, rows) = ChatHistoryStore.previousChatTail(c)
         if (first == null) "" else lastChatBrief(first.title, ago(now - rows.last().timestamp), rows.map { it.role to it.snippet })
     }.getOrDefault("")
 

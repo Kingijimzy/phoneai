@@ -25,6 +25,7 @@ object ChatHistoryStore {
     fun search(context: Context, query: String, limit: Int = 8): List<OrionConversationRepository.SearchHit> = repo(context).searchHistory(context, query, limit)
 
     @Synchronized
+    fun previousChatTail(context: Context, limit: Int = 4) = repo(context).previousChatTail(context, limit)
     fun recent(context: Context, limit: Int = 8): List<OrionConversationRepository.SearchHit> = repo(context).recentHistory(context, limit)
 
     @Synchronized
