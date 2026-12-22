@@ -76,7 +76,7 @@ object OrionLessons {
     private val lock = Any()
 
     fun learn(c: Context, lesson: String, now: Long = System.currentTimeMillis()) {
-        val clean = lesson.trim().replace(Regex("\\s+"), " ").take(220)
+        val clean = lesson.trim().replace(Regex("\\s+"), " ").take(if (lesson.trimStart().startsWith(OrionCorrectionLearner.PREFIX)) 360 else 220)
         if (clean.isBlank()) return
         runCatching {
             synchronized(lock) {
@@ -117,7 +117,10 @@ object OrionLivingLoop {
      * not filter anything here.
      */
     fun promptBlock(c: Context, request: String = "", maxLessons: Int = 5): String {
-        val lessons = OrionLessons.all(c).takeLast(maxLessons)
+        val everyLesson = OrionLessons.all(c)
+        // What Kingi corrected always stays in view (the last three), ahead of the newest failure rules.
+        val corrections = everyLesson.filter { it.startsWith(OrionCorrectionLearner.PREFIX) }.takeLast(3)
+        val lessons = everyLesson.filterNot { it.startsWith(OrionCorrectionLearner.PREFIX) }.takeLast(maxOf(0, maxLessons - corrections.size)) + corrections
         val broken = OrionSelfModel.degraded(c).take(4)
         val missions = OrionMissions.promptBlock(c)
         val drives = OrionDrives.promptBlock(c)

@@ -2136,6 +2136,14 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 OrionFactStore.tomObserve(svc, o.dimension, o.value, o.confidence, o.evidence, owner = true)
             }
         }
+        // A correction is learned at once, with no model and no wait, because the next message usually arrives before any model pass would finish.
+        runCatching {
+            val rows = (0 until chatHist.length()).map { chatHist.getJSONObject(it) }.filter { it.optString("role") == "user" || it.optString("role") == "assistant" }
+            val curUser = rows.indexOfLast { it.optString("role") == "user" }
+            if (curUser > 1 && rows[curUser - 1].optString("role") == "assistant" && rows[curUser - 2].optString("role") == "user") {
+                OrionCorrectionLearner.lesson(command, rows[curUser - 2].optString("content"), rows[curUser - 1].optString("content"))?.let { OrionLessons.learn(svc, it) }
+            }
+        }
         val turn = ++ownerTurnCounter
         val lastReply = runCatching {
             if (chatHist.length() > 0) chatHist.getJSONObject(chatHist.length() - 1).optString("content") else ""
