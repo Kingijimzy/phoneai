@@ -70,4 +70,13 @@ class OrionGoalUnderstandingTest {
         assertTrue(line.contains("verify"))
         assertFalse(line.contains("connect my GitHub account"))
     }
+
+    @Test fun aTellMeRequestIsAQuestionNotABuildOrder() {
+        val q = OrionGoalUnderstanding.understand("tell me which file version would fit my phone")
+        assertEquals(OrionGoalUnderstanding.Kind.QUESTION, q.kind)
+        assertTrue(q.requestedOutcome.contains("answer the question"))
+        val mixed = OrionGoalUnderstanding.understand("I would like for you create a the Witcher 3 port apk tell me how you would achieve it and which file version would fit")
+        assertEquals(OrionGoalUnderstanding.Kind.TELL_THEN_DO, mixed.kind)
+        assertTrue(mixed.requestedOutcome.startsWith("first tell him"))
+    }
 }
