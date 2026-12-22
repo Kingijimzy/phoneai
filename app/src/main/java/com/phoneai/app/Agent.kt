@@ -1554,6 +1554,11 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             progress.beginIfNew(command, OrionProgressTracker.interactiveBudgetMs)
             while (turn.toolCalls.isNotEmpty() && !stopped && toolRounds < OrionNativeToolDispatcher.maxRoundsPerCommand) {
                 toolRounds++
+                // He asked to be told, and a finished answer is already written: that is the reply; no more tools on top of it.
+                if (toolRounds > 2 && OrionAnswerGate.delivered(command, turn.text)) {
+                    turn = turn.copy(toolCalls = emptyList())
+                    break
+                }
                 transientRetries = 0 // a round that completed proves the route works; the next drop gets a fresh budget
                 progress.round()
                 val verdict = progress.verdict()
