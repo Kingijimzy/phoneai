@@ -15,7 +15,7 @@ class OrionCorrectionLearnerTest {
         )
         assertNotNull(lesson)
         assertTrue(lesson!!.startsWith(OrionCorrectionLearner.PREFIX))
-        assertTrue(lesson.contains("Witcher 3") && lesson.contains("build sheet") && lesson.contains("what is wrong"))
+        assertTrue(lesson.contains("Witcher 3") && lesson.contains("build sheet") && lesson.contains("What is wrong"))
     }
 
     @Test fun ordinaryMessagesAreNotCorrections() {

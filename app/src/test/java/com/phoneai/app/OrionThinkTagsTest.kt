@@ -35,7 +35,7 @@ class OrionThinkTagsTest {
 
 class OrionThoughtsTidyTest {
     @Test fun decisionLinesReadAsWords() {
-        assertEquals("Using · workspace_read {\"path\":\"a\"}", OrionThoughts.tidy("◆ USING: workspace_read {\"path\":\"a\"}"))
+        assertEquals("Using workspace_read · a", OrionThoughts.tidy("◆ USING: workspace_read {\"path\":\"a\"}"))
         assertEquals("plain reasoning line", OrionThoughts.tidy("plain reasoning line"))
     }
 }
