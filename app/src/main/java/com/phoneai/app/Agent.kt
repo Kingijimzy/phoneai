@@ -1813,7 +1813,8 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             if (emptyModel != null) {
                 ui.say("$emptyModel answered with nothing twice, so the model is the problem, not your connection." +
                     (if (toolRounds > 0) " Everything done so far is saved." else "") +
-                    " Turn on Auto-switch and I will move to a working model myself, or pick another model and say continue.")
+                    (if (Prefs.autoSwitch(svc)) " Auto-switch is on but there is no second working model to move to: add another provider key in Settings, or pick a different model, and say continue."
+                        else " Turn on Auto-switch and I will move to a working model myself, or pick another model and say continue."))
                 return
             }
             ui.say("I couldn't reach the AI just now after retrying. " + OrionNetworkWait.explain(OrionNetworkWait.isOnline(svc), e.message) + " (" + OrionChatFlood.cleanError(e.message) + ")" +

@@ -1216,7 +1216,14 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         if (images.isEmpty()) return
         synchronized(imageAnalysisLock) {
             if (running || imageAnalysisRunning) {
-                main.post { mainChatListener?.onMessage("ai", "Orion is already working on another task. Wait for it to finish before analysing these images.") }
+                // Never drop the pictures: hold them and read them the moment the current task ends.
+                main.post { mainChatListener?.onStatus("Pictures queued, reading them next", OrbView.Mode.THINKING) }
+                Thread({
+                    val until = System.currentTimeMillis() + 15 * 60_000L
+                    while ((running || imageAnalysisRunning) && System.currentTimeMillis() < until) runCatching { Thread.sleep(1500) }
+                    if (running || imageAnalysisRunning) main.post { mainChatListener?.onMessage("ai", "I was still busy after 15 minutes, so I did not read those pictures. Send them again when I am free.") }
+                    else analyzeImagesFromMainChat(images, question)
+                }, "Orion-image-queue").start()
                 return
             }
             imageAnalysisRunning = true
@@ -1247,7 +1254,12 @@ class PhoneAiService : AccessibilityService(), AgentUi {
                 val messages = JSONArray()
                     .put(JSONObject().put("role", "system").put("content", visualSystem))
                     .put(JSONObject().put("role", "user").put("content", content))
-                val reply = (OrionCoordinator.run(this, OrionCoordinator.Surface.CHAT, "image analysis: " + question.take(80)) { Nim(this).chat(messages, true, 3000, 0.2).trim() }
+                val reply = (OrionCoordinator.run(this, OrionCoordinator.Surface.CHAT, "image analysis: " + question.take(80)) {
+                    // One quiet retry for a provider blip (503, timeout) before the failure is shown.
+                    try { Nim(this).chat(messages, true, 3000, 0.2).trim() } catch (e: Exception) {
+                        if (Regex("503|50[0-4]|timeout|temporarily|unavailable", RegexOption.IGNORE_CASE).containsMatchIn(e.message.orEmpty())) { Thread.sleep(2500); Nim(this).chat(messages, true, 3000, 0.2).trim() } else throw e
+                    }
+                }
                     ?: "Orion is shut down, so I did not analyse the images.")
                 if (reply.isNotBlank()) runCatching {
                     agent.noteExchange(question + "\n[" + images.size + " picture(s) attached; they were read by the vision model, its reading is your answer below, so you have seen them.]", reply)
