@@ -23,3 +23,12 @@ class OrionCorrectionLearnerTest {
         assertNull(OrionCorrectionLearner.lesson("what is wrong with you", "", "x"))
     }
 }
+
+class OrionHistoryAgoTest {
+    @Test fun agoReadsInHumanUnits() {
+        org.junit.Assert.assertEquals("just now", OrionHistory.ago(20_000))
+        org.junit.Assert.assertEquals("12m ago", OrionHistory.ago(12 * 60_000L))
+        org.junit.Assert.assertEquals("5h ago", OrionHistory.ago(5 * 3_600_000L))
+        org.junit.Assert.assertEquals("3d ago", OrionHistory.ago(3 * 86_400_000L))
+    }
+}

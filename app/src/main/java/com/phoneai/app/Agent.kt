@@ -1099,6 +1099,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
             OrionMemoryIndex.promptBlock(svc, q).let { if (it.isBlank()) "" else "\n\n" + it } +
             OrionBigTask.brief(q, OrionForecast.summary(svc, 3)).let { if (it.isBlank()) "" else "\n\n" + it } +
             runCatching { OrionOutsideReach.knownWays(svc, q) }.getOrDefault("").let { if (it.isBlank()) "" else "\n\n" + it } +
+            runCatching { OrionHistory.leftOff(svc) }.getOrDefault("").let { if (it.isBlank()) "" else "\n\n" + it } +
             OrionReasoningEffort.promptBlock(svc) +
             OrionPresence.promptBlock(svc) +
             OrionSelfMap.build(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
@@ -1409,8 +1410,8 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     .also { r -> if (OrionReflexion.looksFailed(r)) runCatching { OrionFailureNotes.record(svc, name, r) } }
                     .let { r -> r + OrionKilledScript.hint(name, r) }
                     .let { r -> if (OrionReflexion.looksFailed(r) && !OrionKilledScript.wasKilled(name, r)) r + OrionBlockers.hint(name, r) else r }
-                    .let { r -> if (name == "reach" || name == "belief") r else r + runCatching { OrionForecast.observe(svc, name, OrionReflexion.looksFailed(r), OrionFailureNotes.meaningful(r)) }.getOrDefault("") }
-                    .let { r -> if (OrionReflexion.looksFailed(r) && name != "reach" && name != "belief") r + runCatching {
+                    .let { r -> if (name == "reach" || name == "belief" || name == "history") r else r + runCatching { OrionForecast.observe(svc, name, OrionReflexion.looksFailed(r), OrionFailureNotes.meaningful(r)) }.getOrDefault("") }
+                    .let { r -> if (OrionReflexion.looksFailed(r) && name != "reach" && name != "belief" && name != "history") r + runCatching {
                         // Second try: what he already knows about this, from every store, before he repeats the call.
                         val known = OrionMemoryIndex.recall(svc, name + " " + args.toString().take(120) + " " + r.take(160), 3)
                         (if (known.startsWith("nothing related")) "" else "\nBEFORE THE SECOND TRY, what I already know: " + known.replace("\n", " | ").take(420)) + OrionOutsideReach.onFailureHint(name, r)
