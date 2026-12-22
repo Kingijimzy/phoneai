@@ -1100,6 +1100,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
             OrionBigTask.brief(q, OrionForecast.summary(svc, 3)).let { if (it.isBlank()) "" else "\n\n" + it } +
             runCatching { OrionOutsideReach.knownWays(svc, q) }.getOrDefault("").let { if (it.isBlank()) "" else "\n\n" + it } +
             runCatching { OrionHistory.briefFor(svc, q) }.getOrDefault("").let { if (it.isBlank()) "" else "\n\n" + it } +
+            OrionFeatureRecall.hintFor(q).let { if (it.isBlank()) "" else "\n\n" + it } +
             OrionReasoningEffort.promptBlock(svc) +
             OrionPresence.promptBlock(svc) +
             OrionSelfMap.build(svc).let { if (it.isBlank()) "" else "\n\n" + it } +
