@@ -38,7 +38,7 @@ class OrionSmokeTest {
         device.pressHome()
         launch("MainChatActivity")
         assertTrue("the chat screen never appeared", device.wait(Until.hasObject(By.pkg(pkg).depth(0)), 20_000))
-        val input = device.wait(Until.findObject(By.textContains("Ask Orion")), 15_000) ?: device.wait(Until.findObject(By.textContains("Type to Orion")), 3_000)
+        val input = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 15_000) ?: device.wait(Until.findObject(By.textContains("Ask Orion")), 3_000)
         val seen = device.findObjects(By.pkg(device.currentPackageName)).flatMap { listOf(it.text, it.contentDescription) }.filterNotNull().filter { it.isNotBlank() }.distinct().take(40)
         device.takeScreenshot(java.io.File("/sdcard/chat.png"))
         assertTrue("the chat input is not on screen. In front: ${device.currentPackageName}. Visible text: $seen", input != null)
