@@ -231,6 +231,7 @@ jobs:
             adb logcat -c
             adb shell am instrument -w -e debug false com.phoneai.app.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt
             adb logcat -d -s AndroidRuntime:E ActivityManager:I > logcat.txt || true
+            adb pull /sdcard/chat.png chat.png || true
             grep -q "OK (" instrument.txt
       - name: Keep the emulator results
         if: always()
@@ -240,3 +241,4 @@ jobs:
           path: |
             instrument.txt
             logcat.txt
+            chat.png
