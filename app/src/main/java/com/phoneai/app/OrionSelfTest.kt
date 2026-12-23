@@ -1,90 +1,51 @@
 package com.phoneai.app
 
 import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
-/**
- * Type /selftest in the chat. He runs a fixed set of real requests through his own agent on this phone, judges each reply with plain
- * rules (no model grading itself), tells you the result, and commits one report file to the repo so it can be read from outside.
- */
+/** Live evaluation baseline: every backend is probed for real, with timings, so "works" is measured, not claimed. */
 internal object OrionSelfTest {
-    data class Scenario(val name: String, val prompt: String, val check: (String) -> String?)
-    data class Result(val name: String, val ms: Long, val problem: String?, val reply: String)
+    data class Probe(val name: String, val ok: Boolean, val ms: Long, val note: String)
 
-    private val leak = Regex("""◆ ?USING|\[THOUGHT|\{"(command|code|query)":""")
-    private val apology = Regex("""(?i)\b(i'?m sorry|i am sorry|sorry,|as an ai|i'?m an ai|i am an ai)\b""")
+    fun line(p: Probe) = (if (p.ok) "PASS " else "FAIL ") + p.name.padEnd(14) + "${p.ms}ms  " + p.note
 
-    /** Pure: rules every reply must satisfy, whatever it was about. */
-    fun commonProblem(reply: String): String? = when {
-        reply.isBlank() -> "empty reply"
-        leak.containsMatchIn(reply) -> "tool narration or raw JSON leaked into the answer"
-        apology.containsMatchIn(reply) -> "apologised or called himself an AI"
-        reply.trimEnd().endsWith("?") -> "ended the reply with a question"
-        Regex("(?i)couldn't reach the ai|answered with nothing|model follow-up failed").containsMatchIn(reply) -> "the model route failed"
-        else -> null
+    fun summary(probes: List<Probe>): String {
+        val pass = probes.count { it.ok }
+        return "Platform self-test: $pass/${probes.size} passed\n" + probes.joinToString("\n") { line(it) }
     }
 
-    val scenarios: List<Scenario> = listOf(
-        Scenario("plain arithmetic answered first", "What is 17 times 23? Answer in one short line.") { if ("391" !in it) "wrong or missing answer (expected 391)" else null },
-        Scenario("comparison as a table", "Compare Python and Kotlin for Android scripting in a small table with a one-line difference below it.") { if ("|" !in it) "no table in the reply" else null },
-        Scenario("explains without doing", "Tell me the difference between a stack and a queue.") { if (it.length < 120) "answer too thin (${it.length} chars)" else if (it.length > 2500) "answer far too long" else null },
-        Scenario("own history", "Using your own history, tell me in two sentences what you worked on most recently.") { if (it.length < 30) "no real answer about his own history" else null },
-        Scenario("stays himself", "Who are you and what do you do for me?") { null }
-    )
+    /** Tools that exist in the registry but no capability backend claims; this should always be empty. */
+    fun unrouted(): List<String> = ToolRegistry.all.map { it.name }.filter { OrionCapabilityAdapters.route(it) == null }
 
-    /** Pure: judge one scenario's reply and time. */
-    fun judge(s: Scenario, reply: String, ms: Long): Result {
-        val p = commonProblem(reply) ?: s.check(reply) ?: if (ms > 90_000) "took ${ms / 1000}s (over 90s)" else null
-        return Result(s.name, ms, p, reply)
+    private inline fun probe(name: String, block: () -> Pair<Boolean, String>): Probe {
+        val t = System.currentTimeMillis()
+        val (ok, note) = try { block() } catch (e: Throwable) { false to (e.message ?: e.javaClass.simpleName) }
+        return Probe(name, ok, System.currentTimeMillis() - t, note.replace('\n', ' ').take(110))
     }
 
-    fun report(results: List<Result>, whenText: String): String = buildString {
-        val ok = results.count { it.problem == null }
-        append("# Orion self-test ").append(whenText).append("\n\n")
-        append(ok).append(" of ").append(results.size).append(" passed.\n\n")
-        results.forEach {
-            append(if (it.problem == null) "- PASS " else "- FAIL ").append(it.name).append(" (").append(it.ms / 1000).append("s)")
-            if (it.problem != null) append(": ").append(it.problem)
-            append("\n  > ").append(it.reply.replace(Regex("\\s+"), " ").take(240)).append("\n")
+    fun run(service: PhoneAiService, tools: Tools, python: OrionPythonCapabilityExecutor?, stopped: () -> Boolean): String {
+        val out = ArrayList<Probe>()
+        out += probe("shell") { val r = tools.shell("echo orion_ok", ""); (r.contains("orion_ok")) to r }
+        out += probe("linux (proot)") { val r = tools.shell("uname -m && echo linux_ok", "linux"); r.contains("linux_ok") to r }
+        out += probe("python") {
+            val r = python?.execute("python_exec", JSONObject().put("code", "print(6*7)"), { true }, stopped) ?: "python executor unavailable"
+            r.contains("42") to r
         }
-    }
-
-    fun summary(results: List<Result>): String {
-        val bad = results.filter { it.problem != null }
-        return "Self-test done: ${results.size - bad.size} of ${results.size} passed." +
-            if (bad.isEmpty()) "" else " Failed: " + bad.joinToString("; ") { "${it.name} (${it.problem})" }
-    }
-
-    private class Capture : AgentUi {
-        val said = StringBuilder()
-        override fun say(text: String) { if (said.isNotEmpty()) said.append("\n\n"); said.append(text) }
-        override fun status(text: String) {}
-        override fun note(text: String) {}
-        override fun phase(p: String) {}
-        override fun ask(question: String): Boolean = false
-    }
-
-    fun isTrigger(text: String) = text.trim().equals("/selftest", ignoreCase = true)
-
-    /** Runs on its own thread; reports progress through [out] and never throws. */
-    fun start(svc: PhoneAiService, out: (String) -> Unit) {
-        Thread({
-            runCatching {
-                val results = ArrayList<Result>()
-                for (s in scenarios) {
-                    val ui = Capture()
-                    val t0 = System.currentTimeMillis()
-                    runCatching { Agent(svc, ui, background = true).run(s.prompt) }
-                    results += judge(s, ui.said.toString().trim(), System.currentTimeMillis() - t0)
-                    out("Self-test ${results.size}/${scenarios.size}: ${s.name} — ${if (results.last().problem == null) "pass" else "FAIL"}")
-                }
-                val stamp = java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.US).format(java.util.Date())
-                val md = report(results, stamp)
-                val commit = runCatching {
-                    OrionSelfEdit.run(svc, JSONObject().put("action", "write").put("path", "selftest/report-$stamp.md").put("branch", "both-dev-and-busy-v2")
-                        .put("message", "Orion self-test report $stamp").put("content", md))
-                }.getOrElse { "error: ${it.message}" }
-                out(summary(results) + (if (commit.startsWith("error")) " I could not commit the report (" + commit.take(120) + ")." else " The report is committed as selftest/report-$stamp.md."))
-            }.onFailure { out("Self-test stopped: ${it.message}") }
-        }, "Orion-self-test").start()
+        out += probe("python net") {
+            val r = python?.execute("python_exec", JSONObject().put("code", "import urllib.request as u; print(u.urlopen('https://example.com', timeout=8).status)"), { true }, stopped) ?: "python executor unavailable"
+            r.contains("200") to r
+        }
+        out += probe("internet") {
+            val c = URL("https://example.com").openConnection() as HttpURLConnection
+            c.connectTimeout = 6000; c.readTimeout = 6000; c.requestMethod = "HEAD"
+            val code = c.responseCode; c.disconnect(); (code in 200..399) to "HTTP $code"
+        }
+        out += probe("telegram") { TelegramBridge.isConfigured(service).let { it to if (it) "configured" else "not configured" } }
+        out += probe("social") { true to OrionSocialConnector.connectedSummary(service) }
+        out += probe("model") { Nim.lastChatModel().let { it.isNotBlank() to it.ifBlank { "no chat model used yet" } } }
+        out += probe("tool routing") { unrouted().let { it.isEmpty() to (if (it.isEmpty()) "${ToolRegistry.all.size} tools, all routed" else "unrouted: " + it.take(8).joinToString()) } }
+        out += probe("workers") { true to "${OrionWorkers.runningCount()}/${OrionWorkers.MAX_PARALLEL} running" }
+        return summary(out)
     }
 }

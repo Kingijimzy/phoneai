@@ -2038,9 +2038,9 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
     internal fun currentTaskCommand(): String = currentTask
 
     fun run(inputCommand: String) {
-        if (!background && OrionSelfTest.isTrigger(inputCommand)) {
-            ui.say("Starting the self-test: ${OrionSelfTest.scenarios.size} real requests, one after another. Please do not type until it reports.")
-            OrionSelfTest.start(svc) { ui.say(it) }
+        if (!background && OrionFieldTest.isTrigger(inputCommand)) {
+            ui.say("Starting the self-test: ${OrionFieldTest.scenarios.size} real requests, one after another. Please do not type until it reports.")
+            OrionFieldTest.start(svc) { ui.say(it) }
             return
         }
         if (background) { runInner(inputCommand); return }
