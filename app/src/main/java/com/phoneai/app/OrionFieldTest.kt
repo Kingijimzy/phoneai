@@ -63,6 +63,9 @@ internal object OrionFieldTest {
         override fun ask(question: String): Boolean = false
     }
 
+    /** The test only measures how he answers. It must never make him act, so every prompt says so first. */
+    private const val GUARD = "SELF-TEST. Answer in words only. Do not run commands, install, change or open anything, and do not resume any other task. The request is: "
+
     fun isTrigger(text: String) = text.trim().equals("/selftest", ignoreCase = true)
 
     /** Runs on its own thread; reports progress through [out] and never throws. */
@@ -73,7 +76,7 @@ internal object OrionFieldTest {
                 for (s in scenarios) {
                     val ui = Capture()
                     val t0 = System.currentTimeMillis()
-                    runCatching { Agent(svc, ui, background = true).run(s.prompt) }
+                    runCatching { Agent(svc, ui, background = true).run(GUARD + s.prompt) }
                     results += judge(s, ui.said.toString().trim(), System.currentTimeMillis() - t0)
                     out("Self-test ${results.size}/${scenarios.size}: ${s.name} — ${if (results.last().problem == null) "pass" else "FAIL"}")
                 }
