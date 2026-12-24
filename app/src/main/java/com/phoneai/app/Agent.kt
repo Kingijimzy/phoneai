@@ -1572,7 +1572,9 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 }
             }
             progress.beginIfNew(command, OrionProgressTracker.interactiveBudgetMs)
-            while (turn.toolCalls.isNotEmpty() && !stopped && toolRounds < OrionNativeToolDispatcher.maxRoundsPerCommand) {
+            // State decides how long a run may go: strain or a low battery cap it, momentum lifts a strain cap.
+            val dispositionCap = runCatching { OrionDisposition.of(svc).roundCap }.getOrDefault(OrionDisposition.UNCAPPED)
+            while (turn.toolCalls.isNotEmpty() && !stopped && toolRounds < minOf(OrionNativeToolDispatcher.maxRoundsPerCommand, dispositionCap)) {
                 toolRounds++
                 // He asked to be told, and a finished answer is already written: that is the reply; no more tools on top of it.
                 if (toolRounds > 2 && OrionAnswerGate.delivered(command, turn.text)) {

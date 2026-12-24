@@ -56,11 +56,13 @@ internal class OrionProactiveWorker(
         // Hourly memory compaction runs regardless of the proactive gate: it only rewrites Orion's own summary.
         runCatching { OrionMemoryCompactor.maybeRun(applicationContext) }
         runCatching { OrionConsolidation.run(applicationContext) }
-        val living = if (gate.open) runCatching { OrionLivingLoop.tick(applicationContext) }.getOrDefault("") else ""
-        val inner = if (gate.open) runCatching { OrionInnerLife.tick(applicationContext) }.getOrDefault("") else ""
+        // Quiet hours and a tired owner close the door on unprompted starts, decided here in code.
+        val awake = gate.open && !runCatching { OrionDisposition.of(applicationContext).quiet }.getOrDefault(false)
+        val living = if (awake) runCatching { OrionLivingLoop.tick(applicationContext) }.getOrDefault("") else ""
+        val inner = if (awake) runCatching { OrionInnerLife.tick(applicationContext) }.getOrDefault("") else ""
         // Without a prompt: finish one loop Orion already owes Kingi, from a day ago or past due.
         // Bounded to one per tick by OrionResumeTick; it records a journal entry and notifies.
-        val resumed = if (gate.open) runCatching { OrionResumeTick.run(applicationContext) }.getOrDefault("") else ""
+        val resumed = if (awake) runCatching { OrionResumeTick.run(applicationContext) }.getOrDefault("") else ""
 
         return runCatching {
             if (!OrionMasterControl.isEnabled(applicationContext)) return@runCatching Result.success()
