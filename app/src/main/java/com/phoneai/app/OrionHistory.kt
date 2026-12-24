@@ -74,6 +74,7 @@ internal object OrionHistory {
     fun briefFor(c: Context, request: String, now: Long = System.currentTimeMillis()): String {
         val q = OrionMemoryIndex.tokens(request)
         val parts = mutableListOf<String>()
+        if (OrionIntentShift.classify(request) == OrionIntentShift.Shift.ASKS_DONE) parts += lookup(c, "", 8, now)
         leftOff(c, now).takeIf { it.isNotBlank() }?.let { parts += it }
         lastChat(c, now).takeIf { it.isNotBlank() }?.let { parts += it }
         if (q.isNotEmpty()) {

@@ -20,7 +20,8 @@ internal object OrionFeatureRecall {
         if (manyParts && heavy.containsMatchIn(r)) tips += "this has independent parts: hand the long or parallel ones to spawn_worker and keep the thread yourself, then read them with worker_result"
         if (past.containsMatchIn(r)) tips += "he is pointing at the past: call history / chat_read / discussion_search before answering, do not guess"
         if (learn.containsMatchIn(r)) tips += "this is a standing preference: record it with belief so it holds in every chat"
-        if (tips.isEmpty()) return ""
-        return "ABILITIES THAT FIT THIS: " + tips.joinToString("; ") + "."
+        val shift = OrionIntentShift.hint(r)
+        if (tips.isEmpty()) return shift
+        return (if (shift.isNotBlank()) shift + "\n" else "") + "ABILITIES THAT FIT THIS: " + tips.joinToString("; ") + "."
     }
 }
