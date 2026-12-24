@@ -10,6 +10,7 @@ import org.json.JSONArray
 internal object OrionSelfState {
     private const val PREFS = "orion_self_state"
     const val MAX_LOOPS = 6
+    const val SOURCE = "unfinished"
     private const val LOOP_LIFE_MS = 3 * 86_400_000L
 
     data class Loop(val text: String, val at: Long)
@@ -42,8 +43,14 @@ internal object OrionSelfState {
 
     fun record(c: Context, request: String, reply: String, now: Long = System.currentTimeMillis()) {
         runCatching {
+            val before = loops(c)
+            val after = fold(before, request, reply, now)
+            // Connected to the machinery that already acts on its own: what he leaves unfinished becomes a loop the resume tick can finish,
+            // and what he then finishes is closed there too, so nothing is picked up twice.
+            after.filter { n -> before.none { it.text == n.text } }.forEach { runCatching { OrionOpenLoops.add(c, it.text, SOURCE, now + 6 * 3_600_000L) } }
+            before.filter { o -> after.none { it.text == o.text } }.forEach { runCatching { OrionOpenLoops.closeFor(c, SOURCE, it.text) } }
             val a = JSONArray()
-            fold(loops(c), request, reply, now).forEach { a.put(org.json.JSONObject().put("t", it.text).put("at", it.at)) }
+            after.forEach { a.put(org.json.JSONObject().put("t", it.text).put("at", it.at)) }
             sp(c).edit().putString("loops", a.toString()).putString("goal", one(request, 140)).putString("did", one(reply, 160)).putLong("at", now).apply()
         }
     }

@@ -153,6 +153,9 @@ internal object OrionOpenLoops {
         save(c, loops.map { if (it.id == id) it.copy(status = if (failed) "failed" else "done") else it })
     }
 
+    /** Closes the loop that [add] made for this source and objective, if it is still open. */
+    fun closeFor(c: Context, source: String, objective: String) = complete(c, idFor(source, objective.trim().take(400)))
+
     fun pending(c: Context): List<Loop> = load(c).filter { it.status == "open" || it.status == "claimed" }
 
     private const val DAY_MS = 24L * 60 * 60 * 1000
