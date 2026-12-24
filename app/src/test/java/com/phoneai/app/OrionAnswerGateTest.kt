@@ -20,3 +20,12 @@ class OrionAnswerGateTest {
         assertFalse(OrionAnswerGate.delivered("tell me which version", "Short."))
     }
 }
+
+class OrionTellDetectorTest {
+    @org.junit.Test fun plainWordingsOfAskingToBeToldAreRecognised() {
+        listOf("Just tell what the issues", "what the issues are", "what happened to the build", "what's going on with it").forEach {
+            org.junit.Assert.assertTrue(it, OrionRoundPacer.asksToBeTold(it))
+        }
+        org.junit.Assert.assertFalse(OrionRoundPacer.asksToBeTold("build me a currency converter"))
+    }
+}

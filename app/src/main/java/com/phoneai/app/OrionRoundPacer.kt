@@ -23,7 +23,7 @@ internal object OrionRoundPacer {
         return "\nPACE (evidence, your call): $facts. $ask Do not start a new side problem."
     }
 
-    private val asksToBeTold = Regex("""(?i)\b(tell me|explain|what(?:'s| is| are| was| were)? the (?:difference|best|right)|how (?:would|do|does|can|should) (?:you|i|we|it)|which (?:one|version|file|option|is)|compare|why (?:is|are|did|does|do)|walk me through)\b""")
+    private val asksToBeTold = Regex("""(?i)\b(tell me|explain|what(?:'s| is| are| was| were)? the (?:difference|best|right)|how (?:would|do|does|can|should) (?:you|i|we|it)|which (?:one|version|file|option|is)|compare|why (?:is|are|did|does|do)|walk me through|just tell|tell us|what(?:'s| is| are)? (?:the )?(?:issue|problem|error|cause|reason|wrong)s?|what (?:happened|went wrong)|what(?:'s| is) going on)\b""")
 
     /**
      * When he asked to be TOLD something, the telling is the deliverable and comes first: after a few tool rounds the answer is
