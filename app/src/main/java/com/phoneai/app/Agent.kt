@@ -1112,11 +1112,17 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
      */
     private fun mindBlocks(q: String): String {
         fun b(name: String, base: Int, f: () -> String) = OrionMindBrief.Block(name, runCatching(f).getOrDefault(""), base)
+        // Whether this is the project already in progress is decided here in code; a NEW scope removes the old project's notes.
+        val open = runCatching { OrionProjectScope.openWork(svc, unfinishedTask) }.getOrDefault(emptyList())
+        val scope = runCatching { OrionProjectScope.decide(q, open) }.getOrDefault(OrionProjectScope.Scope.NONE)
+        val hide = OrionProjectScope.hidesOldProject(scope)
+        fun old(name: String, base: Int, f: () -> String) = if (hide) OrionMindBrief.Block(name, "", base) else b(name, base, f)
         val blocks = listOf(
+            b("scope", OrionMindBrief.ALWAYS) { OrionProjectScope.block(scope, open) },
             b("mindstate", OrionMindBrief.ALWAYS) { OrionMindState.promptBlock(svc) },
-            b("self", OrionMindBrief.ALWAYS) { OrionSelfState.promptBlock(svc) },
+            old("self", OrionMindBrief.ALWAYS) { OrionSelfState.promptBlock(svc) },
             b("features", OrionMindBrief.ALWAYS) { OrionFeatureRecall.hintFor(q) },
-            b("journal", 30) { OrionJournal.promptBlock(svc) },
+            old("journal", 30) { OrionJournal.promptBlock(svc) },
             b("temperament", 40) { OrionTemperament.block(svc) },
             b("appraisal", 40) { OrionAppraisal.promptBlock(svc) },
             b("relationship", 45) { OrionRelationshipMemory.promptBlock(svc, q) },
@@ -1124,10 +1130,10 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
             b("story", 25) { OrionStory.promptBlock(svc) },
             b("predictions", 20) { OrionPredictions.promptBlock(svc) },
             b("index", 55) { OrionMemoryIndex.promptBlock(svc, q) },
-            b("bigtask", 60) { OrionBigTask.brief(q, OrionForecast.summary(svc, 3)) },
+            old("bigtask", 60) { OrionBigTask.brief(q, OrionForecast.summary(svc, 3)) },
             b("reach", 35) { OrionOutsideReach.knownWays(svc, q) },
             b("history", 70) { OrionHistory.briefFor(svc, q) },
-            b("fixes", 30) { OrionFixMemory.recentBlock(svc) }
+            old("fixes", 30) { OrionFixMemory.recentBlock(svc) }
         )
         val on = svc.getSharedPreferences("orion_mind", android.content.Context.MODE_PRIVATE).getBoolean("brief", true)
         return OrionMindBrief.render(if (on) OrionMindBrief.fit(blocks, q) else blocks.filter { it.text.isNotBlank() })
