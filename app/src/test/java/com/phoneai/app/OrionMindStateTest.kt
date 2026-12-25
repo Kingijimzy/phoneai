@@ -118,4 +118,21 @@ class OrionMindStateTest {
         OrionMindState.onToolOutcome("belief_form", false)
         assertFalse(OrionMindState.reviewDue())
     }
+
+    @Test fun lowStoragePausesHeavyWorkAndSaysHowMuchIsLeft() {
+        val tight = OrionMindState.Body(90, true, 0, 0L, 1.2)
+        assertTrue(OrionMindState.lowStorage(tight))
+        val why = OrionMindState.blockReason("termux_command", tight)
+        assertNotNull(why); assertTrue(why!!.contains("1.2 GB"))
+        assertNull(OrionMindState.blockReason("read_file", tight))
+        assertFalse(OrionMindState.lowStorage(OrionMindState.Body(90, true, 0, 0L, 30.0)))
+        assertFalse(OrionMindState.lowStorage(OrionMindState.Body(90, true, 0, 0L, null)))
+    }
+
+    @Test fun theDigestIsBuiltFromWhatActuallyRan() {
+        assertEquals("", OrionMindState.digest("x", 6))
+        OrionMindState.onToolOutcome("termux_command", false); OrionMindState.onToolOutcome("termux_command", true); OrionMindState.onToolOutcome("write_file", false)
+        val d = OrionMindState.digest("create our own port", 6)
+        assertTrue(d.contains("Round 6")); assertTrue(d.contains("2 of 3")); assertTrue(d.contains("termux_command x2")); assertTrue(d.contains("create our own port"))
+    }
 }

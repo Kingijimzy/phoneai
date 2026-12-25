@@ -75,6 +75,8 @@ class PhoneAiService : AccessibilityService(), AgentUi {
     private val worker = Executors.newSingleThreadExecutor()
     /** Light, separate lane for window-change bookkeeping so it never queues behind long agent work or the UI. */
     private val eventWorker = Executors.newSingleThreadExecutor()
+    fun entityChatOpen(): Boolean = mainChatActive
+    fun entityWorking(): Boolean = running
     private val windowWorkQueued = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile private var lastWindowPackage: String? = null
     private val shotExec = Executors.newSingleThreadExecutor()
@@ -2616,10 +2618,17 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         }.apply { isDaemon = true }.start()
     }
 
+    /** Speech he starts himself follows his read of the moment; replies to the owner never come through here. */
+    private fun volunteerSpeechOk(): Boolean = runCatching {
+        val st = OrionEntityEngine.stanceOf(OrionEntityEngine.percept(this), OrionMindState.current(this))
+        // While he works for the owner the chat is open and he is "working": short spoken progress is still wanted then.
+        st.mayVolunteerSpeech || st.situation == OrionEntityEngine.Situation.ME_WORKING && Prefs.voice(this)
+    }.getOrDefault(true)
+
     override fun progress(text: String) {
         status(text)
         // One short acknowledgement per owner turn; detailed progress stays in the activity feed.
-        if (Prefs.voice(this) && !voice.isSpeaking()) {
+        if (Prefs.voice(this) && !voice.isSpeaking() && volunteerSpeechOk()) {
             OrionVoiceOutputPolicy.progressCue(text)?.let { voice.speak(it) }
         }
     }
@@ -2627,7 +2636,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
     override fun narrate(text: String) {
         status(text)
         // Companion presence: say what I am doing, briefly, without talking over myself.
-        if (Prefs.voice(this) && !voice.isSpeaking() && !listening) voice.speak(text)
+        if (Prefs.voice(this) && !voice.isSpeaking() && !listening && volunteerSpeechOk()) voice.speak(text)
     }
 
     override fun status(text: String) {

@@ -1119,6 +1119,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         fun old(name: String, base: Int, f: () -> String) = if (hide) OrionMindBrief.Block(name, "", base) else b(name, base, f)
         val blocks = listOf(
             b("scope", OrionMindBrief.ALWAYS) { OrionProjectScope.block(scope, open) },
+            b("entity", OrionMindBrief.ALWAYS) { OrionEntityEngine.promptBlock(svc) },
             b("mindstate", OrionMindBrief.ALWAYS) { OrionMindState.promptBlock(svc) },
             old("self", OrionMindBrief.ALWAYS) { OrionSelfState.promptBlock(svc) },
             b("features", OrionMindBrief.ALWAYS) { OrionFeatureRecall.hintFor(q) },
@@ -1206,6 +1207,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
     private fun recordOwnerTurn(command: String, source: String) {
         OrionVoiceOutputPolicy.beginTask()
         if (command.trimStart().startsWith("[ORION")) return
+        runCatching { OrionEntityEngine.hear(svc, command) }
         svc.getSharedPreferences("phoneai", android.content.Context.MODE_PRIVATE).edit()
             .putLong("owner_last_active", System.currentTimeMillis()).apply()
         indexMemoryObservation(command, source)
@@ -1594,6 +1596,10 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             while (turn.toolCalls.isNotEmpty() && !stopped && toolRounds < minOf(OrionNativeToolDispatcher.maxRoundsPerCommand, dispositionCap, mindCap)) {
                 toolRounds++
                 OrionMindState.onRound(toolRounds)
+                if (toolRounds % 6 == 0) runCatching {
+                    // Every few rounds he tells you, from what actually ran, where he is: you should never have to guess what he is doing.
+                    OrionMindState.digest(OrionObjectiveLedger.load(svc).objective, toolRounds).takeIf { it.isNotBlank() }?.let { ui.note(it) }
+                }
                 // He asked to be told, and a finished answer is already written: that is the reply; no more tools on top of it.
                 if (toolRounds > 2 && OrionAnswerGate.delivered(command, turn.text)) {
                     turn = turn.copy(toolCalls = emptyList())

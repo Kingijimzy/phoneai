@@ -6,6 +6,8 @@ import android.app.Application
 class OrionApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        // First thing: a mind that was lost with the app's data comes back from its backup before anything reads it.
+        runCatching { OrionMindBackup.restoreIfEmpty(this) }
         runCatching { OrionVisibility.install(this) }
         runCatching { Prefs.loadCustomProviders(this) }
         // Initialize Shizuku binder listeners early; the optional UserService binds only after permission.

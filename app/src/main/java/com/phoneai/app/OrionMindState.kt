@@ -20,7 +20,7 @@ internal object OrionMindState {
 
     enum class Drive { SAFETY, COMMITMENTS, SELF_HEAL, MAINTENANCE, CURIOSITY }
 
-    data class Body(val batteryPercent: Int?, val charging: Boolean, val thermal: Int, val idleMs: Long)
+    data class Body(val batteryPercent: Int?, val charging: Boolean, val thermal: Int, val idleMs: Long, val freeGb: Double? = null)
 
     data class Snapshot(
         val energy: Double, val strain: Double, val valence: Double, val arousal: Double, val confidence: Double,
@@ -50,8 +50,12 @@ internal object OrionMindState {
     /** A strained run gets [STRAIN_CAP] rounds, then it checkpoints and reports. Otherwise no cap from strain. */
     fun roundCapFor(strained: Boolean): Int = if (strained) STRAIN_CAP else Int.MAX_VALUE
 
+    const val LOW_STORAGE_GB = 2.0
+
+    fun lowStorage(body: Body): Boolean = body.freeGb != null && body.freeGb < LOW_STORAGE_GB
+
     fun heavyPausedFor(body: Body): Boolean =
-        (body.batteryPercent != null && body.batteryPercent <= 15 && !body.charging) || body.thermal >= THERMAL_SEVERE
+        (body.batteryPercent != null && body.batteryPercent <= 15 && !body.charging) || body.thermal >= THERMAL_SEVERE || lowStorage(body)
 
     private val HEAVY = listOf("termux_command", "spawn_worker", "shell", "dev_shell", "build", "install", "download", "clone", "render")
     fun isHeavy(tool: String): Boolean = HEAVY.any { tool == it || tool.contains(it) }
@@ -146,7 +150,12 @@ internal object OrionMindState {
             blockedAt.remove(tool); strikes.remove(tool)
         }
         if (body != null && heavyPausedFor(body) && isHeavy(tool)) {
-            return "PAUSED BY STATE: the phone is ${if (body.thermal >= THERMAL_SEVERE) "too hot" else "at ${body.batteryPercent}% battery"}, so heavy work like $tool waits. Light steps and answers are still fine."
+            val why = when {
+                lowStorage(body) -> "down to ${"%.1f".format(body.freeGb)} GB of free space"
+                body.thermal >= THERMAL_SEVERE -> "too hot"
+                else -> "at ${body.batteryPercent}% battery"
+            }
+            return "PAUSED BY STATE: the phone is $why, so heavy work like $tool waits. Light steps and answers are still fine."
         }
         null
     }
@@ -173,7 +182,19 @@ internal object OrionMindState {
 
     /** What the code actually saw run, newest last: "tool:ok" or "tool:failed". A claim of work can be checked against this. */
     fun receiptLines(): List<String> = synchronized(lock) { receipts.toList().takeLast(8).map { it.first + ":" + if (it.second) "ok" else "failed" } }
+    /** A plain account of what actually ran, built from receipts and not from anyone's memory of it. */
+    fun digest(objective: String, rounds: Int): String = synchronized(lock) {
+        val recent = receipts.toList()
+        if (recent.isEmpty()) return@synchronized ""
+        val ok = recent.count { it.second }
+        val by = recent.groupingBy { it.first }.eachCount().entries.sortedByDescending { it.value }.take(4).joinToString(", ") { "${it.key} x${it.value}" }
+        "Round $rounds: $ok of ${recent.size} recent steps worked (${recent.size - ok} failed) - $by." +
+            (if (objective.isBlank()) "" else " Still working toward: \"${objective.take(110)}\".")
+    }
+
     fun hasReceipt(tool: String): Boolean = synchronized(lock) { receipts.any { it.first == tool && it.second } }
+
+    @Volatile var storageGb: Double? = null
 
     fun json(s: Snapshot, tier: Int = 1): JSONObject {
         fun r(d: Double) = Math.round(d * 100) / 100.0
@@ -181,7 +202,7 @@ internal object OrionMindState {
             .put("arousal", r(s.arousal)).put("confidence", r(s.confidence)).put("failure_streak", s.failureStreak)
             .put("recent_failure_rate_pct", s.recentFailureRate).put("round", s.rounds).put("max_rounds", s.maxRounds)
             .put("blocked_tools", org.json.JSONArray(s.blocked)).put("drive", s.drive.name.lowercase())
-            .put("memory_review_due", reviewDue()).put("heavy_work_paused", s.heavyPaused).put("recent_receipts", org.json.JSONArray(receiptLines())).put("strained", s.strained).put("suggested_effort", effortFor(tier, s.strained))
+            .put("memory_review_due", reviewDue()).put("storage_free_gb", storageGb?.let { Math.round(it * 10) / 10.0 } ?: JSONObject.NULL).put("heavy_work_paused", s.heavyPaused).put("recent_receipts", org.json.JSONArray(receiptLines())).put("strained", s.strained).put("suggested_effort", effortFor(tier, s.strained))
     }
 
     // ---- gathering (device) ----
@@ -195,13 +216,16 @@ internal object OrionMindState {
                 (c.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).currentThermalStatus else 0
         }.getOrDefault(0)
         val idle = if (lastToolAt == 0L) 0L else now - lastToolAt
-        return Body(pct, charging, thermal, idle)
+        val free = runCatching { android.os.StatFs(android.os.Environment.getDataDirectory().path).availableBytes / 1e9 }.getOrNull()
+        return Body(pct, charging, thermal, idle, free)
     }
 
     fun current(c: Context, tier: Int = 1, now: Long = System.currentTimeMillis()): Snapshot {
         attach(c)
         val due = runCatching { OrionOpenLoops.due(c, now).size }.getOrDefault(0)
-        val snap = snapshot(body(c, now), due, maintenanceDue = false, now = now)
+        val b = body(c, now)
+        storageGb = b.freeGb
+        val snap = snapshot(b, due, maintenanceDue = false, now = now)
         save(c, snap)
         return snap
     }

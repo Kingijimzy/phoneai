@@ -56,6 +56,7 @@ internal class OrionProactiveWorker(
         // Hourly memory compaction runs regardless of the proactive gate: it only rewrites Orion's own summary.
         runCatching { OrionMemoryCompactor.maybeRun(applicationContext) }
         runCatching { OrionConsolidation.run(applicationContext) }
+        runCatching { OrionMindBackup.backupIfDue(applicationContext) }
         // Quiet hours and a tired owner close the door on unprompted starts, decided here in code.
         val awake = gate.open && mindAllows(applicationContext) && !runCatching { OrionDisposition.of(applicationContext).quiet }.getOrDefault(false)
         val living = if (awake) runCatching { OrionLivingLoop.tick(applicationContext) }.getOrDefault("") else ""
@@ -84,10 +85,10 @@ internal class OrionProactiveWorker(
     private fun mindAllows(c: android.content.Context): Boolean = runCatching {
         val now = System.currentTimeMillis()
         val snap = OrionMindState.current(c, now = now)
+        val st = OrionEntityEngine.stanceOf(OrionEntityEngine.percept(c, now), snap)
         val typing = runCatching { OrionConversationRepository.get(c).ownerMessagesSince(now - 25_000L, 1).isNotEmpty() }.getOrDefault(false)
-        val mode = (c.getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager)?.mode
-        val inCall = mode == android.media.AudioManager.MODE_IN_CALL || mode == android.media.AudioManager.MODE_IN_COMMUNICATION
-        OrionMindState.mayInitiate(typing, inCall, OrionMindState.fullscreenNow(), now - OrionMindState.lastInitiativeAt(c), snap.drive, snap.energy)
+        // The stance says whether he reaches out at all; the mind state keeps drives, cooldown and body in order.
+        st.initiative != "none" && OrionMindState.mayInitiate(typing, st.situation == OrionEntityEngine.Situation.OCCUPIED, false, now - OrionMindState.lastInitiativeAt(c), snap.drive, snap.energy)
     }.getOrDefault(true)
 }
 
