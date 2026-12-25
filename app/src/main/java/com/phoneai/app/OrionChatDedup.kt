@@ -45,6 +45,19 @@ internal object OrionChatDedup {
     }
 
     /**
+     * A model asked to carry on tends to say its earlier paragraphs again, so one run shows them again and again. Paragraphs of [text]
+     * that already appear (same words, 25+ characters) in what Orion already said since the owner's last message are dropped; short lines
+     * such as "Done." are never touched. Returns the text unchanged when nothing repeats.
+     */
+    fun withoutRepeats(earlier: List<String>, text: String): String {
+        if (earlier.isEmpty() || text.length < 25) return text
+        val seen = earlier.flatMap { it.split(Regex("\\n\\s*\\n")) }.map { norm(it) }.filter { it.length >= 25 }.toHashSet()
+        if (seen.isEmpty()) return text
+        val kept = text.split(Regex("\\n\\s*\\n")).filter { p -> val n = norm(p); n.length < 25 || n !in seen }
+        return kept.joinToString("\n\n").trim()
+    }
+
+    /**
      * Cleans one reply for display: the model's own "[THOUGHT]" scratch lines never show as content, and a
      * paragraph repeated back to back (a streamed draft printed again with the final) shows once.
      * Fenced code is left untouched.

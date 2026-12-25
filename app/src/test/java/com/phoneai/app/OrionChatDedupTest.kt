@@ -45,4 +45,13 @@ class OrionChatDedupTest {
         assertFalse(shown.contains("THOUGHT")); assertFalse(shown.contains("Verify the build"))
         assertTrue(shown.contains("Not measured on your device.")); assertTrue(shown.contains("Next paragraph stays."))
     }
+
+    @org.junit.Test fun repeatedParagraphsAreDroppedAndShortLinesKept() {
+        val a = "The abort is in Low mode only. Mid mode ran 2.5 minutes with no abort."
+        val b = "Mid mode did not abort in 2.5 minutes, it just had not rendered yet."
+        val out = OrionChatDedup.withoutRepeats(listOf(a + "\n\n" + b), a + "\n\n" + b + "\n\nRemoving the override did not stop the crash, same abort.\n\nDone.")
+        org.junit.Assert.assertEquals("Removing the override did not stop the crash, same abort.\n\nDone.", out)
+        org.junit.Assert.assertEquals("Done.", OrionChatDedup.withoutRepeats(listOf("Done."), "Done."))
+        org.junit.Assert.assertEquals(a, OrionChatDedup.withoutRepeats(emptyList(), a))
+    }
 }

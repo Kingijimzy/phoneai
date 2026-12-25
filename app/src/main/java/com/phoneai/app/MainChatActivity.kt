@@ -2302,8 +2302,14 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
         }
     }
 
+    /** What Orion already said since the owner's last message, apart from the draft being written ([draftId]). */
+    private fun earlierAiSinceOwner(draftId: Long?): List<String> =
+        composeLines.asReversed().takeWhile { it.kind != "me" }.filter { it.kind == "ai" && it.id != draftId && it.text.isNotBlank() }.map { it.text }
+
     private fun addMessage(kind: String, rawText: String) {
-        val text = if (kind == "ai") OrionChatText.tidyKeep(rawText) else rawText
+        val text = if (kind == "ai") OrionChatDedup.withoutRepeats(earlierAiSinceOwner(streamingMessageId), OrionChatText.tidyKeep(rawText)) else rawText
+        // Everything in it was already said in this run: show nothing new rather than the same paragraphs again.
+        if (kind == "ai" && text.isBlank() && rawText.isNotBlank() && earlierAiSinceOwner(streamingMessageId).isNotEmpty()) return
         if (composeChatActive) {
             // She reacts to every message in the chat, spoken or not (the bus ignores a repeat of the same words).
             runCatching { if (kind == "ai") OrionCharacterBus.feel(text.take(600)) else if (kind == "me") OrionCharacterBus.heard(text.take(300)) }
@@ -2441,14 +2447,16 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
             if (text.isBlank() && streamingBuffer.isBlank()) return@runOnUiThread
             streamingBuffer.append(text)
             val id = streamingMessageId
+            val shown = OrionChatDedup.withoutRepeats(earlierAiSinceOwner(id), OrionChatText.tidyKeep(streamingBuffer.toString().trimEnd()))
+            if (shown.isBlank()) return@runOnUiThread
             if (id == null) {
                 val freshId = OrionChatIds.next()
                 streamingMessageId = freshId
-                composeLines.add(OrionChatLine(freshId, "ai", OrionChatText.tidyKeep(streamingBuffer.toString().trimEnd())))
+                composeLines.add(OrionChatLine(freshId, "ai", shown))
             } else {
                 val index = composeLines.indexOfFirst { it.id == id }
-                if (index >= 0) composeLines[index] = OrionChatLine(id, "ai", OrionChatText.tidyKeep(streamingBuffer.toString().trimEnd()))
-                else composeLines.add(OrionChatLine(id, "ai", OrionChatText.tidyKeep(streamingBuffer.toString().trimEnd())))
+                if (index >= 0) composeLines[index] = OrionChatLine(id, "ai", shown)
+                else composeLines.add(OrionChatLine(id, "ai", shown))
             }
         }
     }
