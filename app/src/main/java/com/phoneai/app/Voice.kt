@@ -218,6 +218,9 @@ class Voice(private val ctx: Context) {
 
     fun isSpeaking(): Boolean = pending.get() > 0 || tts?.isSpeaking == true
 
+    /** How many spoken chunks are still queued. Used to keep speech from falling behind the work. */
+    fun backlog(): Int = pending.get()
+
     fun speak(text: String, onDone: (() -> Unit)? = null) {
         val cleaned = clean(text)
         if (cleaned.isEmpty()) {

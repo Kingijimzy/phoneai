@@ -101,4 +101,10 @@ print("hello.world")
         assertTrue(Voice.pcmNotDeliveredByCallback(generated, 4).isEmpty())
         assertTrue(Voice.pcmNotDeliveredByCallback(generated, 99).isEmpty())
     }
+
+    @org.junit.Test fun speechCountsAsBehindOnlyPastTheBacklogLimit() {
+        assertTrue(!OrionVoiceOutputPolicy.behind(0))
+        assertTrue(!OrionVoiceOutputPolicy.behind(OrionVoiceOutputPolicy.MAX_BACKLOG))
+        assertTrue(OrionVoiceOutputPolicy.behind(OrionVoiceOutputPolicy.MAX_BACKLOG + 1))
+    }
 }

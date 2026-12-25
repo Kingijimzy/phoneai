@@ -2562,7 +2562,12 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         main.post { mainChatListener?.onMessage("ai", text) }
         // Keep the full answer in chat; speech is a separate concise channel.
         if (Prefs.voice(this)) {
-            if (speechStreamer.spokeAny) {
+            if (OrionVoiceOutputPolicy.behind(voice.backlog())) {
+                // Speech is lagging behind the work: drop the stale queue and say the answer that is current.
+                voice.stopSpeaking()
+                speechStreamer.reset()
+                speakLocal(text)
+            } else if (speechStreamer.spokeAny) {
                 speechStreamer.flush().forEach { voice.speak(it) }
                 speechStreamer.reset()
             } else {
@@ -2641,7 +2646,11 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         if (text.isEmpty()) return
         // Speak while the model is still writing: first sentence out in well under a second.
         OrionLiveMetrics.onDelta(text.length, Nim.lastChatModel())
-        if (Prefs.voice(this)) speechStreamer.feed(text).forEach { voice.speak(it) }
+        if (Prefs.voice(this)) {
+            // Mid-run narration must not pile up behind the work: when speech is already behind, the words stay in chat only.
+            val chunks = speechStreamer.feed(text)
+            if (!OrionVoiceOutputPolicy.behind(voice.backlog())) chunks.forEach { voice.speak(it) }
+        }
         main.post { mainChatListener?.onAssistantDelta(text) }
     }
 

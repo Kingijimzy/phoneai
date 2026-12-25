@@ -12,6 +12,11 @@ package com.phoneai.app
  * only cut at a sentence boundary once an answer really is longer than someone would listen to.
  */
 internal object OrionVoiceOutputPolicy {
+    /** More queued chunks than this means speech is behind the work: stale narration is dropped, the newest words win. */
+    const val MAX_BACKLOG = 3
+
+    fun behind(backlog: Int): Boolean = backlog > MAX_BACKLOG
+
     /** The most that is read aloud for one reply. Below it nothing is dropped; above it the rest stays on screen. */
     const val SPOKEN_MAX_CHARS = 5000
 

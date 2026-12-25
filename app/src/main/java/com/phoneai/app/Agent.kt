@@ -1779,6 +1779,16 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                             turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
                         }
                     }
+                    if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && !stopped && OrionSteering.hasPending()) {
+                        // He wrote while this last step was running: read it now, before the old answer goes out as the final word.
+                        val late = OrionSteering.drain()
+                        if (late.isNotEmpty()) {
+                            messages.put(msg("assistant", turn.text.ifBlank { "Finishing that step." }))
+                            messages.put(msg("user", OrionSteering.prompt(late)))
+                            ui.note("[STEERING] Read your message before finishing; answering it.")
+                            turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
+                        }
+                    }
                     if (!turn.toolCallingAvailable) {
                         preserveToolTranscript("The provider lost native tool capability after partial execution. Inspect completed tool results before continuing; do not repeat side effects.")
                         ui.say("The selected model stopped supporting Orion tool calls after partial execution. I preserved the completed results; no further actions were dispatched.")
