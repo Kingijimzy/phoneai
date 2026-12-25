@@ -757,8 +757,15 @@ internal fun OrionComposeChatScreen(
     DisposableEffect(Unit) { OrionPopup.enabled = true; onDispose { OrionPopup.enabled = false; OrionPopup.close() } }
     var showWorld by remember { mutableStateOf(false) }
     OrionEnvironmentSheet(showWorld, busy) { showWorld = false }
-    val socialIds = remember(lines.size) { runCatching { OrionSocialConnector.connectedIds(ctx) }.getOrDefault(emptyList()) }
-    val appNodes = remember(lines.size) { OrionWorkspaceApps.connectedNodes(ctx) }
+    // Read off the main thread: each check opens the encrypted key vault, which froze the chat when done per new line.
+    val linkedNow = androidx.compose.runtime.produceState(initialValue = OrionLinkedCache.last(), ctx) {
+        while (true) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { OrionLinkedCache.compute(ctx) }
+            kotlinx.coroutines.delay(30_000)
+        }
+    }
+    val socialIds = linkedNow.value.first
+    val appNodes = linkedNow.value.second
     val linked = remember(socialIds, appNodes) { OrionNodes.linked(socialIds, appNodes) }
     val runSteps = OrionRunLog.steps
     val currentRun = OrionRunLog.currentRun(runSteps)

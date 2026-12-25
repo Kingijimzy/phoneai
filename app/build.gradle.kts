@@ -166,6 +166,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // The build that gets installed here runs without the debuggable penalty (no JIT-only mode, no debug checks);
+            // it keeps the same debug signing, so it still installs over the existing app.
+            isDebuggable = false
+        }
         release {
             isMinifyEnabled = false
         }
@@ -204,6 +209,8 @@ dependencies {
     implementation("com.github.mwiede:jsch:0.2.20")
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))
     implementation("androidx.activity:activity-compose:1.9.1")
+    // Lets the AndroidX libraries (Compose included) install their precompiled startup profiles on a sideloaded app.
+    implementation("androidx.profileinstaller:profileinstaller:1.3.1")
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("com.google.mlkit:text-recognition:16.0.1")

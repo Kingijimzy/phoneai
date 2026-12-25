@@ -2314,6 +2314,8 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
     private fun earlierAiSinceOwner(draftId: Long?): List<String> =
         composeLines.asReversed().takeWhile { it.kind != "me" }.filter { it.kind == "ai" && it.id != draftId && it.text.isNotBlank() }.map { it.text }
 
+    private val FAILURE_NOTICE = Regex("""^I couldn't (reach|finish|complete|get)""")
+
     private fun addMessage(kind: String, rawText: String) {
         val text = if (kind == "ai") OrionChatDedup.withoutRepeats(earlierAiSinceOwner(streamingMessageId), OrionChatText.tidyKeep(rawText)) else rawText
         // Everything in it was already said in this run: show nothing new rather than the same paragraphs again.
@@ -2323,7 +2325,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
             runCatching { if (kind == "ai") OrionCharacterBus.feel(text.take(600)) else if (kind == "me") OrionCharacterBus.heard(text.take(300)) }
             val draftId = streamingMessageId
             val partial = draftId?.let { id -> composeLines.firstOrNull { it.id == id }?.text }.orEmpty()
-            if (kind == "ai" && draftId != null && partial.length > 80 && Regex("""^I couldn't (reach|finish|complete|get)""").containsMatchIn(text.trim())) {
+            if (kind == "ai" && draftId != null && partial.length > 80 && FAILURE_NOTICE.containsMatchIn(text.trim())) {
                 // A failure notice must not erase the answer the owner was already reading: keep it, add the notice under it.
                 composeLines.add(OrionChatLine(OrionChatIds.next(), "ai", OrionChatFormat.tidy(text)))
                 streamingMessageId = null

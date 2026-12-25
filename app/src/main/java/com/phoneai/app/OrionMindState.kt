@@ -202,7 +202,7 @@ internal object OrionMindState {
             .put("arousal", r(s.arousal)).put("confidence", r(s.confidence)).put("failure_streak", s.failureStreak)
             .put("recent_failure_rate_pct", s.recentFailureRate).put("round", s.rounds).put("max_rounds", s.maxRounds)
             .put("blocked_tools", org.json.JSONArray(s.blocked)).put("drive", s.drive.name.lowercase())
-            .put("memory_review_due", reviewDue()).put("storage_free_gb", storageGb?.let { Math.round(it * 10) / 10.0 } ?: JSONObject.NULL).put("heavy_work_paused", s.heavyPaused).put("recent_receipts", org.json.JSONArray(receiptLines())).put("strained", s.strained).put("suggested_effort", effortFor(tier, s.strained))
+            .put("ui_stalls_last_hour", OrionJankWatch.count(3_600_000L)).put("worst_ui_stall", OrionJankWatch.worst(3_600_000L)?.let { it.lateMs.toString() + "ms in " + it.top } ?: JSONObject.NULL).put("memory_review_due", reviewDue()).put("storage_free_gb", storageGb?.let { Math.round(it * 10) / 10.0 } ?: JSONObject.NULL).put("heavy_work_paused", s.heavyPaused).put("recent_receipts", org.json.JSONArray(receiptLines())).put("strained", s.strained).put("suggested_effort", effortFor(tier, s.strained))
     }
 
     // ---- gathering (device) ----
