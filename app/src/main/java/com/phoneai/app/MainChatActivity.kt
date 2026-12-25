@@ -100,6 +100,8 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
     private val composeSelectedImages get() = chatUiState.selectedImages
     private var composeChatActive = false
     private var streamingMessageId: Long? = null
+    private var repeatSeen: Set<String> = emptySet()
+    private var repeatSeenFor = -1
     private val streamingBuffer = StringBuilder()
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -1907,10 +1909,16 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
 
     override fun onStop() {
         // Save what is on screen, including a reply still streaming, so closing the app never loses it.
+        // The copy is taken here; the database work runs off the main thread so leaving the app never freezes it.
         runCatching {
             val lines = fullLines()
-            val savable = lines.count { OrionConversationRepository.persistable(it.kind, it.text) }
-            if (savable > 0 && savable >= ChatHistoryStore.load(this).size) ChatHistoryStore.saveStructured(this, lines)
+            val app = applicationContext
+            Thread {
+                runCatching {
+                    val savable = lines.count { OrionConversationRepository.persistable(it.kind, it.text) }
+                    if (savable > 0 && savable >= ChatHistoryStore.load(app).size) ChatHistoryStore.saveStructured(app, lines)
+                }
+            }.apply { name = "Orion-chat-save"; isDaemon = false }.start()
         }
         attachedService?.detachMainChat(this)
         attachedService = null
@@ -2447,7 +2455,8 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
             if (text.isBlank() && streamingBuffer.isBlank()) return@runOnUiThread
             streamingBuffer.append(text)
             val id = streamingMessageId
-            val shown = OrionChatDedup.withoutRepeats(earlierAiSinceOwner(id), OrionChatText.tidyKeep(streamingBuffer.toString().trimEnd()))
+            if (repeatSeenFor != composeLines.size || id == null) { repeatSeen = OrionChatDedup.seenParagraphs(earlierAiSinceOwner(id)); repeatSeenFor = composeLines.size }
+            val shown = OrionChatDedup.withoutRepeats(repeatSeen, OrionChatText.tidyKeep(streamingBuffer.toString().trimEnd()))
             if (shown.isBlank()) return@runOnUiThread
             if (id == null) {
                 val freshId = OrionChatIds.next()
@@ -2462,12 +2471,27 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
     }
 
     override fun onTranscriptRestored(messages: List<Pair<String, String>>) {
-        runOnUiThread {
+        // Read the database off the main thread, then rebuild the timeline on it.
+        Thread {
+            val structured = runCatching { ChatHistoryStore.loadStructured(applicationContext) }.getOrDefault(emptyList())
+            val activeEvents = runCatching {
+                OrionConversationRepository.get(applicationContext).eventsForActive(applicationContext)
+            }.getOrDefault(emptyList())
+            runOnUiThread { restoreTranscriptOnUi(messages, structured, activeEvents) }
+        }.apply { name = "Orion-chat-restore"; isDaemon = true }.start()
+    }
+
+    private fun restoreTranscriptOnUi(
+        messages: List<Pair<String, String>>,
+        structured: List<OrionChatLine>,
+        activeEvents: List<OrionConversationRepository.ChatEvent>
+    ) {
+        run {
+            if (isFinishing || isDestroyed) return
             // Rebuild the entire visible timeline on session switches: never leave activity
             // cards from the previous session attached to the newly restored transcript.
             composeLines.clear(); olderLines = emptyList(); composeOlder.value = 0
             composeAttachments.value = emptyList()
-            val structured = runCatching { ChatHistoryStore.loadStructured(this@MainChatActivity) }.getOrDefault(emptyList())
             if (structured.isNotEmpty()) {
                 val keep = 50
                 olderLines = if (structured.size > keep) structured.dropLast(keep) else emptyList()
@@ -2481,9 +2505,6 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
             }
             // Lifecycle events are stored separately from transcript messages. Reload them
             // after the active-session pointer changes so restored chats show only their own events.
-            val activeEvents = runCatching {
-                OrionConversationRepository.get(this@MainChatActivity).eventsForActive(this@MainChatActivity)
-            }.getOrDefault(emptyList())
             onChatEvents(activeEvents)
             refreshChatAttachments()
         }

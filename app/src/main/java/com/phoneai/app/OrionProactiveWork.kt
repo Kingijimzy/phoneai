@@ -57,7 +57,7 @@ internal class OrionProactiveWorker(
         runCatching { OrionMemoryCompactor.maybeRun(applicationContext) }
         runCatching { OrionConsolidation.run(applicationContext) }
         // Quiet hours and a tired owner close the door on unprompted starts, decided here in code.
-        val awake = gate.open && !runCatching { OrionDisposition.of(applicationContext).quiet }.getOrDefault(false)
+        val awake = gate.open && mindAllows(applicationContext) && !runCatching { OrionDisposition.of(applicationContext).quiet }.getOrDefault(false)
         val living = if (awake) runCatching { OrionLivingLoop.tick(applicationContext) }.getOrDefault("") else ""
         val inner = if (awake) runCatching { OrionInnerLife.tick(applicationContext) }.getOrDefault("") else ""
         // Without a prompt: finish one loop Orion already owes Kingi, from a day ago or past due.
@@ -69,6 +69,7 @@ internal class OrionProactiveWorker(
             val watcher = SoulEngineWatcher.run(applicationContext, allowUnpromptedInitiative = gate.open)
             val initiativeOccurred = living.isNotBlank() || inner.isNotBlank() || watcher.action == "chronos_review_suggestion"
             if (gate.open && initiativeOccurred) OrionProactiveGate.recordAction(applicationContext)
+            if (initiativeOccurred) runCatching { OrionMindState.noteInitiative(applicationContext) }
             Result.success()
         }.getOrElse {
             AgentPolicy.log(
@@ -78,6 +79,16 @@ internal class OrionProactiveWorker(
             if (runAttemptCount < OrionProactivePolicy.MAX_RETRIES) Result.retry() else Result.failure()
         }
     }
+
+    /** Code-level initiative gate: not while he is typing or on a call, not on cooldown, and the strongest drive decides. */
+    private fun mindAllows(c: android.content.Context): Boolean = runCatching {
+        val now = System.currentTimeMillis()
+        val snap = OrionMindState.current(c, now = now)
+        val typing = runCatching { OrionConversationRepository.get(c).ownerMessagesSince(now - 25_000L, 1).isNotEmpty() }.getOrDefault(false)
+        val mode = (c.getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager)?.mode
+        val inCall = mode == android.media.AudioManager.MODE_IN_CALL || mode == android.media.AudioManager.MODE_IN_COMMUNICATION
+        OrionMindState.mayInitiate(typing, inCall, false, now - OrionMindState.lastInitiativeAt(c), snap.drive, snap.energy)
+    }.getOrDefault(true)
 }
 
 internal object OrionProactivePolicy {

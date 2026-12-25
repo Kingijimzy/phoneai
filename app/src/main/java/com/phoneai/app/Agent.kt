@@ -452,7 +452,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
     /** Every entry point (chat, command, resume) must set the scope, or a stale one blocks real tools. */
     private fun setRequestScope(command: String) {
         val scope = TaskScopePolicy.scopeFor(command, lastActionScope, System.currentTimeMillis() - lastActionScopeAt)
-        skillSteps.clear(); autoCaptured.clear(); runHadFailure = false; activeRequestScope = scope; OrionSituation.noteOwnerMessage(); runCatching { OrionCorrections.learn(svc, command) }; runCatching { OrionRhythm.record(svc, command) }; runCatching { OrionRouteMemory.begin(svc, command) }; calledThisCommand.clear(); writtenThisCommand.clear()
+        skillSteps.clear(); autoCaptured.clear(); runHadFailure = false; activeRequestScope = scope; OrionSituation.noteOwnerMessage(); runCatching { OrionCorrections.learn(svc, command) }; runCatching { if (ExperiencePolicy.isCorrection(command)) OrionMindState.onCorrection() }; runCatching { OrionRhythm.record(svc, command) }; runCatching { OrionRouteMemory.begin(svc, command) }; calledThisCommand.clear(); writtenThisCommand.clear()
         if (TaskScopePolicy.modeFor(scope) != TaskMode.CHAT) { lastActionScope = scope; lastActionScopeAt = System.currentTimeMillis() }
     }
     // Last locally perceived screen, used for post-action comparison without another model call.
@@ -1113,6 +1113,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
     private fun mindBlocks(q: String): String {
         fun b(name: String, base: Int, f: () -> String) = OrionMindBrief.Block(name, runCatching(f).getOrDefault(""), base)
         val blocks = listOf(
+            b("mindstate", OrionMindBrief.ALWAYS) { OrionMindState.promptBlock(svc) },
             b("self", OrionMindBrief.ALWAYS) { OrionSelfState.promptBlock(svc) },
             b("features", OrionMindBrief.ALWAYS) { OrionFeatureRecall.hintFor(q) },
             b("journal", 30) { OrionJournal.promptBlock(svc) },
@@ -1485,7 +1486,8 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                         OrionDecisions.say("using", toolName + " " + toolArgs.toString().take(90))
                         val watch = OrionClickVerify.watches(toolName)
                         val beforeShot = if (watch) runCatching { svc.screenFingerprint() }.getOrNull() else null
-                        val out = OrionToolGuard.annotate(toolName, toolArgs, safeDispatch(toolName, toolArgs))
+                        val refused = runCatching { OrionMindState.blockReason(toolName, OrionMindState.body(svc)) }.getOrNull()
+                        val out = refused ?: OrionToolGuard.annotate(toolName, toolArgs, safeDispatch(toolName, toolArgs))
                         val afterShot = if (watch && beforeShot != null) {
                             runCatching { Thread.sleep(OrionClickVerify.SETTLE_MS); svc.screenFingerprint() }.getOrNull()
                         } else null
@@ -1574,8 +1576,11 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             progress.beginIfNew(command, OrionProgressTracker.interactiveBudgetMs)
             // State decides how long a run may go: strain or a low battery cap it, momentum lifts a strain cap.
             val dispositionCap = runCatching { OrionDisposition.of(svc).roundCap }.getOrDefault(OrionDisposition.UNCAPPED)
-            while (turn.toolCalls.isNotEmpty() && !stopped && toolRounds < minOf(OrionNativeToolDispatcher.maxRoundsPerCommand, dispositionCap)) {
+            val mindCap = runCatching { OrionMindState.roundCapFor(OrionMindState.current(svc).strained) }.getOrDefault(Int.MAX_VALUE)
+            OrionMindState.onRunStart(minOf(OrionNativeToolDispatcher.maxRoundsPerCommand, dispositionCap, mindCap))
+            while (turn.toolCalls.isNotEmpty() && !stopped && toolRounds < minOf(OrionNativeToolDispatcher.maxRoundsPerCommand, dispositionCap, mindCap)) {
                 toolRounds++
+                OrionMindState.onRound(toolRounds)
                 // He asked to be told, and a finished answer is already written: that is the reply; no more tools on top of it.
                 if (toolRounds > 2 && OrionAnswerGate.delivered(command, turn.text)) {
                     turn = turn.copy(toolCalls = emptyList())
@@ -1683,6 +1688,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 outcomes.forEach { outcome ->
                     ui.note(activityNote(outcome.call.name, outcome.call.arguments, outcome.content))
                     val failed = OrionReflexion.looksFailed(outcome.content)
+                    OrionMindState.onToolOutcome(outcome.call.name, failed)
                     progress.record(outcome.call.name, outcome.call.arguments, outcome.content, failed)
                     OrionOutsideReach.learn(svc, outcome.call.arguments.toString(), outcome.content, failed)
                     var durableNote = ""
@@ -1798,6 +1804,14 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             }
             if (stopped) {
                 preserveToolTranscript("Tool execution was cancelled by the owner. Do not repeat any completed side effect; inspect the last tool results before resuming.")
+                return
+            }
+            if (turn.toolCalls.isNotEmpty() && toolRounds >= mindCap && mindCap < minOf(OrionNativeToolDispatcher.maxRoundsPerCommand, dispositionCap)) {
+                // State, not the model, ends a strained run: checkpoint, write it down, report from facts.
+                preserveToolTranscript("A strained run stopped at its round limit. Review the preserved tool results and change route before continuing.")
+                val report = OrionMindState.checkpoint(svc, command, OrionMindState.current(svc), calledThisCommand.toList())
+                unfinishedTask = command; unfinishedWhy = "strain checkpoint"
+                ui.say(report)
                 return
             }
             if (turn.toolCalls.isNotEmpty()) {

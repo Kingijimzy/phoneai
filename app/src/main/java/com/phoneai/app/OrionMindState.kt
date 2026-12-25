@@ -1,0 +1,207 @@
+package com.phoneai.app
+
+import android.content.Context
+import org.json.JSONObject
+
+/**
+ * Orion's mind as measured state, in code. The numbers come from what actually happened (tool outcomes, corrections,
+ * latency, battery, heat, idle time), and the rules below are enforced by the app: the model reads the state as facts and
+ * cannot argue with the limits. Pure functions do the deciding so they can be tested; [current] only gathers the inputs.
+ */
+internal object OrionMindState {
+    const val STRAIN_CAP = 6          // rounds a strained run may take before it must checkpoint and report
+    const val STRIKES = 3             // failures of one tool before it is set aside
+    const val WINDOW = 12             // recent tool outcomes the failure rate is read from
+    const val BLOCK_MS = 30 * 60_000L // how long a struck-out tool stays set aside
+    const val RECENT_MS = 10 * 60_000L
+    const val COOLDOWN_MS = 30 * 60_000L
+    private const val PREFS = "orion_mind_state"
+    private const val THERMAL_SEVERE = 3
+
+    enum class Drive { SAFETY, COMMITMENTS, SELF_HEAL, MAINTENANCE, CURIOSITY }
+
+    data class Body(val batteryPercent: Int?, val charging: Boolean, val thermal: Int, val idleMs: Long)
+
+    data class Snapshot(
+        val energy: Double, val strain: Double, val valence: Double, val arousal: Double, val confidence: Double,
+        val failureStreak: Int, val recentFailureRate: Int, val rounds: Int, val maxRounds: Int,
+        val blocked: List<String>, val drive: Drive, val heavyPaused: Boolean, val strained: Boolean
+    )
+
+    // ---- pure rules ----
+
+    fun failRate(window: List<Boolean>): Int = if (window.size < 4) 0 else window.count { it } * 100 / window.size
+
+    fun strainOf(failRate: Int, streak: Int, latencyMs: Long, corrections: Int, thermal: Int): Double {
+        var s = failRate / 100.0 * 0.5 + minOf(streak, 4) / 4.0 * 0.25 + minOf(corrections, 3) * 0.05
+        s += if (latencyMs > 20_000) 0.1 else if (latencyMs > 8_000) 0.05 else 0.0
+        if (thermal >= 2) s += 0.1
+        return s.coerceIn(0.0, 1.0)
+    }
+
+    fun energyOf(body: Body, strain: Double): Double {
+        var e = (body.batteryPercent?.let { it / 100.0 } ?: 0.7) + if (body.charging) 0.1 else 0.0
+        if (body.thermal >= THERMAL_SEVERE) e *= 0.5
+        return (e - strain * 0.3).coerceIn(0.0, 1.0)
+    }
+
+    fun isStrained(strain: Double, failRate: Int): Boolean = strain >= 0.5 || failRate >= 40
+
+    /** A strained run gets [STRAIN_CAP] rounds, then it checkpoints and reports. Otherwise no cap from strain. */
+    fun roundCapFor(strained: Boolean): Int = if (strained) STRAIN_CAP else Int.MAX_VALUE
+
+    fun heavyPausedFor(body: Body): Boolean =
+        (body.batteryPercent != null && body.batteryPercent <= 15 && !body.charging) || body.thermal >= THERMAL_SEVERE
+
+    private val HEAVY = listOf("termux_command", "spawn_worker", "shell", "dev_shell", "build", "install", "download", "clone", "render")
+    fun isHeavy(tool: String): Boolean = HEAVY.any { tool == it || tool.contains(it) }
+
+    /** Safety > commitments > self-heal > maintenance > curiosity. */
+    fun chooseDrive(safetyAlarm: Boolean, dueCommitments: Int, failureStreak: Int, blockedTools: Int, maintenanceDue: Boolean): Drive = when {
+        safetyAlarm -> Drive.SAFETY
+        dueCommitments > 0 -> Drive.COMMITMENTS
+        failureStreak >= 2 || blockedTools > 0 -> Drive.SELF_HEAL
+        maintenanceDue -> Drive.MAINTENANCE
+        else -> Drive.CURIOSITY
+    }
+
+    /** Never start something unprompted while he is typing, on a call, in a full-screen app, or too soon after the last one. */
+    fun mayInitiate(typing: Boolean, inCall: Boolean, fullscreen: Boolean, sinceLastMs: Long, drive: Drive, energy: Double): Boolean {
+        if (typing || inCall || fullscreen) return false
+        if (drive == Drive.SAFETY) return false
+        if (drive != Drive.COMMITMENTS && sinceLastMs < COOLDOWN_MS) return false
+        if (drive == Drive.CURIOSITY && energy < 0.5) return false
+        return true
+    }
+
+    /** Model effort follows the task's difficulty tier (0..3) but never spends hard on a strained mind. */
+    fun effortFor(tier: Int, strained: Boolean): String = when {
+        strained -> if (tier >= 2) "medium" else "low"
+        tier >= 3 -> "high"
+        tier == 2 -> "medium"
+        else -> "low"
+    }
+
+    // ---- running state ----
+
+    private val lock = Any()
+    private val outcomes = ArrayDeque<Pair<Boolean, Long>>()
+    private var streak = 0
+    private val strikes = HashMap<String, Int>()
+    private val blockedAt = HashMap<String, Long>()
+    private val correctionAt = ArrayList<Long>()
+    private var latencyMs = 0L
+    private var rounds = 0
+    private var maxRounds = 0
+    private var lastToolAt = 0L
+
+    internal fun resetForTest() = synchronized(lock) {
+        outcomes.clear(); streak = 0; strikes.clear(); blockedAt.clear(); correctionAt.clear(); latencyMs = 0; rounds = 0; maxRounds = 0
+    }
+
+    fun onRunStart(max: Int) = synchronized(lock) { rounds = 0; maxRounds = max }
+    fun onRound(n: Int) = synchronized(lock) { rounds = n }
+    fun onCorrection(now: Long = System.currentTimeMillis()) = synchronized(lock) { correctionAt.add(now) }
+    fun onLatency(ms: Long) = synchronized(lock) { latencyMs = if (latencyMs == 0L) ms else (latencyMs * 7 + ms * 3) / 10 }
+
+    fun onToolOutcome(tool: String, failed: Boolean, now: Long = System.currentTimeMillis()) = synchronized(lock) {
+        lastToolAt = now
+        outcomes.addLast(failed to now); while (outcomes.size > WINDOW) outcomes.removeFirst()
+        if (failed) {
+            streak++
+            val n = (strikes[tool] ?: 0) + 1; strikes[tool] = n
+            if (n >= STRIKES) blockedAt[tool] = now
+        } else { streak = 0; strikes.remove(tool); blockedAt.remove(tool) }
+        Unit
+    }
+
+    /** Non-null when code refuses the call: a tool that struck out, or heavy work while the body says no. */
+    fun blockReason(tool: String, body: Body?, now: Long = System.currentTimeMillis()): String? = synchronized(lock) {
+        val at = blockedAt[tool]
+        if (at != null) {
+            if (now - at < BLOCK_MS) return "BLOCKED BY STATE: $tool failed $STRIKES times in a row this session, so it is set aside for a while. Use a different route or tool."
+            blockedAt.remove(tool); strikes.remove(tool)
+        }
+        if (body != null && heavyPausedFor(body) && isHeavy(tool)) {
+            return "PAUSED BY STATE: the phone is ${if (body.thermal >= THERMAL_SEVERE) "too hot" else "at ${body.batteryPercent}% battery"}, so heavy work like $tool waits. Light steps and answers are still fine."
+        }
+        null
+    }
+
+    fun snapshot(body: Body, dueCommitments: Int, maintenanceDue: Boolean, now: Long = System.currentTimeMillis()): Snapshot = synchronized(lock) {
+        correctionAt.removeAll { now - it > 3_600_000L }
+        // Old failures fade: a mind that rested for ten minutes is not still strained by what happened before.
+        val fr = failRate(outcomes.filter { now - it.second < RECENT_MS }.map { it.first })
+        val strain = strainOf(fr, streak, latencyMs, correctionAt.size, body.thermal)
+        val energy = energyOf(body, strain)
+        val strained = isStrained(strain, fr)
+        val blocked = blockedAt.filter { now - it.value < BLOCK_MS }.keys.sorted()
+        val safety = heavyPausedFor(body)
+        Snapshot(
+            energy = energy, strain = strain,
+            valence = (0.7 - fr / 200.0 - correctionAt.size * 0.1 - minOf(streak, 4) * 0.05).coerceIn(0.0, 1.0),
+            arousal = (0.2 + strain * 0.5 + (if (maxRounds > 0) rounds.toDouble() / maxRounds else 0.0).coerceAtMost(1.0) * 0.3).coerceIn(0.0, 1.0),
+            confidence = (1.0 - strain * 0.8 - correctionAt.size * 0.05).coerceIn(0.0, 1.0),
+            failureStreak = streak, recentFailureRate = fr, rounds = rounds, maxRounds = maxRounds,
+            blocked = blocked, drive = chooseDrive(safety, dueCommitments, streak, blocked.size, maintenanceDue),
+            heavyPaused = safety, strained = strained
+        )
+    }
+
+    fun json(s: Snapshot, tier: Int = 1): JSONObject {
+        fun r(d: Double) = Math.round(d * 100) / 100.0
+        return JSONObject().put("energy", r(s.energy)).put("strain", r(s.strain)).put("valence", r(s.valence))
+            .put("arousal", r(s.arousal)).put("confidence", r(s.confidence)).put("failure_streak", s.failureStreak)
+            .put("recent_failure_rate_pct", s.recentFailureRate).put("round", s.rounds).put("max_rounds", s.maxRounds)
+            .put("blocked_tools", org.json.JSONArray(s.blocked)).put("drive", s.drive.name.lowercase())
+            .put("heavy_work_paused", s.heavyPaused).put("strained", s.strained).put("suggested_effort", effortFor(tier, s.strained))
+    }
+
+    // ---- gathering (device) ----
+
+    fun body(c: Context, now: Long = System.currentTimeMillis()): Body {
+        val battery = runCatching { OrionWorldState.build(c).optJSONObject("battery") }.getOrNull()
+        val pct = battery?.takeIf { !it.isNull("percent") }?.optInt("percent")
+        val charging = battery?.optBoolean("charging") ?: false
+        val thermal = runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 29)
+                (c.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).currentThermalStatus else 0
+        }.getOrDefault(0)
+        val idle = if (lastToolAt == 0L) 0L else now - lastToolAt
+        return Body(pct, charging, thermal, idle)
+    }
+
+    fun current(c: Context, tier: Int = 1, now: Long = System.currentTimeMillis()): Snapshot {
+        val due = runCatching { OrionOpenLoops.due(c, now).size }.getOrDefault(0)
+        val snap = snapshot(body(c, now), due, maintenanceDue = false, now = now)
+        save(c, snap)
+        return snap
+    }
+
+    /** Facts only, no instructions: the model reads its own state and adapts. */
+    fun promptBlock(c: Context, tier: Int = 1): String = runCatching {
+        "MIND STATE (measured by the app, not opinion; limits in it are enforced by code):\n" + json(current(c, tier), tier).toString()
+    }.getOrDefault("")
+
+    // ---- persistence ----
+
+    private fun save(c: Context, s: Snapshot) {
+        runCatching { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("last", json(s).toString()).apply() }
+    }
+
+    fun lastInitiativeAt(c: Context): Long = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("initiative_at", 0L)
+    fun noteInitiative(c: Context, now: Long = System.currentTimeMillis()) {
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("initiative_at", now).apply()
+    }
+
+    /** A strained run stops here: the state is written to the journal and an open loop, and the report is built from facts. */
+    fun checkpoint(c: Context, command: String, s: Snapshot, doneTools: List<String>): String {
+        val tools = doneTools.distinct().takeLast(6).joinToString(", ").ifBlank { "none yet" }
+        val report = "I stopped after ${s.rounds} rounds on purpose: ${s.recentFailureRate}% of my recent tool calls failed (streak ${s.failureStreak})" +
+            (if (s.blocked.isNotEmpty()) ", and I set aside ${s.blocked.joinToString(", ")}" else "") +
+            ". Last steps: $tools. Everything done is saved; I will pick this up from the saved state, with a different route, when you say continue."
+        runCatching { OrionJournal.append(c, goal = command.take(300), outcome = "checkpointed at round ${s.rounds}: strain ${"%.2f".format(s.strain)}", lesson = "strained run: change route instead of repeating", intention = "resume with another route") }
+        runCatching { OrionOpenLoops.add(c, "Resume after strain checkpoint: " + command.take(240), "checkpoint", System.currentTimeMillis() + 30 * 60_000L) }
+        return report
+    }
+}

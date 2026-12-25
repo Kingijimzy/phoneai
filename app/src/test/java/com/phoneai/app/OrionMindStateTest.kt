@@ -1,0 +1,90 @@
+package com.phoneai.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class OrionMindStateTest {
+    private val fine = OrionMindState.Body(80, false, 0, 0L)
+
+    @Before fun fresh() = OrionMindState.resetForTest()
+
+    @Test fun failureRateNeedsEnoughSamples() {
+        assertEquals(0, OrionMindState.failRate(listOf(true, true, true)))
+        assertEquals(50, OrionMindState.failRate(listOf(true, false, true, false)))
+    }
+
+    @Test fun strainedMindGetsSixRoundsThenMustCheckpoint() {
+        repeat(6) { OrionMindState.onToolOutcome("t$it", true) }
+        val s = OrionMindState.snapshot(fine, 0, false)
+        assertTrue(s.strained)
+        assertEquals(OrionMindState.STRAIN_CAP, OrionMindState.roundCapFor(s.strained))
+        assertEquals(Int.MAX_VALUE, OrionMindState.roundCapFor(false))
+    }
+
+    @Test fun healthyRunIsNotCapped() {
+        repeat(8) { OrionMindState.onToolOutcome("ok", false) }
+        assertFalse(OrionMindState.snapshot(fine, 0, false).strained)
+    }
+
+    @Test fun aToolThatFailsThreeTimesIsSetAsideThenForgiven() {
+        val t0 = 1_000_000L
+        repeat(3) { OrionMindState.onToolOutcome("browser_open", true, t0) }
+        assertNotNull(OrionMindState.blockReason("browser_open", null, t0 + 1000))
+        assertNull(OrionMindState.blockReason("other_tool", null, t0 + 1000))
+        assertNull(OrionMindState.blockReason("browser_open", null, t0 + OrionMindState.BLOCK_MS + 1))
+    }
+
+    @Test fun aSuccessClearsTheStrikes() {
+        OrionMindState.onToolOutcome("x", true); OrionMindState.onToolOutcome("x", true); OrionMindState.onToolOutcome("x", false)
+        OrionMindState.onToolOutcome("x", true)
+        assertNull(OrionMindState.blockReason("x", null))
+    }
+
+    @Test fun heavyWorkPausesOnLowBatteryOrHeatButLightWorkDoesNot() {
+        val low = OrionMindState.Body(10, false, 0, 0L)
+        assertNotNull(OrionMindState.blockReason("termux_command", low))
+        assertNull(OrionMindState.blockReason("read_file", low))
+        assertNull(OrionMindState.blockReason("termux_command", OrionMindState.Body(10, true, 0, 0L)))
+        assertNotNull(OrionMindState.blockReason("shell", OrionMindState.Body(90, false, 3, 0L)))
+    }
+
+    @Test fun drivePriorityIsSafetyCommitmentsSelfHealMaintenanceCuriosity() {
+        val d = OrionMindState.Drive.values()
+        assertEquals(d[0], OrionMindState.chooseDrive(true, 3, 5, 2, true))
+        assertEquals(d[1], OrionMindState.chooseDrive(false, 1, 5, 2, true))
+        assertEquals(d[2], OrionMindState.chooseDrive(false, 0, 2, 0, true))
+        assertEquals(d[3], OrionMindState.chooseDrive(false, 0, 0, 0, true))
+        assertEquals(d[4], OrionMindState.chooseDrive(false, 0, 0, 0, false))
+    }
+
+    @Test fun initiativeWaitsForTypingCallsFullscreenAndCooldown() {
+        val c = OrionMindState.Drive.CURIOSITY
+        val long = OrionMindState.COOLDOWN_MS + 1
+        assertTrue(OrionMindState.mayInitiate(false, false, false, long, c, 0.9))
+        assertFalse(OrionMindState.mayInitiate(true, false, false, long, c, 0.9))
+        assertFalse(OrionMindState.mayInitiate(false, true, false, long, c, 0.9))
+        assertFalse(OrionMindState.mayInitiate(false, false, true, long, c, 0.9))
+        assertFalse(OrionMindState.mayInitiate(false, false, false, 1000, c, 0.9))
+        assertFalse(OrionMindState.mayInitiate(false, false, false, long, c, 0.3))
+        assertTrue(OrionMindState.mayInitiate(false, false, false, 1000, OrionMindState.Drive.COMMITMENTS, 0.3))
+        assertFalse(OrionMindState.mayInitiate(false, false, false, long, OrionMindState.Drive.SAFETY, 0.9))
+    }
+
+    @Test fun effortFollowsDifficultyButNotWhenStrained() {
+        assertEquals("high", OrionMindState.effortFor(3, false))
+        assertEquals("low", OrionMindState.effortFor(0, false))
+        assertEquals("medium", OrionMindState.effortFor(3, true))
+    }
+
+    @Test fun jsonCarriesTheStateAsFacts() {
+        OrionMindState.onRunStart(60); OrionMindState.onRound(3)
+        val j = OrionMindState.json(OrionMindState.snapshot(fine, 0, false))
+        assertEquals(3, j.getInt("round")); assertEquals(60, j.getInt("max_rounds"))
+        assertTrue(j.has("energy") && j.has("strain") && j.has("drive") && j.has("blocked_tools"))
+    }
+}

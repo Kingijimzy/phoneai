@@ -73,6 +73,10 @@ class PhoneAiService : AccessibilityService(), AgentUi {
 
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
+    /** Light, separate lane for window-change bookkeeping so it never queues behind long agent work or the UI. */
+    private val eventWorker = Executors.newSingleThreadExecutor()
+    private val windowWorkQueued = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var lastWindowPackage: String? = null
     private val shotExec = Executors.newSingleThreadExecutor()
     /**
      * Soul observation is event-driven; without this tick an idle phone would never run a due
@@ -318,12 +322,23 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 screenGeneration += 1L
                 main.post { clearPointOverlay() }
-                if (orionRuntime?.snapshot()?.state == OrionRuntime.State.PAUSED) orionRuntime?.resume()
-                OrionChronosAwareness.onWindowChanged(this, event.packageName?.toString())
-                runCatching { OrionCharacterBus.signal("app", event.packageName?.toString().orEmpty()) }
-                decisionScheduler?.onWindowChanged()
-                requestContinuousWatcherObservation("window_changed")
-                scheduleRuntimeDrain()
+                // This callback runs on the main thread: everything past the cheap counters goes to a light worker,
+                // and a burst of window changes is folded into one pass so the UI never waits on it.
+                val pkg = event.packageName?.toString()
+                lastWindowPackage = pkg
+                if (windowWorkQueued.compareAndSet(false, true)) {
+                    eventWorker.execute {
+                        windowWorkQueued.set(false)
+                        runCatching {
+                            if (orionRuntime?.snapshot()?.state == OrionRuntime.State.PAUSED) orionRuntime?.resume()
+                            OrionChronosAwareness.onWindowChanged(this, lastWindowPackage)
+                            OrionCharacterBus.signal("app", lastWindowPackage.orEmpty())
+                            decisionScheduler?.onWindowChanged()
+                            requestContinuousWatcherObservation("window_changed")
+                            scheduleRuntimeDrain()
+                        }
+                    }
+                }
             }
         }
     }

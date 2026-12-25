@@ -51,8 +51,17 @@ internal object OrionChatDedup {
      */
     fun withoutRepeats(earlier: List<String>, text: String): String {
         if (earlier.isEmpty() || text.length < 25) return text
-        val seen = earlier.flatMap { it.split(Regex("\\n\\s*\\n")) }.map { norm(it) }.filter { it.length >= 25 }.toHashSet()
-        if (seen.isEmpty()) return text
+        return withoutRepeats(seenParagraphs(earlier), text)
+    }
+
+    private val PARA_SPLIT = Regex("\\n\\s*\\n")
+
+    /** The long paragraphs already said, normalised. Built once per reply, not once per streamed word. */
+    fun seenParagraphs(earlier: List<String>): Set<String> =
+        earlier.flatMap { it.split(PARA_SPLIT) }.map { norm(it) }.filter { it.length >= 25 }.toHashSet()
+
+    fun withoutRepeats(seen: Set<String>, text: String): String {
+        if (seen.isEmpty() || text.length < 25) return text
         val kept = text.split(Regex("\\n\\s*\\n")).filter { p -> val n = norm(p); n.length < 25 || n !in seen }
         return kept.joinToString("\n\n").trim()
     }
