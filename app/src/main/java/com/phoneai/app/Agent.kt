@@ -1469,7 +1469,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             return safeDispatchResolved(run.name, run.args)
         }
 
-        fun chatTurnWithNativeTools(): OrionModelTurn {
+        fun chatTurnRaw(): OrionModelTurn {
             // The current request receives the complete latest callable set. Only discovery
             // that happens during this provider call requires another provider turn.
             handledDiscoveryVersion = discoveredToolVersion
@@ -1504,6 +1504,13 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     result
                 }
             )
+        }
+        /** Every model turn is timed: slow answers are part of how strained the mind is. */
+        fun chatTurnWithNativeTools(): OrionModelTurn {
+            val started = System.currentTimeMillis()
+            val turn = chatTurnRaw()
+            OrionMindState.onLatency(System.currentTimeMillis() - started)
+            return turn
         }
         fun continueAfterCallbackDiscovery(initial: OrionModelTurn): OrionModelTurn {
             var current = initial
@@ -1660,7 +1667,8 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                         OrionDecisions.say("using", toolName + " " + toolArgs.toString().take(90))
                         val watch = OrionClickVerify.watches(toolName)
                         val beforeShot = if (watch) runCatching { svc.screenFingerprint() }.getOrNull() else null
-                        val out = OrionToolGuard.annotate(toolName, toolArgs, safeDispatch(toolName, toolArgs))
+                        val refused = runCatching { OrionMindState.blockReason(toolName, OrionMindState.body(svc)) }.getOrNull()
+                        val out = refused ?: OrionToolGuard.annotate(toolName, toolArgs, safeDispatch(toolName, toolArgs))
                         val afterShot = if (watch && beforeShot != null) {
                             runCatching { Thread.sleep(OrionClickVerify.SETTLE_MS); svc.screenFingerprint() }.getOrNull()
                         } else null

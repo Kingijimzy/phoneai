@@ -326,6 +326,8 @@ class PhoneAiService : AccessibilityService(), AgentUi {
                 // and a burst of window changes is folded into one pass so the UI never waits on it.
                 val pkg = event.packageName?.toString()
                 lastWindowPackage = pkg
+                OrionMindState.foregroundPackage = pkg
+                OrionMindState.landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
                 if (windowWorkQueued.compareAndSet(false, true)) {
                     eventWorker.execute {
                         windowWorkQueued.set(false)

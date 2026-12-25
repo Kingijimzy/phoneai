@@ -82,6 +82,19 @@ internal object OrionMindState {
         else -> "low"
     }
 
+    private val FULLSCREEN_MARKERS = listOf("youtube", "netflix", "video", "player", "camera", "game", "pubg", "mobilelegends", "freefire", "genshin", "supercell", "mlbb", ".fc")
+
+    /** A heuristic, stated as one: landscape, or a video/game/camera app in front, counts as "do not interrupt". */
+    fun fullscreenGuess(pkg: String?, landscape: Boolean): Boolean {
+        val p = pkg.orEmpty().lowercase()
+        if (p == "com.phoneai.app") return false
+        return landscape || FULLSCREEN_MARKERS.any { p.contains(it) }
+    }
+
+    @Volatile var foregroundPackage: String? = null
+    @Volatile var landscape: Boolean = false
+    fun fullscreenNow(): Boolean = fullscreenGuess(foregroundPackage, landscape)
+
     // ---- running state ----
 
     private val lock = Any()
@@ -94,18 +107,28 @@ internal object OrionMindState {
     private var rounds = 0
     private var maxRounds = 0
     private var lastToolAt = 0L
+    private val receipts = ArrayDeque<Triple<String, Boolean, Long>>()
+    @Volatile private var appCtx: Context? = null
+    private var restored = false
+    private var turnsSinceReview = 0
 
     internal fun resetForTest() = synchronized(lock) {
-        outcomes.clear(); streak = 0; strikes.clear(); blockedAt.clear(); correctionAt.clear(); latencyMs = 0; rounds = 0; maxRounds = 0
+        outcomes.clear(); receipts.clear(); turnsSinceReview = 0; restored = true; streak = 0; strikes.clear(); blockedAt.clear(); correctionAt.clear(); latencyMs = 0; rounds = 0; maxRounds = 0
     }
 
-    fun onRunStart(max: Int) = synchronized(lock) { rounds = 0; maxRounds = max }
+    fun onRunStart(max: Int) = synchronized(lock) { rounds = 0; maxRounds = max; turnsSinceReview++ }
+
+    /** Every [REVIEW_EVERY] owner turns without anything saved to memory or skills, a review is due (Hermes does the same). */
+    const val REVIEW_EVERY = 10
+    fun reviewDue(): Boolean = synchronized(lock) { turnsSinceReview >= REVIEW_EVERY }
     fun onRound(n: Int) = synchronized(lock) { rounds = n }
-    fun onCorrection(now: Long = System.currentTimeMillis()) = synchronized(lock) { correctionAt.add(now) }
+    fun onCorrection(now: Long = System.currentTimeMillis()) { synchronized(lock) { correctionAt.add(now) }; persistSoon() }
     fun onLatency(ms: Long) = synchronized(lock) { latencyMs = if (latencyMs == 0L) ms else (latencyMs * 7 + ms * 3) / 10 }
 
     fun onToolOutcome(tool: String, failed: Boolean, now: Long = System.currentTimeMillis()) = synchronized(lock) {
         lastToolAt = now
+        if (!failed && (tool.contains("belief") || tool.contains("skill") || tool.contains("memory") || tool.contains("remember"))) turnsSinceReview = 0
+        receipts.addLast(Triple(tool, !failed, now)); while (receipts.size > 20) receipts.removeFirst()
         outcomes.addLast(failed to now); while (outcomes.size > WINDOW) outcomes.removeFirst()
         if (failed) {
             streak++
@@ -113,7 +136,7 @@ internal object OrionMindState {
             if (n >= STRIKES) blockedAt[tool] = now
         } else { streak = 0; strikes.remove(tool); blockedAt.remove(tool) }
         Unit
-    }
+    }.also { persistSoon() }
 
     /** Non-null when code refuses the call: a tool that struck out, or heavy work while the body says no. */
     fun blockReason(tool: String, body: Body?, now: Long = System.currentTimeMillis()): String? = synchronized(lock) {
@@ -148,13 +171,17 @@ internal object OrionMindState {
         )
     }
 
+    /** What the code actually saw run, newest last: "tool:ok" or "tool:failed". A claim of work can be checked against this. */
+    fun receiptLines(): List<String> = synchronized(lock) { receipts.toList().takeLast(8).map { it.first + ":" + if (it.second) "ok" else "failed" } }
+    fun hasReceipt(tool: String): Boolean = synchronized(lock) { receipts.any { it.first == tool && it.second } }
+
     fun json(s: Snapshot, tier: Int = 1): JSONObject {
         fun r(d: Double) = Math.round(d * 100) / 100.0
         return JSONObject().put("energy", r(s.energy)).put("strain", r(s.strain)).put("valence", r(s.valence))
             .put("arousal", r(s.arousal)).put("confidence", r(s.confidence)).put("failure_streak", s.failureStreak)
             .put("recent_failure_rate_pct", s.recentFailureRate).put("round", s.rounds).put("max_rounds", s.maxRounds)
             .put("blocked_tools", org.json.JSONArray(s.blocked)).put("drive", s.drive.name.lowercase())
-            .put("heavy_work_paused", s.heavyPaused).put("strained", s.strained).put("suggested_effort", effortFor(tier, s.strained))
+            .put("memory_review_due", reviewDue()).put("heavy_work_paused", s.heavyPaused).put("recent_receipts", org.json.JSONArray(receiptLines())).put("strained", s.strained).put("suggested_effort", effortFor(tier, s.strained))
     }
 
     // ---- gathering (device) ----
@@ -172,6 +199,7 @@ internal object OrionMindState {
     }
 
     fun current(c: Context, tier: Int = 1, now: Long = System.currentTimeMillis()): Snapshot {
+        attach(c)
         val due = runCatching { OrionOpenLoops.due(c, now).size }.getOrDefault(0)
         val snap = snapshot(body(c, now), due, maintenanceDue = false, now = now)
         save(c, snap)
@@ -184,6 +212,40 @@ internal object OrionMindState {
     }.getOrDefault("")
 
     // ---- persistence ----
+
+    internal fun toStateJson(): JSONObject = synchronized(lock) {
+        JSONObject()
+            .put("outcomes", org.json.JSONArray(outcomes.map { JSONObject().put("f", it.first).put("t", it.second) }))
+            .put("streak", streak).put("latency", latencyMs)
+            .put("strikes", JSONObject(strikes as Map<*, *>))
+            .put("blocked", JSONObject(blockedAt as Map<*, *>))
+            .put("corrections", org.json.JSONArray(correctionAt))
+            .put("receipts", org.json.JSONArray(receipts.map { JSONObject().put("n", it.first).put("ok", it.second).put("t", it.third) }))
+    }
+
+    internal fun loadStateJson(j: JSONObject) = synchronized(lock) {
+        outcomes.clear(); strikes.clear(); blockedAt.clear(); correctionAt.clear(); receipts.clear()
+        j.optJSONArray("outcomes")?.let { for (i in 0 until it.length()) it.optJSONObject(i)?.let { o -> outcomes.addLast(o.optBoolean("f") to o.optLong("t")) } }
+        streak = j.optInt("streak"); latencyMs = j.optLong("latency")
+        j.optJSONObject("strikes")?.let { o -> o.keys().forEach { k -> strikes[k] = o.optInt(k) } }
+        j.optJSONObject("blocked")?.let { o -> o.keys().forEach { k -> blockedAt[k] = o.optLong(k) } }
+        j.optJSONArray("corrections")?.let { for (i in 0 until it.length()) correctionAt.add(it.optLong(i)) }
+        j.optJSONArray("receipts")?.let { for (i in 0 until it.length()) it.optJSONObject(i)?.let { o -> receipts.addLast(Triple(o.optString("n"), o.optBoolean("ok"), o.optLong("t"))) } }
+        Unit
+    }
+
+    /** Counters survive a restart: loaded once per process, written after each change. */
+    fun attach(c: Context) {
+        appCtx = c.applicationContext
+        if (restored) return
+        restored = true
+        runCatching { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("state", null)?.let { loadStateJson(JSONObject(it)) } }
+    }
+
+    private fun persistSoon() {
+        val c = appCtx ?: return
+        runCatching { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("state", toStateJson().toString()).apply() }
+    }
 
     private fun save(c: Context, s: Snapshot) {
         runCatching { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("last", json(s).toString()).apply() }
@@ -201,7 +263,7 @@ internal object OrionMindState {
             (if (s.blocked.isNotEmpty()) ", and I set aside ${s.blocked.joinToString(", ")}" else "") +
             ". Last steps: $tools. Everything done is saved; I will pick this up from the saved state, with a different route, when you say continue."
         runCatching { OrionJournal.append(c, goal = command.take(300), outcome = "checkpointed at round ${s.rounds}: strain ${"%.2f".format(s.strain)}", lesson = "strained run: change route instead of repeating", intention = "resume with another route") }
-        runCatching { OrionOpenLoops.add(c, "Resume after strain checkpoint: " + command.take(240), "checkpoint", System.currentTimeMillis() + 30 * 60_000L) }
+        runCatching { OrionOpenLoops.add(c, "Resume after strain checkpoint: " + command.take(200) + " [done so far: " + receiptLines().joinToString(", ") + "]", "checkpoint", System.currentTimeMillis() + 30 * 60_000L) }
         return report
     }
 }

@@ -87,4 +87,35 @@ class OrionMindStateTest {
         assertEquals(3, j.getInt("round")); assertEquals(60, j.getInt("max_rounds"))
         assertTrue(j.has("energy") && j.has("strain") && j.has("drive") && j.has("blocked_tools"))
     }
+
+    @Test fun fullscreenIsGuessedFromOrientationAndAppKind() {
+        assertTrue(OrionMindState.fullscreenGuess("com.google.android.youtube", false))
+        assertTrue(OrionMindState.fullscreenGuess("com.some.app", true))
+        assertFalse(OrionMindState.fullscreenGuess("com.whatsapp", false))
+        assertFalse(OrionMindState.fullscreenGuess("com.phoneai.app", true))
+    }
+
+    @Test fun countersSurviveARestartThroughJson() {
+        repeat(3) { OrionMindState.onToolOutcome("flaky", true) }
+        OrionMindState.onCorrection()
+        val saved = OrionMindState.toStateJson()
+        OrionMindState.resetForTest()
+        assertNull(OrionMindState.blockReason("flaky", null))
+        OrionMindState.loadStateJson(saved)
+        assertNotNull(OrionMindState.blockReason("flaky", null))
+        assertTrue(OrionMindState.receiptLines().contains("flaky:failed"))
+    }
+
+    @Test fun receiptsShowWhatActuallyRan() {
+        OrionMindState.onToolOutcome("write_file", false)
+        assertTrue(OrionMindState.hasReceipt("write_file"))
+        assertFalse(OrionMindState.hasReceipt("install_app"))
+    }
+
+    @Test fun aMemoryReviewIsDueAfterTenTurnsUntilSomethingIsSaved() {
+        repeat(OrionMindState.REVIEW_EVERY) { OrionMindState.onRunStart(60) }
+        assertTrue(OrionMindState.reviewDue())
+        OrionMindState.onToolOutcome("belief_form", false)
+        assertFalse(OrionMindState.reviewDue())
+    }
 }

@@ -87,7 +87,7 @@ internal class OrionProactiveWorker(
         val typing = runCatching { OrionConversationRepository.get(c).ownerMessagesSince(now - 25_000L, 1).isNotEmpty() }.getOrDefault(false)
         val mode = (c.getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager)?.mode
         val inCall = mode == android.media.AudioManager.MODE_IN_CALL || mode == android.media.AudioManager.MODE_IN_COMMUNICATION
-        OrionMindState.mayInitiate(typing, inCall, false, now - OrionMindState.lastInitiativeAt(c), snap.drive, snap.energy)
+        OrionMindState.mayInitiate(typing, inCall, OrionMindState.fullscreenNow(), now - OrionMindState.lastInitiativeAt(c), snap.drive, snap.energy)
     }.getOrDefault(true)
 }
 
