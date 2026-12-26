@@ -912,6 +912,15 @@ class PhoneAiService : AccessibilityService(), AgentUi {
 
     // ---------------------------------------------------------------- floating button
 
+    /** Adds an accessibility overlay; a refused window (BadTokenException and friends) is a skipped overlay, not a crash. */
+    private fun addOverlaySafely(view: View, lp: WindowManager.LayoutParams): Boolean = try {
+        wm.addView(view, lp)
+        true
+    } catch (e: Exception) {
+        android.util.Log.w("PhoneAiService", "overlay refused: " + e.javaClass.simpleName)
+        false
+    }
+
     private fun showBubble() {
         if (bubble != null || panel != null) return
         // The conversation already renders live status while Orion chat is foreground.
@@ -926,7 +935,8 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         lp.x = dp(8)
         lp.y = dp(180)
         makeDraggable(b, lp, { openPanel() }, { quickListen() })
-        wm.addView(b, lp)
+        // The overlay token can be missing while the service is rebinding or the app is closing; that must never crash the app.
+        if (!addOverlaySafely(b, lp)) return
         bubble = b
         if (characterCoversBubble) b.visibility = View.GONE
         refreshMode()
@@ -1889,7 +1899,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         root.alpha = 0f
         root.translationY = dp(24).toFloat()
-        wm.addView(root, lp)
+        addOverlaySafely(root, lp)
         panel = root
         root.animate()
             .alpha(1f)
@@ -2041,7 +2051,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             size.first - dp(24), WRAP, OVERLAY, NOT_FOCUSABLE or NOT_MODAL, PixelFormat.TRANSLUCENT
         )
         lp.gravity = Gravity.CENTER
-        wm.addView(box, lp)
+        addOverlaySafely(box, lp)
         confirmView = box
         refreshMode()
     }
@@ -2085,7 +2095,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             size.first - dp(24), WRAP, OVERLAY, NOT_FOCUSABLE or NOT_MODAL, PixelFormat.TRANSLUCENT
         )
         lp.gravity = Gravity.CENTER
-        wm.addView(box, lp)
+        addOverlaySafely(box, lp)
         confirmView = box
         refreshMode()
     }
@@ -2999,7 +3009,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             x = dp(8)
             y = 0
         }
-        wm.addView(root, lp)
+        addOverlaySafely(root, lp)
         browserOverlayRoot = root
         browserOverlayWeb = web
         web.loadUrl(initial)
@@ -3422,7 +3432,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
                         NOT_FOCUSABLE or NOT_MODAL or NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                         PixelFormat.TRANSLUCENT
                     ).apply { gravity = Gravity.TOP or Gravity.START }
-                    wm.addView(view, params)
+                    addOverlaySafely(view, params)
                     pointOverlay = view
                 } else pointOverlay?.invalidate()
                 schedulePointOverlayExpiry()

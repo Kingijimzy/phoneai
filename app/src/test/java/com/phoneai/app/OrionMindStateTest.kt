@@ -138,9 +138,9 @@ class OrionMindStateTest {
 
     @Test fun aRunIsStrainedOnlyByItsOwnFailuresAndOnlyAfterFourRounds() {
         OrionMindState.onRunStart(60)
-        repeat(4) { OrionMindState.onToolOutcome("t$it", true) }
-        assertFalse(OrionMindState.runStrained(3))
-        assertTrue(OrionMindState.runStrained(4))
+        repeat(12) { OrionMindState.onToolOutcome("t$it", true) }
+        assertFalse(OrionMindState.runStrained(11))
+        assertTrue(OrionMindState.runStrained(12))
         OrionMindState.onRunStart(60) // a new run does not inherit the last run's failures
         assertFalse(OrionMindState.runStrained(5))
     }
@@ -150,5 +150,12 @@ class OrionMindStateTest {
         repeat(10) { OrionMindState.onToolOutcome("ok", false) }
         OrionMindState.onToolOutcome("odd", true)
         assertFalse(OrionMindState.runStrained(11))
+    }
+
+    @Test fun aBigProjectsEarlyFailuresDoNotStopIt() {
+        OrionMindState.onRunStart(60)
+        repeat(5) { OrionMindState.onToolOutcome("build", true) }
+        repeat(8) { OrionMindState.onToolOutcome("fix", false) }
+        assertFalse(OrionMindState.runStrained(13))
     }
 }

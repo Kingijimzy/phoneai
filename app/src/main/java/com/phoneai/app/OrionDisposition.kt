@@ -11,7 +11,7 @@ internal object OrionDisposition {
     data class Result(val roundCap: Int, val quiet: Boolean, val why: String)
 
     const val UNCAPPED = Int.MAX_VALUE
-    private const val STRAINED_CAP = 60
+    private const val STRAINED_CAP = 250
     private const val LOW_BATTERY_CAP = 20
     private const val SAVER_BATTERY_CAP = 45
 

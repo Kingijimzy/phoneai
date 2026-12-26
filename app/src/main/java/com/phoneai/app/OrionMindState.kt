@@ -128,9 +128,13 @@ internal object OrionMindState {
      * A run is strained only by what is going wrong IN THIS RUN: at least four rounds in, and half of its own tool calls failing, or four
      * failures in a row. Earlier runs, slow models and the owner's tone never stop a run that is making progress.
      */
-    const val STRAIN_MIN_ROUNDS = 4
+    const val STRAIN_MIN_ROUNDS = 12
+    const val STRAIN_WINDOW = 16
+    /** A big project starts with failed builds and wrong guesses; only a long, almost unbroken run of failures means "change route". */
     fun runStrained(rounds: Int): Boolean = synchronized(lock) {
-        rounds >= STRAIN_MIN_ROUNDS && ((runOutcomes.size >= 4 && runOutcomes.count { it } * 100 / runOutcomes.size >= 50) || runStreak >= 4)
+        if (rounds < STRAIN_MIN_ROUNDS) return@synchronized false
+        val recent = runOutcomes.takeLast(STRAIN_WINDOW)
+        (recent.size >= 12 && recent.count { it } * 100 / recent.size >= 75) || runStreak >= 10
     }
     fun runFailPercent(): Int = synchronized(lock) { if (runOutcomes.isEmpty()) 0 else runOutcomes.count { it } * 100 / runOutcomes.size }
     fun runFailStreak(): Int = synchronized(lock) { runStreak }
