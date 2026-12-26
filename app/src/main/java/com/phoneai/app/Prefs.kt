@@ -169,7 +169,7 @@ object Prefs {
         for (i in 0 until keep.length()) keep.optJSONObject(i)?.takeIf { it.optString("id") != id }?.let { out.put(it) }
         out.put(org.json.JSONObject().put("id", id).put("label", name).put("base", url).put("model", model.trim())
             .put("anthropic", anthropicStyle).put("noKey", apiKey.isBlank()))
-        sp(c).edit().putString("custom_providers", out.toString()).apply()
+        sp(c).edit().putString("custom_providers", out.toString()).save()
         loadCustomProviders(c)
         if (apiKey.isNotBlank()) setKey(c, id, apiKey.trim())
         return id
@@ -179,7 +179,7 @@ object Prefs {
         val keep = try { JSONArray(sp(c).getString("custom_providers", "[]")) } catch (_: Exception) { JSONArray() }
         val out = JSONArray()
         for (i in 0 until keep.length()) keep.optJSONObject(i)?.takeIf { it.optString("id") != id }?.let { out.put(it) }
-        sp(c).edit().putString("custom_providers", out.toString()).apply()
+        sp(c).edit().putString("custom_providers", out.toString()).save()
         loadCustomProviders(c)
     }
 
@@ -201,7 +201,7 @@ object Prefs {
         id in ACCOUNT_PROVIDERS && sp(c).getBoolean("account_connected_$id", false)
 
     fun setAccountConnected(c: Context, id: String, connected: Boolean) {
-        if (id in ACCOUNT_PROVIDERS) sp(c).edit().putBoolean("account_connected_$id", connected).apply()
+        if (id in ACCOUNT_PROVIDERS) sp(c).edit().putBoolean("account_connected_$id", connected).save()
     }
 
     fun hasAnyKey(c: Context): Boolean = Providers.all.any { hasKey(c, it.id) }
@@ -220,7 +220,7 @@ object Prefs {
             val a = JSONArray()
             models.filter { it.isNotBlank() }.distinct().take(500).forEach { a.put(it) }
             sp(c).edit().putString("model_catalog_$pid", a.toString())
-                .putLong("model_catalog_${pid}_at", System.currentTimeMillis()).apply()
+                .putLong("model_catalog_${pid}_at", System.currentTimeMillis()).save()
         } catch (_: Exception) { }
     }
 
@@ -242,35 +242,35 @@ object Prefs {
     } ?: "opencode"
     fun setCliRuntime(c: Context, id: String) {
         val safe = id.takeIf { it in setOf("muse-code", "cursor-agent", "opencode") } ?: "opencode"
-        sp(c).edit().putString("cli_runtime", safe).apply()
+        sp(c).edit().putString("cli_runtime", safe).save()
     }
 
     /** Live Gemini mode is opt-in; the existing local live-call path remains the default. */
     val GEMINI_VOICES = listOf("Aoede", "Puck", "Charon", "Kore", "Fenrir", "Leda", "Orus", "Zephyr")
     fun geminiVoice(c: Context): String = sp(c).getString("gemini_voice", "Aoede")?.takeIf { it in GEMINI_VOICES } ?: "Aoede"
-    fun setGeminiVoice(c: Context, v: String) = sp(c).edit().putString("gemini_voice", if (v in GEMINI_VOICES) v else "Aoede").apply()
+    fun setGeminiVoice(c: Context, v: String) = sp(c).edit().putString("gemini_voice", if (v in GEMINI_VOICES) v else "Aoede").save()
     /** low | medium | high: how readily Gemini Live decides that you started or finished speaking. */
     fun geminiMicSensitivity(c: Context): String = sp(c).getString("gemini_mic_sensitivity", "medium")?.takeIf { it in setOf("low", "medium", "high") } ?: "medium"
-    fun setGeminiMicSensitivity(c: Context, v: String) = sp(c).edit().putString("gemini_mic_sensitivity", if (v in setOf("low", "medium", "high")) v else "medium").apply()
+    fun setGeminiMicSensitivity(c: Context, v: String) = sp(c).edit().putString("gemini_mic_sensitivity", if (v in setOf("low", "medium", "high")) v else "medium").save()
 
     fun geminiLiveEnabled(c: Context): Boolean = sp(c).getBoolean("gemini_live_enabled", key(c, "gemini").isNotBlank())
     fun setGeminiLiveEnabled(c: Context, enabled: Boolean) {
-        sp(c).edit().putBoolean("gemini_live_enabled", enabled).apply()
+        sp(c).edit().putBoolean("gemini_live_enabled", enabled).save()
     }
 
     // ---- trading (Orion Trading)
     // ---- trading
     /** Analysis-first trading is enabled by default; order placement needs an explicit opt-in. */
     fun tradingReadOnly(c: Context): Boolean = sp(c).getBoolean("trading_read_only", true)
-    fun setTradingReadOnly(c: Context, enabled: Boolean) = sp(c).edit().putBoolean("trading_read_only", enabled).apply()
+    fun setTradingReadOnly(c: Context, enabled: Boolean) = sp(c).edit().putBoolean("trading_read_only", enabled).save()
 
     /** Active task preset changes planning emphasis, never the underlying safety gates. */
     fun taskPreset(c: Context): String = sp(c).getString("task_preset", "GENERAL")?.uppercase()?.takeIf { it in setOf("GENERAL", "TRADING", "GAMING", "RESEARCH") } ?: "GENERAL"
-    fun setTaskPreset(c: Context, preset: String) = sp(c).edit().putString("task_preset", preset.uppercase().takeIf { it in setOf("GENERAL", "TRADING", "GAMING", "RESEARCH") } ?: "GENERAL").apply()
+    fun setTaskPreset(c: Context, preset: String) = sp(c).edit().putString("task_preset", preset.uppercase().takeIf { it in setOf("GENERAL", "TRADING", "GAMING", "RESEARCH") } ?: "GENERAL").save()
 
     /** PLAN blocks write tools; ACT uses normal scoped controls; FULL still keeps safety and confirmation gates. */
     fun executionMode(c: Context): String = sp(c).getString("execution_mode", "ACT")?.uppercase()?.takeIf { it in setOf("PLAN", "ACT", "FULL") } ?: "ACT"
-    fun setExecutionMode(c: Context, mode: String) = sp(c).edit().putString("execution_mode", mode.uppercase().takeIf { it in setOf("PLAN", "ACT", "FULL") } ?: "ACT").apply()
+    fun setExecutionMode(c: Context, mode: String) = sp(c).edit().putString("execution_mode", mode.uppercase().takeIf { it in setOf("PLAN", "ACT", "FULL") } ?: "ACT").save()
     fun bybitKey(c: Context): String =
         ApiKeyVault.read(c, "enc_bybit_key", "bybit_key")
     fun bybitSecret(c: Context): String =
@@ -285,33 +285,33 @@ object Prefs {
     fun derivToken(c: Context): String = ApiKeyVault.read(c, "enc_deriv_token", "deriv_token")
     fun setDerivToken(c: Context, token: String): Boolean = ApiKeyVault.write(c, "enc_deriv_token", "deriv_token", token)
     fun derivAppId(c: Context): String = sp(c).getString("deriv_app_id", DerivProtocol.DEFAULT_APP_ID) ?: DerivProtocol.DEFAULT_APP_ID
-    fun setDerivAppId(c: Context, v: String) = sp(c).edit().putString("deriv_app_id", v.filter { it.isDigit() }.ifBlank { DerivProtocol.DEFAULT_APP_ID }).apply()
+    fun setDerivAppId(c: Context, v: String) = sp(c).edit().putString("deriv_app_id", v.filter { it.isDigit() }.ifBlank { DerivProtocol.DEFAULT_APP_ID }).save()
     fun derivRealAllowed(c: Context): Boolean = sp(c).getBoolean("deriv_real_ok", false)
-    fun setDerivRealAllowed(c: Context, v: Boolean) = sp(c).edit().putBoolean("deriv_real_ok", v).apply()
+    fun setDerivRealAllowed(c: Context, v: Boolean) = sp(c).edit().putBoolean("deriv_real_ok", v).save()
     fun deskAuto(c: Context): Boolean = sp(c).getBoolean("desk_auto", false)
-    fun setDeskAuto(c: Context, v: Boolean) = sp(c).edit().putBoolean("desk_auto", v).apply()
+    fun setDeskAuto(c: Context, v: Boolean) = sp(c).edit().putBoolean("desk_auto", v).save()
 
     fun bybitTestnet(c: Context): Boolean = sp(c).getBoolean("bybit_test", true)
-    fun setBybitTestnet(c: Context, v: Boolean) = sp(c).edit().putBoolean("bybit_test", v).apply()
+    fun setBybitTestnet(c: Context, v: Boolean) = sp(c).edit().putBoolean("bybit_test", v).save()
 
     fun maxOrderUsd(c: Context): Float = sp(c).getFloat("max_order", 100f)
-    fun setMaxOrderUsd(c: Context, v: Float) = sp(c).edit().putFloat("max_order", v).apply()
+    fun setMaxOrderUsd(c: Context, v: Float) = sp(c).edit().putFloat("max_order", v).save()
 
     fun maxRiskPct(c: Context): Float = sp(c).getFloat("max_risk", 2f)
-    fun setMaxRiskPct(c: Context, v: Float) = sp(c).edit().putFloat("max_risk", v).apply()
+    fun setMaxRiskPct(c: Context, v: Float) = sp(c).edit().putFloat("max_risk", v).save()
 
     fun watchlist(c: Context): String = sp(c).getString("watchlist", "BTCUSDT,ETHUSDT,SOLUSDT,XRPUSDT,BNBUSDT") ?: ""
-    fun setWatchlist(c: Context, v: String) = sp(c).edit().putString("watchlist", v).apply()
+    fun setWatchlist(c: Context, v: String) = sp(c).edit().putString("watchlist", v).save()
 
     fun watchOn(c: Context): Boolean = sp(c).getBoolean("watch_on", false)
-    fun setWatchOn(c: Context, v: Boolean) = sp(c).edit().putBoolean("watch_on", v).apply()
+    fun setWatchOn(c: Context, v: Boolean) = sp(c).edit().putBoolean("watch_on", v).save()
 
     fun watchMinutes(c: Context): Int = sp(c).getInt("watch_min", 10)
-    fun setWatchMinutes(c: Context, v: Int) = sp(c).edit().putInt("watch_min", v.coerceIn(5, 120)).apply()
+    fun setWatchMinutes(c: Context, v: Int) = sp(c).edit().putInt("watch_min", v.coerceIn(5, 120)).save()
 
     /** JSON list of price alerts: [{"symbol":"BTCUSDT","dir":"above","price":70000}] */
     fun alerts(c: Context): String = sp(c).getString("alerts", "[]") ?: "[]"
-    fun setAlerts(c: Context, v: String) = sp(c).edit().putString("alerts", v).apply()
+    fun setAlerts(c: Context, v: String) = sp(c).edit().putString("alerts", v).save()
 
     /** Optional command/agent provider override. Empty means inherit the normal chat provider. */
     fun commandProviderId(c: Context): String? = sp(c).getString("command_provider_id", null)
@@ -331,11 +331,11 @@ object Prefs {
         val provider = Providers.find(providerId) ?: return
         val model = modelId.trim().take(180).ifBlank { provider.textModel }
         sp(c).edit().putString("command_provider_id", provider.id)
-            .putString("command_model_id", model).apply()
+            .putString("command_model_id", model).save()
     }
 
     fun clearCommandProvider(c: Context) {
-        sp(c).edit().remove("command_provider_id").remove("command_model_id").apply()
+        sp(c).edit().remove("command_provider_id").remove("command_model_id").save()
     }
 
     /** Which service answers chat (vision=false) or reads the screen (vision=true). */
@@ -350,17 +350,17 @@ object Prefs {
     }
 
     fun setProvider(c: Context, vision: Boolean, pid: String) =
-        sp(c).edit().putString(if (vision) "provider_vision" else "provider_text", pid).apply()
+        sp(c).edit().putString(if (vision) "provider_vision" else "provider_text", pid).save()
 
     /** Forget a saved model the provider has proven wrong, so the provider default is used next. */
-    fun resetModel(c: Context, p: Provider, vision: Boolean) = sp(c).edit().remove((if (vision) "vm_" else "tm_") + p.id).apply()
+    fun resetModel(c: Context, p: Provider, vision: Boolean) = sp(c).edit().remove((if (vision) "vm_" else "tm_") + p.id).save()
 
     fun model(c: Context, p: Provider, vision: Boolean): String {
         val def = if (vision) (p.visionModel ?: p.textModel) else p.textModel
         val saved = sp(c).getString((if (vision) "vm_" else "tm_") + p.id, null)
         // A judge/classifier/embedding model can never answer chat; a saved one would fail every turn forever.
         if (!vision && saved != null && ProviderModelCapabilityPolicy.mustEvict(saved)) {
-            sp(c).edit().remove("tm_" + p.id).apply()
+            sp(c).edit().remove("tm_" + p.id).save()
             return def
         }
         // Migrate stale NVIDIA preferences. Model pickers can persist embedding,
@@ -370,14 +370,14 @@ object Prefs {
         // ordinary OpenAI-compatible chat/completions image requests. Migrate them to
         // the provider's supported standard image-understanding model.
         if (vision && p.id == "gemini" && saved != null && saved.lowercase().contains("live")) {
-            sp(c).edit().putString("vm_${p.id}", def).apply()
+            sp(c).edit().putString("vm_${p.id}", def).save()
             return def
         }
         // Groq retired its old Llama 4 vision endpoints. Migrate saved models to its
         // current Qwen multimodal endpoint instead of repeatedly receiving HTTP 404.
         if (vision && p.id == "groq" && saved != null &&
             (saved.lowercase().contains("llama-4") || saved.lowercase().contains("llama-3.2") || saved.lowercase().contains("qwen3.6"))) {
-            sp(c).edit().putString("vm_${p.id}", def).apply()
+            sp(c).edit().putString("vm_${p.id}", def).save()
             return def
         }
         if (p.id == "nvidia" && saved != null) {
@@ -392,7 +392,7 @@ object Prefs {
                 "embed", "retriever", "rerank", "vlm", "vision", "-vl", "llava", "paligemma"
             ).any { id.contains(it) }
             if (retired || incompatibleChat) {
-                sp(c).edit().putString((if (vision) "vm_" else "tm_") + p.id, def).apply()
+                sp(c).edit().putString((if (vision) "vm_" else "tm_") + p.id, def).save()
                 return def
             }
         }
@@ -400,7 +400,7 @@ object Prefs {
     }
 
     fun setModel(c: Context, p: Provider, vision: Boolean, m: String) =
-        sp(c).edit().putString((if (vision) "vm_" else "tm_") + p.id, m).apply()
+        sp(c).edit().putString((if (vision) "vm_" else "tm_") + p.id, m).save()
 
     /**
      * Multi-model routing (default on): a failing model falls over to a backup. Turn it off for single-model mode:
@@ -411,22 +411,22 @@ object Prefs {
      * On (default): wipes, deletes, payments and outgoing messages run without a confirmation popup.
      */
     fun fullAutonomy(c: Context): Boolean = sp(c).getBoolean("full_autonomy", true)
-    fun setFullAutonomy(c: Context, v: Boolean) = sp(c).edit().putBoolean("full_autonomy", v).apply()
+    fun setFullAutonomy(c: Context, v: Boolean) = sp(c).edit().putBoolean("full_autonomy", v).save()
 
     fun autoSwitch(c: Context): Boolean = sp(c).getBoolean("multi_model", true)
-    fun setAutoSwitch(c: Context, v: Boolean) = sp(c).edit().putBoolean("multi_model", v).apply()
+    fun setAutoSwitch(c: Context, v: Boolean) = sp(c).edit().putBoolean("multi_model", v).save()
 
     /** Defaults on to avoid burning free-tier quota through repeated provider/model fallbacks. */
     fun quotaSaver(c: Context): Boolean = sp(c).getBoolean("quota_saver", true)
-    fun setQuotaSaver(c: Context, v: Boolean) = sp(c).edit().putBoolean("quota_saver", v).apply()
+    fun setQuotaSaver(c: Context, v: Boolean) = sp(c).edit().putBoolean("quota_saver", v).save()
 
     /** Paid or metered provider/model requests are blocked unless the user explicitly opts in. */
     fun allowPaidProviders(c: Context): Boolean = sp(c).getBoolean("allow_paid_providers", true)
-    fun setAllowPaidProviders(c: Context, v: Boolean) = sp(c).edit().putBoolean("allow_paid_providers", v).apply()
+    fun setAllowPaidProviders(c: Context, v: Boolean) = sp(c).edit().putBoolean("allow_paid_providers", v).save()
 
     /** Whether Orion may save new successful tool routes for future planning. */
     fun routeLearning(c: Context): Boolean = sp(c).getBoolean("route_learning", true)
-    fun setRouteLearning(c: Context, enabled: Boolean) = sp(c).edit().putBoolean("route_learning", enabled).apply()
+    fun setRouteLearning(c: Context, enabled: Boolean) = sp(c).edit().putBoolean("route_learning", enabled).save()
 
     val knownLanguageLabels: Map<String, String> = linkedMapOf(
         "en" to "English",
@@ -445,7 +445,7 @@ object Prefs {
 
     fun setKnownLanguages(c: Context, languages: Set<String>) {
         val safe = languages.filter { it in knownLanguageLabels.keys }.toSet().ifEmpty { setOf("en") }
-        sp(c).edit().putStringSet("known_languages", safe).apply()
+        sp(c).edit().putStringSet("known_languages", safe).save()
     }
 
     fun languagePolicy(c: Context): String {
@@ -459,55 +459,55 @@ object Prefs {
         // The anime character is the default call visual; one-time move off the old default orb.
         val p = sp(c)
         if (!p.getBoolean("live_call_char_default", false)) {
-            p.edit().putBoolean("live_call_char_default", true).putString("live_call_style", "character").apply()
+            p.edit().putBoolean("live_call_char_default", true).putString("live_call_style", "character").save()
         }
         return LiveCallStylePolicy.normalize(p.getString("live_call_style", "character"))
     }
     fun setLiveCallStyle(c: Context, v: String) = sp(c).edit()
-        .putString("live_call_style", LiveCallStylePolicy.normalize(v)).apply()
+        .putString("live_call_style", LiveCallStylePolicy.normalize(v)).save()
 
     fun bargeIn(c: Context): Boolean = sp(c).getBoolean("barge_in", true)
     fun voice(c: Context): Boolean = sp(c).getBoolean("voice", true)
-    fun setVoice(c: Context, v: Boolean) = sp(c).edit().putBoolean("voice", v).apply()
+    fun setVoice(c: Context, v: Boolean) = sp(c).edit().putBoolean("voice", v).save()
 
     fun hands(c: Context): Boolean = sp(c).getBoolean("hands", true)
-    fun setHands(c: Context, v: Boolean) = sp(c).edit().putBoolean("hands", v).apply()
+    fun setHands(c: Context, v: Boolean) = sp(c).edit().putBoolean("hands", v).save()
 
     fun wake(c: Context): Boolean = sp(c).getBoolean("wake", false)
-    fun setWake(c: Context, v: Boolean) = sp(c).edit().putBoolean("wake", v).apply()
+    fun setWake(c: Context, v: Boolean) = sp(c).edit().putBoolean("wake", v).save()
 
     /** 0 is strict/less sensitive; 100 is more sensitive. */
     fun wakeSensitivity(c: Context): Int = sp(c).getInt("wake_sensitivity", 55).coerceIn(0, 100)
-    fun setWakeSensitivity(c: Context, value: Int) = sp(c).edit().putInt("wake_sensitivity", value.coerceIn(0, 100)).apply()
+    fun setWakeSensitivity(c: Context, value: Int) = sp(c).edit().putInt("wake_sensitivity", value.coerceIn(0, 100)).save()
     fun wakeThreshold(c: Context): Float = WakeWordPolicy.thresholdForSensitivity(wakeSensitivity(c))
 
     fun wakeTestMode(c: Context): Boolean = sp(c).getBoolean("wake_test_mode", false)
-    fun setWakeTestMode(c: Context, enabled: Boolean) = sp(c).edit().putBoolean("wake_test_mode", enabled).apply()
+    fun setWakeTestMode(c: Context, enabled: Boolean) = sp(c).edit().putBoolean("wake_test_mode", enabled).save()
 
     /** When enabled, speech input must use Android on-device recognition or fail closed. */
     fun offlineSpeechOnly(c: Context): Boolean = sp(c).getBoolean("offline_speech_only", true)
-    fun setOfflineSpeechOnly(c: Context, v: Boolean) = sp(c).edit().putBoolean("offline_speech_only", v).apply()
+    fun setOfflineSpeechOnly(c: Context, v: Boolean) = sp(c).edit().putBoolean("offline_speech_only", v).save()
 
     /** Prevent text-to-speech from using a voice that requires a network service. */
     fun offlineVoiceOnly(c: Context): Boolean = sp(c).getBoolean("offline_voice_only", true)
     /** Opt-in: speak chat replies with Gemini's voice (online). Off by default; local voice remains the fallback. */
     fun geminiChatVoice(c: Context): Boolean = sp(c).getBoolean("gemini_chat_voice", false)
-    fun setGeminiChatVoice(c: Context, v: Boolean) = sp(c).edit().putBoolean("gemini_chat_voice", v).apply()
-    fun setOfflineVoiceOnly(c: Context, v: Boolean) = sp(c).edit().putBoolean("offline_voice_only", v).apply()
+    fun setGeminiChatVoice(c: Context, v: Boolean) = sp(c).edit().putBoolean("gemini_chat_voice", v).save()
+    fun setOfflineVoiceOnly(c: Context, v: Boolean) = sp(c).edit().putBoolean("offline_voice_only", v).save()
 
     /** Enable model-aware routing for assistant requests. */
     fun modelRouting(c: Context): Boolean = sp(c).getBoolean("model_routing", true)
-    fun setModelRouting(c: Context, v: Boolean) = sp(c).edit().putBoolean("model_routing", v).apply()
+    fun setModelRouting(c: Context, v: Boolean) = sp(c).edit().putBoolean("model_routing", v).save()
     /** The shared living orb is the default identity; other companion skins remain selectable. */
     fun companionChar(c: Context): Int = sp(c).getInt("companion_char", 3)
-    fun setCompanionChar(c: Context, v: Int) = sp(c).edit().putInt("companion_char", v).apply()
+    fun setCompanionChar(c: Context, v: Int) = sp(c).edit().putInt("companion_char", v).save()
     fun lastChatSeen(c: Context): Long = sp(c).getLong("chat_last_seen", 0L)
-    fun setLastChatSeen(c: Context, v: Long) = sp(c).edit().putLong("chat_last_seen", v).apply()
+    fun setLastChatSeen(c: Context, v: Long) = sp(c).edit().putLong("chat_last_seen", v).save()
     fun companionVoice(c: Context): Boolean = sp(c).getBoolean("companion_voice", false)
-    fun setCompanionVoice(c: Context, v: Boolean) = sp(c).edit().putBoolean("companion_voice", v).apply()
+    fun setCompanionVoice(c: Context, v: Boolean) = sp(c).edit().putBoolean("companion_voice", v).save()
     /** Kokoro is the canonical spoken identity; Android TTS remains the compatibility fallback. */
     fun neuralVoice(c: Context): Boolean = sp(c).getBoolean("neural_voice", true)
-    fun setNeuralVoice(c: Context, v: Boolean) = sp(c).edit().putBoolean("neural_voice", v).apply()
+    fun setNeuralVoice(c: Context, v: Boolean) = sp(c).edit().putBoolean("neural_voice", v).save()
 
     val KOKORO_BRITISH_VOICES = listOf("bf_emma", "bf_isabella")
     fun kokoroVoice(c: Context): String {
@@ -516,7 +516,7 @@ object Prefs {
     }
     fun setKokoroVoice(c: Context, value: String) {
         val safe = value.takeIf { it in KOKORO_BRITISH_VOICES } ?: "bf_emma"
-        sp(c).edit().putString("kokoro_voice", safe).apply()
+        sp(c).edit().putString("kokoro_voice", safe).save()
     }
     /** Speaker IDs from the official sherpa-onnx Kokoro English v0.19 model. */
     fun kokoroSpeakerId(c: Context): Int = when (kokoroVoice(c)) {
@@ -525,99 +525,102 @@ object Prefs {
     }
 
     fun deepVoice(c: Context): Boolean = sp(c).getBoolean("deep", false)
-    fun setDeepVoice(c: Context, v: Boolean) = sp(c).edit().putBoolean("deep", v).apply()
+    fun setDeepVoice(c: Context, v: Boolean) = sp(c).edit().putBoolean("deep", v).save()
 
     fun rate(c: Context): Float = sp(c).getFloat("rate", 0.98f)
-    fun setRate(c: Context, v: Float) = sp(c).edit().putFloat("rate", v).apply()
+    fun setRate(c: Context, v: Float) = sp(c).edit().putFloat("rate", v).save()
 
     fun userName(c: Context): String = sp(c).getString("username", "Kingi Jim") ?: "Kingi Jim"
-    fun setUserName(c: Context, v: String) = sp(c).edit().putString("username", v.trim()).apply()
+    fun setUserName(c: Context, v: String) = sp(c).edit().putString("username", v.trim()).save()
 
     fun autoMemory(c: Context): Boolean = sp(c).getBoolean("automemory", true)
-    fun setAutoMemory(c: Context, v: Boolean) = sp(c).edit().putBoolean("automemory", v).apply()
+    fun setAutoMemory(c: Context, v: Boolean) = sp(c).edit().putBoolean("automemory", v).save()
 
     /** Whether memory text may be sent to an external embedding endpoint (e.g. Ollama). Off by default: memory never leaves the device unless the owner opts in. */
     fun embeddingThirdPartyAllowed(c: Context): Boolean = sp(c).getBoolean("embedding_third_party", false)
-    fun setEmbeddingThirdPartyAllowed(c: Context, v: Boolean) = sp(c).edit().putBoolean("embedding_third_party", v).apply()
+    fun setEmbeddingThirdPartyAllowed(c: Context, v: Boolean) = sp(c).edit().putBoolean("embedding_third_party", v).save()
 
     /** Ollama base URL for the embeddings endpoint; empty means not configured. */
     fun ollamaBaseUrl(c: Context): String = sp(c).getString("ollama_base_url", "http://127.0.0.1:11434") ?: "http://127.0.0.1:11434"
-    fun setOllamaBaseUrl(c: Context, v: String) = sp(c).edit().putString("ollama_base_url", v.take(200)).apply()
+    fun setOllamaBaseUrl(c: Context, v: String) = sp(c).edit().putString("ollama_base_url", v.take(200)).save()
 
     /** Embedding model name sent to Ollama; empty means default. */
     fun ollamaEmbeddingModel(c: Context): String = sp(c).getString("ollama_embedding_model", "nomic-embed-text") ?: "nomic-embed-text"
-    fun setOllamaEmbeddingModel(c: Context, v: String) = sp(c).edit().putString("ollama_embedding_model", v.take(100)).apply()
+    fun setOllamaEmbeddingModel(c: Context, v: String) = sp(c).edit().putString("ollama_embedding_model", v.take(100)).save()
 
     /** A separate in-app disclosure is shown before the AccessibilityService can be enabled. */
     fun accessibilityDisclosureSeen(c: Context): Boolean = sp(c).getBoolean("accessibility_disclosure_seen", false)
-    fun setAccessibilityDisclosureSeen(c: Context, v: Boolean) = sp(c).edit().putBoolean("accessibility_disclosure_seen", v).apply()
+    fun setAccessibilityDisclosureSeen(c: Context, v: Boolean) = sp(c).edit().putBoolean("accessibility_disclosure_seen", v).save()
     fun accessibilityDisclosureAccepted(c: Context): Boolean = sp(c).getBoolean("accessibility_disclosure_accepted", false)
     fun setAccessibilityDisclosureAccepted(c: Context, v: Boolean) {
         sp(c).edit().putBoolean("accessibility_disclosure_accepted", v)
-            .putBoolean("accessibility_disclosure_seen", true).apply()
+            .putBoolean("accessibility_disclosure_seen", true).save()
     }
 
     fun voiceName(c: Context): String = sp(c).getString("voicename", "") ?: ""
-    fun setVoiceName(c: Context, v: String) = sp(c).edit().putString("voicename", v).apply()
+    fun setVoiceName(c: Context, v: String) = sp(c).edit().putString("voicename", v).save()
 
     /** 0 = Orion (robot), 1 = Nova (friendly face) */
     fun avatar(c: Context): Int = sp(c).getInt("avatar", 0)
-    fun setAvatar(c: Context, v: Int) = sp(c).edit().putInt("avatar", v.coerceIn(0, 5)).apply()
+    fun setAvatar(c: Context, v: Int) = sp(c).edit().putInt("avatar", v.coerceIn(0, 5)).save()
 
     /** Persistent conversational character, independent of the avatar drawing. */
     fun characterProfile(c: Context): String = CharacterProfile.get(sp(c).getString("character_profile", "orion")).id
     fun setCharacterProfile(c: Context, id: String) {
         val safe = CharacterProfile.get(id).id
-        sp(c).edit().putString("character_profile", safe).apply()
+        sp(c).edit().putString("character_profile", safe).save()
     }
 
     /** Owner-editable identity fields. These affect presentation and prompt guidance only. */
     fun orionEntityName(c: Context): String =
         sp(c).getString("orion_entity_name", "Orion")?.trim()?.take(40)?.ifBlank { "Orion" } ?: "Orion"
     fun setOrionEntityName(c: Context, value: String) =
-        sp(c).edit().putString("orion_entity_name", value.trim().replace(Regex("\\s+"), " ").take(40).ifBlank { "Orion" }).apply()
+        sp(c).edit().putString("orion_entity_name", value.trim().replace(Regex("\\s+"), " ").take(40).ifBlank { "Orion" }).save()
 
     fun orionEntityDescription(c: Context): String =
         sp(c).getString("orion_entity_description", "")?.take(1200).orEmpty()
     fun setOrionEntityDescription(c: Context, value: String) =
-        sp(c).edit().putString("orion_entity_description", value.trim().take(1200)).apply()
+        sp(c).edit().putString("orion_entity_description", value.trim().take(1200)).save()
 
     fun orionEntityPhilosophy(c: Context): String =
         sp(c).getString("orion_entity_philosophy", "")?.take(2400).orEmpty()
     fun setOrionEntityPhilosophy(c: Context, value: String) =
-        sp(c).edit().putString("orion_entity_philosophy", value.trim().take(2400)).apply()
+        sp(c).edit().putString("orion_entity_philosophy", value.trim().take(2400)).save()
 
     /** Quiet period: Orion will not speak up proactively between startHour and endHour (local 24h). */
     fun quietPeriodStartHour(c: Context): Int = sp(c).getInt("quiet_start_hour", 22).coerceIn(0, 23)
-    fun setQuietPeriodStartHour(c: Context, v: Int) = sp(c).edit().putInt("quiet_start_hour", v.coerceIn(0, 23)).apply()
+    fun setQuietPeriodStartHour(c: Context, v: Int) = sp(c).edit().putInt("quiet_start_hour", v.coerceIn(0, 23)).save()
     fun quietPeriodEndHour(c: Context): Int = sp(c).getInt("quiet_end_hour", 7).coerceIn(0, 23)
-    fun setQuietPeriodEndHour(c: Context, v: Int) = sp(c).edit().putInt("quiet_end_hour", v.coerceIn(0, 23)).apply()
+    fun setQuietPeriodEndHour(c: Context, v: Int) = sp(c).edit().putInt("quiet_end_hour", v.coerceIn(0, 23)).save()
 
     /** Maximum proactive notifications per hour; 0 disables proactive speaking entirely. */
     fun proactiveMaxPerHour(c: Context): Int = sp(c).getInt("proactive_max_per_hour", 3).coerceIn(0, 60)
-    fun setProactiveMaxPerHour(c: Context, v: Int) = sp(c).edit().putInt("proactive_max_per_hour", v.coerceIn(0, 60)).apply()
+    fun setProactiveMaxPerHour(c: Context, v: Int) = sp(c).edit().putInt("proactive_max_per_hour", v.coerceIn(0, 60)).save()
 
     /** Minimum milliseconds between proactive spoken interruptions (default 20 minutes). */
     fun proactiveMinIntervalMs(c: Context): Long = sp(c).getLong("proactive_min_interval_ms", 20L * 60L * 1000L).coerceAtLeast(5 * 60_000L)
-    fun setProactiveMinIntervalMs(c: Context, v: Long) = sp(c).edit().putLong("proactive_min_interval_ms", v.coerceAtLeast(5 * 60_000L)).apply()
+    fun setProactiveMinIntervalMs(c: Context, v: Long) = sp(c).edit().putLong("proactive_min_interval_ms", v.coerceAtLeast(5 * 60_000L)).save()
 
     /** Battery percent below which Orion may suggest charging before a long task (0 disables). */
     fun proactiveBatteryLowThreshold(c: Context): Int = sp(c).getInt("proactive_battery_low", 20).coerceIn(0, 100)
-    fun setProactiveBatteryLowThreshold(c: Context, v: Int) = sp(c).edit().putInt("proactive_battery_low", v.coerceIn(0, 100)).apply()
+    fun setProactiveBatteryLowThreshold(c: Context, v: Int) = sp(c).edit().putInt("proactive_battery_low", v.coerceIn(0, 100)).save()
 
     /** Timestamp of the last proactive spoken interruption, for throttling. */
     fun lastProactiveSpokenAt(c: Context): Long = sp(c).getLong("last_proactive_spoken_at", 0L)
-    fun setLastProactiveSpokenAt(c: Context, v: Long) = sp(c).edit().putLong("last_proactive_spoken_at", v).apply()
+    fun setLastProactiveSpokenAt(c: Context, v: Long) = sp(c).edit().putLong("last_proactive_spoken_at", v).save()
 
     /** Calendar events consent duration is managed through OrionSensorConsent; this is the lookahead window. */
     fun calendarLookaheadHours(c: Context): Int = sp(c).getInt("calendar_lookahead_hours", 24).coerceIn(1, 168)
-    fun setCalendarLookaheadHours(c: Context, v: Int) = sp(c).edit().putInt("calendar_lookahead_hours", v.coerceIn(1, 168)).apply()
+    fun setCalendarLookaheadHours(c: Context, v: Int) = sp(c).edit().putInt("calendar_lookahead_hours", v.coerceIn(1, 168)).save()
 
     /** When on, Orion skips cloud providers entirely and prefers the local model (Ollama). */
     fun offlineMode(c: Context): Boolean = sp(c).getBoolean("offline_mode", false)
-    fun setOfflineMode(c: Context, v: Boolean) = sp(c).edit().putBoolean("offline_mode", v).apply()
+    fun setOfflineMode(c: Context, v: Boolean) = sp(c).edit().putBoolean("offline_mode", v).save()
 
     /** When offline and no local provider is configured, fail fast instead of burning budget on timeouts. */
     fun failFastOffline(c: Context): Boolean = sp(c).getBoolean("fail_fast_offline", true)
-    fun setFailFastOffline(c: Context, v: Boolean) = sp(c).edit().putBoolean("fail_fast_offline", v).apply()
+    fun setFailFastOffline(c: Context, v: Boolean) = sp(c).edit().putBoolean("fail_fast_offline", v).save()
 }
+
+/** Settings are tiny and rare; write them to disk before returning so a process kill right after a toggle cannot lose them (apply() is asynchronous). */
+private fun android.content.SharedPreferences.Editor.save() { commit() }

@@ -1548,7 +1548,8 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
         var reflections = 0
         var autoNudges = 0
         var verifyNudges = 0
-        var postNudges = 0 // after his answer, at most ONE corrective re-ask per command: each one writes a second answer and slows the first
+        var postNudges = 0 // after his answer: each kind of correction has its own limit, and the total per command is MAX_POST_NUDGES
+        var startNudges = 0
         var claimNudges = 0
         var pushbackNudges = 0
         var possibilityNudges = 0
@@ -1577,7 +1578,13 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 messages.put(msg("user", OrionBareAcknowledgmentCheck.PROMPT))
                 turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
             }
-            if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && postNudges < 1 && possibilityNudges < 2) {
+            if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && startNudges < 1 && OrionAutoContinue.plansInsteadOfStarting(command, turn.text, calledThisCommand.size)) {
+                startNudges++; postNudges++
+                messages.put(msg("assistant", turn.text))
+                messages.put(msg("user", OrionAutoContinue.START_PROMPT))
+                turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
+            }
+            if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && postNudges < 6 && possibilityNudges < 2) {
                 val firstNudge = when {
                     OrionPossibilityGuard.claimsImpossibleWithoutTrying(turn.text, calledThisCommand.size) -> OrionPossibilityGuard.POSSIBILITY_PROMPT
                     OrionPossibilityGuard.asksUnneededPermission(turn.text) -> OrionPossibilityGuard.PROCEED_PROMPT
@@ -1757,14 +1764,14 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                         lastRoundResults = emptyList()
                         turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
                     }
-                    if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && postNudges < 1 && OrionAutoContinue.shouldContinue(turn.text, toolRounds, autoNudges)) {
+                    if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && postNudges < 6 && OrionAutoContinue.shouldContinue(turn.text, toolRounds, autoNudges)) {
                         // He promised a next step and stopped: make him do it instead of waiting for "Continue".
                         autoNudges++; postNudges++
                         messages.put(msg("assistant", turn.text))
                         messages.put(msg("user", OrionAutoContinue.PROMPT))
                         turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
                     }
-                    if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && postNudges < 1 && claimNudges < 1) {
+                    if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && postNudges < 6 && claimNudges < 1) {
                         OrionClaimCheck.unbacked(turn.text, calledThisCommand.toList())?.let { claim ->
                             claimNudges++; postNudges++
                             messages.put(msg("assistant", turn.text))
@@ -1772,7 +1779,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                             turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
                         }
                     }
-                    if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && postNudges < 1 && verifyNudges < OrionVerifyGate.MAX_NUDGES) {
+                    if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && postNudges < 6 && verifyNudges < OrionVerifyGate.MAX_NUDGES) {
                         OrionVerifyGate.reason(command, turn.text, calledThisCommand.toList())?.let { why ->
                             verifyNudges++; postNudges++
                             messages.put(msg("assistant", turn.text))
@@ -1780,7 +1787,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                             turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
                         }
                     }
-                    if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && postNudges < 1 && reviewNudges < 2) {
+                    if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && postNudges < 6 && reviewNudges < 2) {
                         val note = OrionDelegation.reviewNote(OrionWorkers.uncollected(commandStartedAt).map { Triple(it.id, it.label, it.state.name.lowercase()) })
                         if (note.isNotBlank()) {
                             reviewNudges++; postNudges++
@@ -1789,14 +1796,14 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                             turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
                         }
                     }
-                    if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && postNudges < 1 && pushbackNudges < 1 &&
+                    if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && postNudges < 6 && pushbackNudges < 1 &&
                         OrionCognitivePushback.isWeightyProposal(command) && OrionCognitivePushback.looksLikeBareAgreement(turn.text)) {
                         pushbackNudges++; postNudges++
                         messages.put(msg("assistant", turn.text))
                         messages.put(msg("user", OrionCognitivePushback.PROMPT))
                         turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
                     }
-                    if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && postNudges < 1 && possibilityNudges < 2) {
+                    if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && postNudges < 6 && possibilityNudges < 2) {
                         val nudge = when {
                             OrionPossibilityGuard.claimsImpossibleWithoutTrying(turn.text, calledThisCommand.size) -> OrionPossibilityGuard.POSSIBILITY_PROMPT
                             OrionPossibilityGuard.asksUnneededPermission(turn.text) -> OrionPossibilityGuard.PROCEED_PROMPT

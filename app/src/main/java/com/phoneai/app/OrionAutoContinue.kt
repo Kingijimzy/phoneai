@@ -19,4 +19,19 @@ internal object OrionAutoContinue {
         if (finished.containsMatchIn(tail)) return false
         return promise.containsMatchIn(tail) || t.endsWith(":") || t.endsWith("…") || t.endsWith("...")
     }
+
+    const val START_PROMPT = "You wrote a plan instead of starting. The job is yours to do: take step one now with a tool call (shell, build, search, file write), " +
+        "then keep going stage by stage. Pick the route yourself; do not offer options or wait for approval. Report when there is a result."
+
+    private val taskAsk = Regex("""(?i)\b(build|make|create|port|write|implement|set ?up|install|fix|deploy|download|clone|convert|migrate|finish|continue|do|run|add|develop|code)\b""")
+    private val planShape = Regex("""(?i)(route [ab]\b|option [ab12]\b|plan:|here'?s (the|my) plan|here is (the|my) plan|phase 1|stage 1|step 1[.:)]|i (would|propose|suggest|recommend)|my approach|the approach)""")
+
+    /** A task answered by a plan or a menu of routes, with no tool tried: start it instead. Bounded to one nudge by the caller. */
+    fun plansInsteadOfStarting(command: String, reply: String, toolsCalled: Int): Boolean {
+        if (toolsCalled > 0) return false
+        val r = reply.trim()
+        if (r.length < 120 || !taskAsk.containsMatchIn(command.take(300))) return false
+        if (command.trim().endsWith("?") && command.length < 90) return false
+        return planShape.containsMatchIn(r)
+    }
 }
