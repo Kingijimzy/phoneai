@@ -59,8 +59,13 @@ internal object OrionMindState {
     fun heavyPausedFor(body: Body): Boolean =
         (body.batteryPercent != null && body.batteryPercent <= 15 && !body.charging) || body.thermal >= THERMAL_SEVERE || lowStorage(body)
 
-    private val HEAVY = listOf("termux_command", "spawn_worker", "shell", "dev_shell", "build", "install", "download", "clone", "render")
-    fun isHeavy(tool: String): Boolean = HEAVY.any { tool == it || tool.contains(it) }
+    /**
+     * Only genuinely heavy work waits on a weak body. The shell family (shell, dev_shell, termux_command) is how he reads the battery,
+     * lists files and runs light checks, so pausing it at low battery froze every step; those never pause.
+     */
+    private val HEAVY = listOf("spawn_worker", "build", "install", "download", "clone", "render")
+    private val LIGHT = setOf("shell", "dev_shell", "termux_command", "read", "read_file", "dev_read", "dev_write", "write_file", "execute_system_op", "python_exec")
+    fun isHeavy(tool: String): Boolean = tool !in LIGHT && HEAVY.any { tool == it || tool.contains(it) }
 
     /** Safety > commitments > self-heal > maintenance > curiosity. */
     fun chooseDrive(safetyAlarm: Boolean, dueCommitments: Int, failureStreak: Int, blockedTools: Int, maintenanceDue: Boolean): Drive = when {
