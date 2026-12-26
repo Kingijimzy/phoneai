@@ -47,10 +47,13 @@ class OrionMindStateTest {
 
     @Test fun heavyWorkPausesOnLowBatteryOrHeatButLightWorkDoesNot() {
         val low = OrionMindState.Body(10, false, 0, 0L)
-        assertNotNull(OrionMindState.blockReason("termux_command", low))
+        assertNotNull(OrionMindState.blockReason("spawn_worker", low))
+        assertNull(OrionMindState.blockReason("termux_command", low))
+        assertNull(OrionMindState.blockReason("shell", low))
         assertNull(OrionMindState.blockReason("read_file", low))
-        assertNull(OrionMindState.blockReason("termux_command", OrionMindState.Body(10, true, 0, 0L)))
-        assertNotNull(OrionMindState.blockReason("shell", OrionMindState.Body(90, false, 3, 0L)))
+        assertNull(OrionMindState.blockReason("spawn_worker", OrionMindState.Body(10, true, 0, 0L)))
+        assertNotNull(OrionMindState.blockReason("build_apk", OrionMindState.Body(90, false, 3, 0L)))
+        assertNull(OrionMindState.blockReason("shell", OrionMindState.Body(90, false, 3, 0L)))
     }
 
     @Test fun drivePriorityIsSafetyCommitmentsSelfHealMaintenanceCuriosity() {
@@ -122,9 +125,9 @@ class OrionMindStateTest {
     @Test fun lowStoragePausesHeavyWorkAndSaysHowMuchIsLeft() {
         val tight = OrionMindState.Body(90, true, 0, 0L, 1.2)
         assertTrue(OrionMindState.lowStorage(tight))
-        val why = OrionMindState.blockReason("termux_command", tight)
+        val why = OrionMindState.blockReason("download_file", tight)
         assertNotNull(why); assertTrue(why!!.contains("1.2 GB"))
-        assertNull(OrionMindState.blockReason("read_file", tight))
+        assertNull(OrionMindState.blockReason("read_file", tight)); assertNull(OrionMindState.blockReason("termux_command", tight))
         assertFalse(OrionMindState.lowStorage(OrionMindState.Body(90, true, 0, 0L, 30.0)))
         assertFalse(OrionMindState.lowStorage(OrionMindState.Body(90, true, 0, 0L, null)))
     }
