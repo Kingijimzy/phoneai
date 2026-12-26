@@ -31,9 +31,9 @@ class OrionMindStateTest {
         assertFalse(OrionMindState.snapshot(fine, 0, false).strained)
     }
 
-    @Test fun aToolThatFailsThreeTimesIsSetAsideThenForgiven() {
+    @Test fun aToolThatKeepsFailingIsSetAsideThenForgiven() {
         val t0 = 1_000_000L
-        repeat(3) { OrionMindState.onToolOutcome("browser_open", true, t0) }
+        repeat(OrionMindState.STRIKES) { OrionMindState.onToolOutcome("browser_open", true, t0) }
         assertNotNull(OrionMindState.blockReason("browser_open", null, t0 + 1000))
         assertNull(OrionMindState.blockReason("other_tool", null, t0 + 1000))
         assertNull(OrionMindState.blockReason("browser_open", null, t0 + OrionMindState.BLOCK_MS + 1))
@@ -96,7 +96,7 @@ class OrionMindStateTest {
     }
 
     @Test fun countersSurviveARestartThroughJson() {
-        repeat(3) { OrionMindState.onToolOutcome("flaky", true) }
+        repeat(OrionMindState.STRIKES) { OrionMindState.onToolOutcome("flaky", true) }
         OrionMindState.onCorrection()
         val saved = OrionMindState.toStateJson()
         OrionMindState.resetForTest()
@@ -157,5 +157,10 @@ class OrionMindStateTest {
         repeat(5) { OrionMindState.onToolOutcome("build", true) }
         repeat(8) { OrionMindState.onToolOutcome("fix", false) }
         assertFalse(OrionMindState.runStrained(13))
+    }
+
+    @Test fun hisCoreToolsAreNeverTakenAway() {
+        repeat(20) { OrionMindState.onToolOutcome("shell", true) }
+        assertNull(OrionMindState.blockReason("shell", null))
     }
 }

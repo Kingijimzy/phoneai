@@ -10,9 +10,11 @@ import org.json.JSONObject
  */
 internal object OrionMindState {
     const val STRAIN_CAP = 6          // rounds a strained run may take before it must checkpoint and report
-    const val STRIKES = 3             // failures of one tool before it is set aside
+    const val STRIKES = 6             // failures of one tool in a row before it is set aside
     const val WINDOW = 12             // recent tool outcomes the failure rate is read from
-    const val BLOCK_MS = 30 * 60_000L // how long a struck-out tool stays set aside
+    const val BLOCK_MS = 5 * 60_000L  // how long a struck-out tool stays set aside
+    /** His hands: failing a command is information about the command, never a reason to take the tool away. */
+    val CORE = setOf("shell", "dev_shell", "read", "read_file", "dev_read", "dev_write", "write_file", "execute_system_op", "python_exec", "capability_load", "web_search", "fetch", "web_fetch", "ask_orion", "termux_command")
     const val RECENT_MS = 10 * 60_000L
     const val COOLDOWN_MS = 30 * 60_000L
     private const val PREFS = "orion_mind_state"
@@ -155,7 +157,7 @@ internal object OrionMindState {
         if (failed) {
             streak++
             val n = (strikes[tool] ?: 0) + 1; strikes[tool] = n
-            if (n >= STRIKES) blockedAt[tool] = now
+            if (n >= STRIKES && tool !in CORE) blockedAt[tool] = now
         } else { streak = 0; strikes.remove(tool); blockedAt.remove(tool) }
         Unit
     }.also { persistSoon() }
