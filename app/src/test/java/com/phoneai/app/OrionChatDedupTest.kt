@@ -54,4 +54,13 @@ class OrionChatDedupTest {
         org.junit.Assert.assertEquals("Done.", OrionChatDedup.withoutRepeats(listOf("Done."), "Done."))
         org.junit.Assert.assertEquals(a, OrionChatDedup.withoutRepeats(emptyList(), a))
     }
+
+    @org.junit.Test fun codeAndTablesAreNeverCutEvenWhenTheyRepeat() {
+        val block = "```\npython3 build_the_whole_thing_now.py --target all\n\npython3 build_the_whole_thing_now.py --target all\n```"
+        val seen = OrionChatDedup.seenParagraphs(listOf(block))
+        org.junit.Assert.assertEquals(block, OrionChatDedup.withoutRepeats(seen, block))
+        val row = "| Route | What we own | Cost | Verdict |"
+        val seen2 = OrionChatDedup.seenParagraphs(listOf(row))
+        org.junit.Assert.assertEquals(row + "\n\nafter", OrionChatDedup.withoutRepeats(seen2, row + "\n\nafter"))
+    }
 }

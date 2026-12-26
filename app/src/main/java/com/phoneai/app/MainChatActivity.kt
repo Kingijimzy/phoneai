@@ -2317,8 +2317,15 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
     private val FAILURE_NOTICE = Regex("""^I couldn't (reach|finish|complete|get)""")
 
     private fun addMessage(kind: String, rawText: String) {
+        if (restoresInFlight > 0 && composeChatActive) {
+            runCatching { OrionChatAudit.note(applicationContext, "held-during-restore", kind, rawText) }
+            heldDuringRestore.add(kind to rawText); return
+        }
         val text = if (kind == "ai") OrionChatDedup.withoutRepeats(earlierAiSinceOwner(streamingMessageId), OrionChatText.tidyKeep(rawText)) else rawText
         // Everything in it was already said in this run: show nothing new rather than the same paragraphs again.
+        if (kind == "ai" && text.length < OrionChatText.tidyKeep(rawText).length) {
+            runCatching { OrionChatAudit.note(applicationContext, if (text.isBlank()) "all-repeats" else "repeats-cut", kind, rawText) }
+        }
         if (kind == "ai" && text.isBlank() && rawText.isNotBlank() && earlierAiSinceOwner(streamingMessageId).isNotEmpty()) return
         if (composeChatActive) {
             // She reacts to every message in the chat, spoken or not (the bus ignores a repeat of the same words).
@@ -2472,15 +2479,31 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
         }
     }
 
+    // Restores read the database off the main thread. While one is in flight, anything that arrives is held and shown after it lands,
+    // so rebuilding the timeline can never wipe a message that came in during the read; only the newest restore is applied.
+    private var restoreSeq = 0
+    private var restoresInFlight = 0
+    private val heldDuringRestore = ArrayList<Pair<String, String>>()
+
     override fun onTranscriptRestored(messages: List<Pair<String, String>>) {
-        // Read the database off the main thread, then rebuild the timeline on it.
-        Thread {
-            val structured = runCatching { ChatHistoryStore.loadStructured(applicationContext) }.getOrDefault(emptyList())
-            val activeEvents = runCatching {
-                OrionConversationRepository.get(applicationContext).eventsForActive(applicationContext)
-            }.getOrDefault(emptyList())
-            runOnUiThread { restoreTranscriptOnUi(messages, structured, activeEvents) }
-        }.apply { name = "Orion-chat-restore"; isDaemon = true }.start()
+        runOnUiThread {
+            val seq = ++restoreSeq
+            restoresInFlight++
+            Thread {
+                val structured = runCatching { ChatHistoryStore.loadStructured(applicationContext) }.getOrDefault(emptyList())
+                val activeEvents = runCatching {
+                    OrionConversationRepository.get(applicationContext).eventsForActive(applicationContext)
+                }.getOrDefault(emptyList())
+                runOnUiThread {
+                    restoresInFlight--
+                    if (seq == restoreSeq) restoreTranscriptOnUi(messages, structured, activeEvents)
+                    if (restoresInFlight == 0 && heldDuringRestore.isNotEmpty()) {
+                        val held = ArrayList(heldDuringRestore); heldDuringRestore.clear()
+                        held.forEach { (k, t) -> addMessage(k, t) }
+                    }
+                }
+            }.apply { name = "Orion-chat-restore"; isDaemon = true }.start()
+        }
     }
 
     private fun restoreTranscriptOnUi(

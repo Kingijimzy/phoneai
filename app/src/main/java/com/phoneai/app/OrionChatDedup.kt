@@ -62,7 +62,12 @@ internal object OrionChatDedup {
 
     fun withoutRepeats(seen: Set<String>, text: String): String {
         if (seen.isEmpty() || text.length < 25) return text
-        val kept = text.split(Regex("\\n\\s*\\n")).filter { p -> val n = norm(p); n.length < 25 || n !in seen }
+        // Code and tables are never cut: repeating a command or a row is legitimate, and a hole in code is worse than a repeat.
+        if (text.contains("```")) return text
+        val kept = text.split(PARA_SPLIT).filter { p ->
+            val n = norm(p)
+            n.length < 25 || n !in seen || p.trimStart().startsWith("|") || p.trimStart().startsWith("    ") || p.trimStart().startsWith("$ ")
+        }
         return kept.joinToString("\n\n").trim()
     }
 
