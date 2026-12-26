@@ -66,6 +66,14 @@ internal object OrionLiveMetrics {
         if (tps > 0) add("$tps tok/s")
         if (s.tools > 0) add("${s.tools} tool${if (s.tools == 1) "" else "s"}")
         if (s.failedTools > 0) add("${s.failedTools} failed")
-        if (s.model.isNotBlank()) add(s.model.substringAfterLast('/').take(28))
+        if (s.model.isNotBlank()) {
+            val route = routeOf(s.model)
+            if (route.isNotBlank()) add(route.take(16))
+            add(modelOf(s.model).take(28))
+        }
     }
+
+    /** The model string is "Provider / model"; the provider part tells the owner which route is actually answering. */
+    fun routeOf(label: String): String = if (" / " in label) label.substringBefore(" / ").trim() else ""
+    fun modelOf(label: String): String = (if (" / " in label) label.substringAfter(" / ") else label).substringAfterLast('/')
 }

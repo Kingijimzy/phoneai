@@ -1101,7 +1101,9 @@ internal class Nim internal constructor(private val ctx: Context, private val co
 
         fun attempt(p: Provider, hasBackup: Boolean): String {
             if (cancelled) throw RuntimeException("Stopped.")
-            onStatus?.invoke("Using provider: ${p.label}...")
+            val wasFallback = p.id != selected.id
+            onStatus?.invoke(if (wasFallback) "Using ${p.label} (fallback: ${selected.label} is your choice but did not answer)..." else "Using provider: ${p.label}...")
+            if (!vision) OrionSpeedTrace.notePrompt(runCatching { messages.toString().length }.getOrDefault(0), p.label, wasFallback)
             val startedAt = System.currentTimeMillis()
             var firstAt = 0L
             val timedDelta: ((String) -> Unit)? = delta?.let { d -> { part -> if (firstAt == 0L) firstAt = System.currentTimeMillis(); d(part) } }
