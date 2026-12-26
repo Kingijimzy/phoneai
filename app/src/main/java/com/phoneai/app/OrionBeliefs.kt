@@ -60,6 +60,21 @@ internal object OrionBeliefs {
 
     private fun norm(s: String) = s.lowercase().replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
 
+    /** Index of an older same-scope belief the new text is an update of (most words shared), or -1. Stops stale near-duplicates piling up. */
+    internal fun supersededIndex(list: List<Belief>, scope: String, text: String): Int {
+        val nt = OrionMemoryIndex.tokens(text)
+        if (nt.size < 3) return -1
+        var best = -1; var bestScore = 0.0
+        list.forEachIndexed { idx, b ->
+            if (b.scope != scope) return@forEachIndexed
+            val ot = OrionMemoryIndex.tokens(b.text)
+            if (ot.size < 3) return@forEachIndexed
+            val score = nt.intersect(ot).size.toDouble() / nt.union(ot).size
+            if (score >= 0.6 && score > bestScore) { best = idx; bestScore = score }
+        }
+        return best
+    }
+
     /** Form a belief, or revise the one that already says the same thing. Returns a one-line result. */
     fun form(c: Context, scope: String, text: String, confidence: Int, reason: String, evidence: List<String>, source: String = "self", now: Long = System.currentTimeMillis()): String {
         refusal(text)?.let { return "not stored: $it" }
@@ -68,12 +83,19 @@ internal object OrionBeliefs {
         val ev = evidence.map { it.trim().take(120) }.filter { it.isNotBlank() }.takeLast(4)
         return synchronized(lock) {
             val list = readAll(c)
-            val i = list.indexOfFirst { norm(it.text) == norm(t) }
+            val i = list.indexOfFirst { norm(it.text) == norm(t) }.takeIf { it >= 0 } ?: supersededIndex(list, sc, t)
             if (i >= 0) {
                 val b = list[i]
-                list[i] = b.copy(confidence = confidence.coerceIn(0, 100), reason = reason.trim().take(200).ifBlank { b.reason },
+                val reworded = norm(b.text) != norm(t)
+                list[i] = b.copy(text = if (reworded) t else b.text, confidence = confidence.coerceIn(0, 100), reason = reason.trim().take(200).ifBlank { b.reason },
                     evidence = (b.evidence + ev).distinct().takeLast(4), updatedAt = now, revisions = b.revisions + 1)
-                save(c, list); "revised ${b.id}: $t (now ${list[i].confidence}%)"
+                if (reworded) {
+                    val old = runCatching { JSONObject(file(c).takeIf { it.exists() }?.readText() ?: "{}").optJSONArray("dropped") }.getOrNull() ?: JSONArray()
+                    val keep = JSONArray(); (maxOf(0, old.length() - 9) until old.length()).forEach { keep.put(old.get(it)) }
+                    keep.put(JSONObject().put("text", b.text).put("why", "superseded by newer wording").put("at", now))
+                    save(c, list, keep)
+                } else save(c, list)
+                "revised ${b.id}: $t (now ${list[i].confidence}%)"
             } else {
                 val b = Belief(java.util.UUID.randomUUID().toString().take(8), sc, t, confidence.coerceIn(0, 100), reason.trim().take(200), ev, source, now, now, 0)
                 list += b
