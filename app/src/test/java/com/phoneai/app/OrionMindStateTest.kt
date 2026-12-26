@@ -135,4 +135,20 @@ class OrionMindStateTest {
         val d = OrionMindState.digest("create our own port", 6)
         assertTrue(d.contains("Round 6")); assertTrue(d.contains("2 of 3")); assertTrue(d.contains("termux_command x2")); assertTrue(d.contains("create our own port"))
     }
+
+    @Test fun aRunIsStrainedOnlyByItsOwnFailuresAndOnlyAfterFourRounds() {
+        OrionMindState.onRunStart(60)
+        repeat(4) { OrionMindState.onToolOutcome("t$it", true) }
+        assertFalse(OrionMindState.runStrained(3))
+        assertTrue(OrionMindState.runStrained(4))
+        OrionMindState.onRunStart(60) // a new run does not inherit the last run's failures
+        assertFalse(OrionMindState.runStrained(5))
+    }
+
+    @Test fun aHealthyRunIsNeverStopped() {
+        OrionMindState.onRunStart(60)
+        repeat(10) { OrionMindState.onToolOutcome("ok", false) }
+        OrionMindState.onToolOutcome("odd", true)
+        assertFalse(OrionMindState.runStrained(11))
+    }
 }

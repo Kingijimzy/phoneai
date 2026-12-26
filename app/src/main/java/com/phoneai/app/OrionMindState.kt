@@ -115,12 +115,25 @@ internal object OrionMindState {
     @Volatile private var appCtx: Context? = null
     private var restored = false
     private var turnsSinceReview = 0
+    private val runOutcomes = ArrayList<Boolean>()
+    private var runStreak = 0
 
     internal fun resetForTest() = synchronized(lock) {
-        outcomes.clear(); receipts.clear(); turnsSinceReview = 0; restored = true; streak = 0; strikes.clear(); blockedAt.clear(); correctionAt.clear(); latencyMs = 0; rounds = 0; maxRounds = 0
+        outcomes.clear(); receipts.clear(); runOutcomes.clear(); runStreak = 0; turnsSinceReview = 0; restored = true; streak = 0; strikes.clear(); blockedAt.clear(); correctionAt.clear(); latencyMs = 0; rounds = 0; maxRounds = 0
     }
 
-    fun onRunStart(max: Int) = synchronized(lock) { rounds = 0; maxRounds = max; turnsSinceReview++ }
+    fun onRunStart(max: Int) = synchronized(lock) { rounds = 0; maxRounds = max; turnsSinceReview++; runOutcomes.clear(); runStreak = 0 }
+
+    /**
+     * A run is strained only by what is going wrong IN THIS RUN: at least four rounds in, and half of its own tool calls failing, or four
+     * failures in a row. Earlier runs, slow models and the owner's tone never stop a run that is making progress.
+     */
+    const val STRAIN_MIN_ROUNDS = 4
+    fun runStrained(rounds: Int): Boolean = synchronized(lock) {
+        rounds >= STRAIN_MIN_ROUNDS && ((runOutcomes.size >= 4 && runOutcomes.count { it } * 100 / runOutcomes.size >= 50) || runStreak >= 4)
+    }
+    fun runFailPercent(): Int = synchronized(lock) { if (runOutcomes.isEmpty()) 0 else runOutcomes.count { it } * 100 / runOutcomes.size }
+    fun runFailStreak(): Int = synchronized(lock) { runStreak }
 
     /** Every [REVIEW_EVERY] owner turns without anything saved to memory or skills, a review is due (Hermes does the same). */
     const val REVIEW_EVERY = 10
@@ -131,6 +144,7 @@ internal object OrionMindState {
 
     fun onToolOutcome(tool: String, failed: Boolean, now: Long = System.currentTimeMillis()) = synchronized(lock) {
         lastToolAt = now
+        runOutcomes.add(failed); if (failed) runStreak++ else runStreak = 0
         if (!failed && (tool.contains("belief") || tool.contains("skill") || tool.contains("memory") || tool.contains("remember"))) turnsSinceReview = 0
         receipts.addLast(Triple(tool, !failed, now)); while (receipts.size > 20) receipts.removeFirst()
         outcomes.addLast(failed to now); while (outcomes.size > WINDOW) outcomes.removeFirst()
@@ -283,7 +297,7 @@ internal object OrionMindState {
     /** A strained run stops here: the state is written to the journal and an open loop, and the report is built from facts. */
     fun checkpoint(c: Context, command: String, s: Snapshot, doneTools: List<String>): String {
         val tools = doneTools.distinct().takeLast(6).joinToString(", ").ifBlank { "none yet" }
-        val report = "I stopped after ${s.rounds} rounds on purpose: ${s.recentFailureRate}% of my recent tool calls failed (streak ${s.failureStreak})" +
+        val report = "I stopped after ${s.rounds} rounds on purpose: ${runFailPercent()}% of the tool calls in this run failed (${runFailStreak()} in a row at the end)" +
             (if (s.blocked.isNotEmpty()) ", and I set aside ${s.blocked.joinToString(", ")}" else "") +
             ". Last steps: $tools. Everything done is saved; I will pick this up from the saved state, with a different route, when you say continue."
         runCatching { OrionJournal.append(c, goal = command.take(300), outcome = "checkpointed at round ${s.rounds}: strain ${"%.2f".format(s.strain)}", lesson = "strained run: change route instead of repeating", intention = "resume with another route") }

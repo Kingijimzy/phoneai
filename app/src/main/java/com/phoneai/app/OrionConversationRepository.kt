@@ -525,7 +525,9 @@ class OrionConversationRepository private constructor(context: Context) :
     }
 
     @Synchronized
-    fun saveActiveStructured(context: Context, lines: List<OrionChatLine>) {
+    fun saveActiveStructured(context: Context, linesIn: List<OrionChatLine>) {
+        // A save that carries only what was said extends the stored chat; it never drops the cards and pictures the screen saved.
+        val lines = if (linesIn.all { it.kind == "me" || it.kind == "ai" }) OrionChatMerge.mergeSlim(loadActiveStructured(context), linesIn) else linesIn
         val persisted = lines.map { it.copy(text = encodeLine(it)) }.filter { persistable(it.kind, it.text) }
             .takeLast(MAX_TURNS).map { it.copy(text = it.text.take(MAX_TEXT)) }
         val previous = loadActiveStructured(context)
