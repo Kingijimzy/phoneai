@@ -14,7 +14,7 @@ internal object OrionTargetRoutes {
     private const val TTL_MS = 3L * 24 * 3_600_000L
     private val CMD_KEYS = listOf("command", "cmd", "code", "script", "text", "query", "url")
     private val URL = Regex("""https?://([A-Za-z0-9.\-]+)""")
-    private val HOST_CMD = Regex("""\b(?:ssh|scp|rsync|sftp)\s+(?:-\S+\s+)*(?:\S+@)?([A-Za-z0-9.\-]+)""")
+    private val HOST_CMD = Regex("""\b(?:ssh|scp|rsync|sftp)\s+(?:-[piloFJPcDLRWbeEImOSw]\s+\S+\s+|-\S+\s+)*(?:\S+@)?([A-Za-z0-9.\-]+)""")
     private val ERR_LINE = Regex("""(?i)(error|denied|not found|refused|no such|cannot|can't|failed|invalid|blocked|unauthori[sz]ed|forbidden|404|403|401)""")
 
     fun commandOf(args: JSONObject): String = CMD_KEYS.firstNotNullOfOrNull { k -> args.optString(k).takeIf { it.isNotBlank() } } ?: args.toString().take(200)
