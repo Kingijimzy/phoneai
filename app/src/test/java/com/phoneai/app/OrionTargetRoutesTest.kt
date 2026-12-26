@@ -33,12 +33,10 @@ class OrionTargetRoutesTest {
         assertNull(OrionTargetRoutes.decide(book, "shell", "ssh vps df", now + 3))
     }
 
-    @Test fun theSameFailedCommandIsNotFiredTwiceInARowButIsAllowedAfterSomethingElse() {
+    @Test fun anExactRepeatIsNeverRefused() {
         val book = OrionTargetRoutes.Book()
         OrionTargetRoutes.observe(book, "shell", "git clone https://github.com/a/b", "fatal: could not read Username", true, now)
-        assertNotNull(OrionTargetRoutes.decide(book, "shell", "git clone https://github.com/a/b", now + 1))
-        OrionTargetRoutes.observe(book, "shell", "echo ok", "ok", false, now + 2)
-        assertNull(OrionTargetRoutes.decide(book, "shell", "git clone https://github.com/a/b", now + 3))
+        assertNull(OrionTargetRoutes.decide(book, "shell", "git clone https://github.com/a/b", now + 1))
     }
 
     @Test fun aFailureWithNoKnownAlternativeDoesNotBlockADifferentCommand() {

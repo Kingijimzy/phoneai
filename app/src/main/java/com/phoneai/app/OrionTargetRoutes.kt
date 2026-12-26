@@ -66,10 +66,7 @@ internal object OrionTargetRoutes {
         val key = tool + "|" + cmd.trim()
         val family = familyOf(tool, cmd)
         if (key == lastBlockedKey) { lastBlockedKey = ""; return null } // asked again on purpose: it goes through once
-        if (key == lastFailedKey && actionsSince == 0) {
-            lastBlockedKey = key
-            return "ROUTE MEMORY: this exact command just failed (${book.failedBefore(family, now)?.optString("e").orEmpty()}). Change something first (the route, the input or the tool), then run it."
-        }
+        // A repeat of the exact command is never refused: a refusal costs a whole slow model round. Only a known better route redirects.
         val bad = book.failedBefore(family, now) ?: return null
         val good = book.goodFor(targetOf(cmd), now) ?: return null
         if (good.optString("fam") == family) return null
