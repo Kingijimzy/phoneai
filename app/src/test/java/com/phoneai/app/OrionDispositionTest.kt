@@ -15,8 +15,8 @@ class OrionDispositionTest {
     }
 
     @Test fun strainStopsEndlessLoopsAndMomentumLiftsIt() {
-        assertEquals(60, OrionDisposition.decide(OrionAppraisal.Mood.STRAINED, 10, false, 14, 80, false).roundCap)
-        assertEquals(60, OrionDisposition.decide(calm, 55, false, 14, 80, false).roundCap)
+        assertEquals(250, OrionDisposition.decide(OrionAppraisal.Mood.STRAINED, 10, false, 14, 80, false).roundCap)
+        assertEquals(250, OrionDisposition.decide(calm, 55, false, 14, 80, false).roundCap)
         assertEquals(OrionDisposition.UNCAPPED, OrionDisposition.decide(OrionAppraisal.Mood.ENGAGED, 10, false, 14, 80, false).roundCap)
     }
 
