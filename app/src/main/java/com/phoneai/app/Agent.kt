@@ -1120,6 +1120,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         val blocks = listOf(
             b("scope", OrionMindBrief.ALWAYS) { OrionProjectScope.block(scope, open) },
             b("entity", OrionMindBrief.ALWAYS) { OrionEntityEngine.promptBlock(svc) },
+            b("method", OrionMindBrief.ALWAYS) { OrionWorkMethod.BLOCK },
             b("routes", 70) { OrionTargetRoutes.promptBlock(svc, q) },
             b("mindstate", OrionMindBrief.ALWAYS) { OrionMindState.promptBlock(svc) },
             old("self", OrionMindBrief.ALWAYS) { OrionSelfState.promptBlock(svc) },
