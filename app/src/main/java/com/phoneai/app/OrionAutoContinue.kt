@@ -34,4 +34,23 @@ internal object OrionAutoContinue {
         if (command.trim().endsWith("?") && command.length < 90) return false
         return planShape.containsMatchIn(r)
     }
+
+    const val MAX_SCALE_NUDGES = 4
+    private val bigJob = Regex("""(?i)\b(full|complete|entire|whole|everything|all of|project|app|game|system|kit|engine|platform|clone|port|rebuild|rewrite|stages?|phases?|features)\b""")
+    private val partialTail = Regex("""(?i)(remaining|still (to do|need|left|have)|left to do|next (stage|phase|feature|step|up)|stage \d+ (is )?(next|pending|not)|not yet (done|built|started)|todo|so far|say continue|pick (this|it) up|will (continue|follow|come back)|i'?ll (continue|pick))""")
+    private val allDone = Regex("""(?i)(all (the )?(stages|features|phases|parts|items) (are |is )?(done|complete|built|finished)|everything (is )?(done|complete|built|finished)|fully (done|built|complete)|nothing (left|remaining))""")
+
+    const val SCALE_PROMPT = "The job is bigger than what you just reported and it is not finished. Do not stop to report progress or ask permission, and do not rest between features. " +
+        "Take the next unfinished stage now with a tool call, build it fully, check it once, and carry straight on to the one after. Report only when the whole objective is done or you are truly blocked."
+
+    /** A large job that ends on a progress report ("so far", "remaining", "next stage") with real work behind it: keep going. Bounded by the caller. */
+    fun stoppedBeforeWholeJob(command: String, objective: String, reply: String, toolRounds: Int, nudges: Int): Boolean {
+        if (toolRounds < 3 || nudges >= MAX_SCALE_NUDGES) return false
+        val ask = (objective + " " + command).trim()
+        if (ask.length < 120 && !bigJob.containsMatchIn(ask)) return false
+        val tail = reply.trim().takeLast(1500)
+        if (tail.isEmpty() || allDone.containsMatchIn(tail)) return false
+        if (Regex("""(?i)(need you|which one|do you want|would you like|can'?t continue|blocked)""").containsMatchIn(tail)) return false
+        return partialTail.containsMatchIn(tail)
+    }
 }

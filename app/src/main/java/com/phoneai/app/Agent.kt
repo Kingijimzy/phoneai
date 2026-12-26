@@ -1549,6 +1549,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
         var reflections = 0
         var autoNudges = 0
         var verifyNudges = 0
+        var scaleNudges = 0
         var postNudges = 0 // after his answer: each kind of correction has its own limit, and the total per command is MAX_POST_NUDGES
         var startNudges = 0
         var claimNudges = 0
@@ -1770,6 +1771,14 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                         autoNudges++; postNudges++
                         messages.put(msg("assistant", turn.text))
                         messages.put(msg("user", OrionAutoContinue.PROMPT))
+                        turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
+                    }
+                    if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && postNudges < 10 &&
+                        OrionAutoContinue.stoppedBeforeWholeJob(command, runCatching { OrionObjectiveLedger.load(svc).objective }.getOrDefault(""), turn.text, toolRounds, scaleNudges)) {
+                        // A big job ended on a progress report: carry on with the next stage instead of resting.
+                        scaleNudges++; postNudges++
+                        messages.put(msg("assistant", turn.text))
+                        messages.put(msg("user", OrionAutoContinue.SCALE_PROMPT))
                         turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
                     }
                     if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && postNudges < 6 && claimNudges < 1) {
