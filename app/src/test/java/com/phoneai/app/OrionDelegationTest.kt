@@ -14,7 +14,13 @@ class OrionDelegationTest {
         assertTrue(n.contains("round 4"))
         assertTrue(n.contains("3 of 3"))
         assertTrue(n.contains("spawn_worker"))
-        assertTrue(n.contains("Only if it actually helps"))
+        assertTrue(!n.contains("Only if it actually helps"))
+    }
+
+    @Test fun aLongSoloStretchGetsAConcreteSplitInstruction() {
+        val many = List(7) { "dev_shell" }
+        assertTrue(OrionDelegation.note(4, many, 0, 3, 0, 0).contains("Split what is left into 2-4 independent objectives"))
+        assertTrue(!OrionDelegation.note(4, solo, 0, 3, 0, 0).contains("Split what is left"))
     }
 
     @Test fun silentOnceHeHasDelegated() =

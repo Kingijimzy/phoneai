@@ -32,10 +32,14 @@ internal object OrionDelegation {
         if (toolsUsed.any { it in DELEGATING }) return ""
         if (workersMax <= 0 || workersRunning >= workersMax) return ""
         val distinct = toolsUsed.toSet().size
+        val alone = toolsUsed.size
         val lead = if (round >= 3) "DELEGATE NOW: " else ""
+        val push = if (alone >= 6)
+            "You have made $alone tool calls alone on this request. Split what is left into 2-4 independent objectives and start them now with spawn_worker {objectives: one per line}; keep the main thread and collect with worker_result. "
+        else ""
         return "\n${lead}TEAM (evidence): round $round of this request and you have done every step yourself ($distinct different tools). " +
-            "Workers idle: ${workersMax - workersRunning} of $workersMax; this session you have started $sessionSpawned workers and asked $sessionAsked agents. " +
-            "You are the brain: independent sub-jobs (research, build, check, a long wait) can go to spawn_worker {objectives: one per line} or ask_agent while you keep the thread; collect with worker_result. Only if it actually helps."
+            "Workers idle: ${workersMax - workersRunning} of $workersMax; this session you have started $sessionSpawned workers and asked $sessionAsked agents. " + push +
+            "You are the brain: independent sub-jobs (study or audit of separate areas, research, build, check, a long wait) go to spawn_worker {objectives: one per line} or ask_agent while you keep the thread; collect with worker_result."
     }
 
     /** Pure: a brain reviews what it delegated. Says which workers have not been read; empty when nothing is outstanding. */
