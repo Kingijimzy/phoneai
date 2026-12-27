@@ -254,6 +254,14 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
             }
             if (waiting > 0) Text("+ $waiting waiting for a free slot", color = OrionUiPalette.muted, fontSize = 10.sp, maxLines = 1)
         }
+        // Where the project stands: stages checked out of the plan, kept on disk so it is the same after a model switch or an app restart.
+        val spineCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+        val spine = remember(run.size) { OrionProjectSpine.load(spineCtx) }
+        if (spine != null && !spine.stages.all { it.done }) {
+            val frac = OrionProjectSpine.progress(spine)
+            Text(spine.title.take(40) + " · " + spine.stages.count { it.done } + "/" + spine.stages.size + " stages", color = OrionUiPalette.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            androidx.compose.material3.LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth().height(3.dp).clip(androidx.compose.foundation.shape.CircleShape), color = moodColor, trackColor = OrionUiPalette.muted.copy(alpha = .25f))
+        }
         // Timeline of the run so far: one dot per step (done, failed, running), and in the big view the last steps with how long each took.
         if (run.size > 1) {
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

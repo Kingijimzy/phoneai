@@ -65,6 +65,31 @@ internal object OrionProjectSpine {
     fun load(c: Context): Spine? = runCatching { fromJson(JSONObject(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("spine", "") ?: "")) }.getOrNull()?.takeIf { it.stages.isNotEmpty() }
     private fun save(c: Context, s: Spine) { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("spine", toJson(s).toString()).commit() }
 
+    /** Pure: share of stages checked, 0..1. */
+    fun progress(s: Spine): Float = if (s.stages.isEmpty()) 0f else s.stages.count { it.done }.toFloat() / s.stages.size
+
+    /** Pure: the workspace folder this project lives in, found by a shared word of four letters or more. */
+    fun matchDir(title: String, dirNames: List<String>): String? {
+        val words = title.lowercase().split(Regex("[^a-z0-9]+")).filter { it.length >= 4 }.toSet()
+        return dirNames.firstOrNull { d -> val n = d.lowercase(); n in title.lowercase() || words.any { it in n } }
+    }
+
+    /** The current project first, then the last few earlier ones, so "where are we" survives changing the model or closing the app. */
+    fun all(c: Context): List<Spine> {
+        val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val hist = runCatching { JSONArray(p.getString("history", "[]")) }.getOrDefault(JSONArray())
+        return listOfNotNull(load(c)) + (0 until hist.length()).mapNotNull { runCatching { fromJson(hist.getJSONObject(it)) }.getOrNull() }
+    }
+
+    private fun archive(c: Context, old: Spine) {
+        if (old.stages.isEmpty()) return
+        val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val hist = runCatching { JSONArray(p.getString("history", "[]")) }.getOrDefault(JSONArray())
+        val keep = JSONArray(); (maxOf(0, hist.length() - 4) until hist.length()).forEach { keep.put(hist.get(it)) }
+        keep.put(toJson(old))
+        p.edit().putString("history", keep.toString()).commit()
+    }
+
     fun promptBlock(c: Context, now: Long = System.currentTimeMillis()): String {
         val s = load(c) ?: return ""
         return if (now - s.at > STALE_MS || s.stages.all { it.done }) "" else render(s)
@@ -78,6 +103,7 @@ internal object OrionProjectSpine {
             else {
                 val s = create(args.optString("title", args.optString("text")), stages, args.optJSONArray("files")?.let { strings(it) } ?: lines(args.optString("files")),
                     args.optJSONArray("reused")?.let { strings(it) } ?: lines(args.optString("reused")), now)
+                load(c)?.takeIf { it.title != s.title }?.let { archive(c, it) }
                 save(c, s); "spine written: ${s.stages.size} stages. First: ${s.stages.first().name}"
             }
         }

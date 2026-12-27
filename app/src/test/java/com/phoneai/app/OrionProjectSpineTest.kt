@@ -26,4 +26,11 @@ class OrionProjectSpineTest {
         listOf("skeleton", "loader", "renderer", "launcher").forEach { cur = OrionProjectSpine.finish(cur, it, "checked", 2).first }
         assertTrue(OrionProjectSpine.render(cur).contains("report and stop"))
     }
+
+    @Test fun progressAndFolderMatching() {
+        assertEquals(0f, OrionProjectSpine.progress(s), 0f)
+        assertEquals(0.25f, OrionProjectSpine.progress(OrionProjectSpine.finish(s, "skeleton", "ok", 1).first), 0.001f)
+        assertEquals("orion-native", OrionProjectSpine.matchDir("Orion Native kit port", listOf("notes", "orion-native", "tmp")))
+        assertEquals(null, OrionProjectSpine.matchDir("Tracker app", listOf("notes", "orion-native")))
+    }
 }

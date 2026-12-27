@@ -174,6 +174,72 @@ class OrionLibraryActivity : Activity() {
         root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(strip) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10); bottomMargin = dp(4) })
     }
 
+    private fun progressBar(done: Int, total: Int): android.view.View {
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = GradientDrawable().apply { setColor(Theme.PANEL2); cornerRadius = dp(4).toFloat() }
+            clipToOutline = true
+        }
+        if (done > 0) bar.addView(android.view.View(this).apply { background = GradientDrawable().apply { setColor(Theme.SILVER) } }, LinearLayout.LayoutParams(0, -1, done.toFloat()))
+        if (total - done > 0) bar.addView(android.view.View(this), LinearLayout.LayoutParams(0, -1, (total - done).toFloat()))
+        return bar.also { it.layoutParams = LinearLayout.LayoutParams(-1, dp(6)) }
+    }
+
+    private fun stageLines(parent: LinearLayout, s: OrionProjectSpine.Spine) {
+        val next = s.stages.firstOrNull { !it.done }
+        s.stages.forEach { st ->
+            val mark = if (st.done) "✓" else if (st === next) "●" else "○"
+            val color = if (st.done) Theme.SILVER else if (st === next) Theme.TEXT else Theme.MUTED
+            parent.addView(label("$mark  " + st.name + if (st.done && st.check.isNotBlank()) "  ·  " + st.check else if (st === next) "  ·  in progress" else "", 13f, color, st === next).apply { setPadding(0, dp(4), 0, 0) })
+        }
+    }
+
+    private fun spineCard(s: OrionProjectSpine.Spine, dirs: List<OrionLibraryScan.Project>, live: Boolean): android.view.View {
+        val done = s.stages.count { it.done }
+        val c = card().apply { setPadding(dp(16), dp(16), dp(16), dp(16)) }
+        c.addView(label(if (live) "CURRENT PROJECT" else "EARLIER PROJECT", 10f, Theme.MUTED, true))
+        c.addView(label(s.title, 20f, Theme.TEXT, true).apply { setPadding(0, dp(4), 0, dp(8)) })
+        c.addView(progressBar(done, s.stages.size))
+        c.addView(label("$done of ${s.stages.size} stages checked · " + (100 * done / s.stages.size.coerceAtLeast(1)) + "%", 12f, Theme.MUTED).apply { setPadding(0, dp(6), 0, dp(4)) })
+        stageLines(c, s)
+        val dir = OrionProjectSpine.matchDir(s.title, dirs.map { it.dir.name })?.let { n -> dirs.first { it.dir.name == n } }
+        if (dir != null) {
+            c.addView(label("Open files in " + dir.dir.name + "  ›", 13f, Theme.SILVER, true).apply { setPadding(0, dp(12), 0, 0) })
+            c.isClickable = true
+            c.setOnClickListener { showProject(dir.dir, s) }
+        }
+        return c
+    }
+
+    /** The workspace page for one project: where it stands, then its real files, each opened from here. */
+    private fun showProject(dir: File, spine: OrionProjectSpine.Spine?) {
+        val dialog = Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(40), dp(18), dp(24)); setBackgroundColor(Theme.BG) }
+        col.addView(label("PROJECT", 10f, Theme.MUTED, true))
+        col.addView(label(dir.name, 26f, Theme.TEXT, true).apply { setPadding(0, dp(2), 0, dp(10)) })
+        if (spine != null) {
+            col.addView(progressBar(spine.stages.count { it.done }, spine.stages.size))
+            stageLines(col, spine)
+        }
+        col.addView(label("FILES", 10f, Theme.MUTED, true).apply { setPadding(0, dp(18), 0, dp(6)) })
+        val files = dir.walkTopDown().filter { it.isFile && !it.path.contains("/.git/") && !it.path.contains("/build/") }.sortedByDescending { it.lastModified() }.take(120).toList()
+        if (files.isEmpty()) col.addView(label("No files yet.", 13f, Theme.MUTED))
+        files.forEach { f ->
+            col.addView(label(f.relativeTo(dir).path, 13f, Theme.TEXT).apply {
+                setPadding(0, dp(7), 0, dp(1)); isClickable = true
+                setOnClickListener { if (f.extension.lowercase() in setOf("html", "htm")) showPage(f) else openStudio() }
+            })
+            col.addView(label(human(f.length()) + " · " + day(f.lastModified()), 11f, Theme.MUTED))
+        }
+        col.addView(label("Close", 14f, Theme.BG, true).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(12))
+            background = GradientDrawable().apply { setColor(Theme.SILVER); cornerRadius = dp(22).toFloat() }
+            setOnClickListener { dialog.dismiss() }
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(22) })
+        dialog.setContentView(android.widget.ScrollView(this).apply { addView(col) })
+        dialog.show()
+    }
+
     private fun render(reload: Boolean = true) {
         root.removeAllViews()
         root.addView(label("ORION / LIBRARY", 10f, Theme.MUTED, true))
@@ -216,19 +282,28 @@ class OrionLibraryActivity : Activity() {
                     val c = card()
                     c.addView(preview(item, live = i < 6), LinearLayout.LayoutParams(-1, dp(190)))
                     c.addView(label(titleOf(item), 17f, Theme.TEXT, true).apply { setPadding(dp(6), dp(12), dp(6), 0) })
-                    c.addView(label(day(item.modified) + " · " + human(item.bytes), 12f, Theme.MUTED).apply { setPadding(dp(6), 0, dp(6), 0) })
+                    val home = d.projects.firstOrNull { item.file.path.startsWith(it.dir.path + "/") }
+                    c.addView(label(day(item.modified) + " · " + human(item.bytes) + (home?.let { " · in " + it.dir.name } ?: ""), 12f, Theme.MUTED).apply { setPadding(dp(6), 0, dp(6), 0) })
+                    if (home != null) c.addView(label("Open project  ›", 12f, Theme.SILVER, true).apply {
+                        setPadding(dp(6), dp(8), dp(6), 0); isClickable = true
+                        setOnClickListener { showProject(home.dir, OrionProjectSpine.all(this@OrionLibraryActivity).firstOrNull { OrionProjectSpine.matchDir(it.title, listOf(home.dir.name)) != null }) }
+                    })
                     c.isClickable = true
                     c.setOnClickListener { if (item.file.extension.lowercase() in setOf("html", "htm")) showPage(item.file) else openStudio() }
                     root.addView(c, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
                 }
             }
             1 -> {
+                val spines = OrionProjectSpine.all(this)
+                spines.forEachIndexed { i, sp -> root.addView(spineCard(sp, d.projects, i == 0), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }) }
+                if (spines.isEmpty()) root.addView(label("Where we are on a big job shows here: stages done, the one in progress, and what is left. It appears when Orion starts a project.", 13f, Theme.MUTED).apply { setPadding(0, dp(16), 0, 0) })
                 if (d.projects.isEmpty()) root.addView(label("No projects yet. A folder Orion creates in his workspace is a project.", 13f, Theme.MUTED).apply { setPadding(0, dp(16), 0, 0) })
                 d.projects.take(40).forEach { p ->
                     val c = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                         background = GradientDrawable().apply { setColor(Theme.PANEL); cornerRadius = dp(20).toFloat(); setStroke(dp(1), Theme.LINE) }
-                        setPadding(dp(14), dp(14), dp(14), dp(14)); isClickable = true; setOnClickListener { openStudio() }
+                        setPadding(dp(14), dp(14), dp(14), dp(14)); isClickable = true
+                        setOnClickListener { showProject(p.dir, spines.firstOrNull { OrionProjectSpine.matchDir(it.title, listOf(p.dir.name)) != null }) }
                     }
                     c.addView(label(p.dir.name.take(2).uppercase(), 16f, Theme.BG, true).apply {
                         gravity = Gravity.CENTER
