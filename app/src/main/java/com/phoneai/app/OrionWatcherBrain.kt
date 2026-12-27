@@ -18,7 +18,7 @@ internal object OrionWatcherBrain {
     /** Pure: the worker objective for a gathered item, or null when this brain leaves it to someone else (promises and jobs belong to the resume tick). */
     fun objectiveFor(item: OrionSecondBrain.Item): String? {
         val role = "WATCHER BRAIN. You are Orion's second brain running on his body: same memory, same tools, same rules. Kingi did not ask for this; it is your initiative. " +
-            "Work on it fully, check once, then leave a short plain report of what you found and did. Never message other people, spend money, or push or merge to main without Kingi; fix on a feature branch if a fix is needed. "
+            "Work on it fully, check once, then save a short plain report of what you found and did with belief op=watch_note (scope = the item kind), so the watcher remembers it. Never message other people, spend money, or push or merge to main without Kingi; fix on a feature branch if a fix is needed. "
         return when (item.kind) {
             "ci" -> role + "Find why this failed and fix it: ${item.text}. Read the failing log, make the smallest correct change, push it to the working branch, and say what it was."
             "fault" -> role + "Some of your own tools are failing: ${item.text}. Find the cause, repair it or route around it, and record the lesson."
@@ -41,7 +41,7 @@ internal object OrionWatcherBrain {
     }
 
     fun think(c: Context, now: Long = System.currentTimeMillis()): String {
-        if (!OrionMasterControl.isEnabled(c)) return ""
+        if (!OrionMasterControl.isEnabled(c) || !Prefs.watcherBrain(c)) return ""
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (now - p.getLong("last", 0L) < GAP_MS) return ""
         if (OrionWorkers.runningCount() > 0) return ""
@@ -52,6 +52,7 @@ internal object OrionWatcherBrain {
         val item = choose(OrionSecondBrain.gather(c, now), sweepDue) ?: return ""
         val objective = objectiveFor(item) ?: return ""
         p.edit().putLong("last", now).apply { if (item.kind == "sweep") putLong("sweepAt", now) }.commit()
+        runCatching { OrionWatcherMemory.add(c, "handoff", "looked into " + item.kind + ": " + item.text.take(120), now) }
         OrionDecisions.say("watcher", "looking into: " + item.kind + " - " + item.text.take(80))
         val r = runCatching { OrionWorkers.spawn(service, objective, "watcher") }.getOrDefault("error: worker runtime unavailable")
         return if (r.startsWith("error")) "" else "watcher brain: " + item.kind

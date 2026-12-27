@@ -24,6 +24,7 @@ internal object OrionMemoryIndex {
         runCatching { OrionLessons.all(c).forEach { add(Doc("lesson", it, 0L)) } }
         runCatching { OrionJournal.recent(c, 40).forEach { add(Doc("journal", it.goal + " " + it.outcome + " " + it.lesson, it.at)) } }
         runCatching { OrionPredictions.all(c).forEach { add(Doc("guess", it.claim + " " + it.note, it.madeAt)) } }
+        runCatching { OrionWatcherMemory.all(c).forEach { add(Doc("watcher/" + it.kind, it.text, it.at)) } }
         runCatching { OrionStory.recent(c, 14).forEach { add(Doc("story", it.second, it.first)) } }
     }
 

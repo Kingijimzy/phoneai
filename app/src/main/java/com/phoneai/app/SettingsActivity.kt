@@ -842,6 +842,10 @@ class SettingsActivity : Activity() {
             Prefs.setRouteLearning(this, it)
             Toast.makeText(this, if (it) "Route learning enabled." else "Route learning paused; saved routes are not used.", Toast.LENGTH_SHORT).show()
         }
+        switchRow(s4, "Soul Watcher thinks and acts on its own", Prefs.watcherBrain(this)) {
+            Prefs.setWatcherBrain(this, it)
+            Toast.makeText(this, if (it) "Watcher brain on: it may start a worker on CI failures, faults and a periodic sweep." else "Watcher brain off: it still watches and lists, but starts nothing.", Toast.LENGTH_SHORT).show()
+        }
         nameBtn = button("", false) { nameDialog() }
         add(s4, nameBtn, 10)
         memBtn = button("", true) { memoryDialog() }

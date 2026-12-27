@@ -426,6 +426,8 @@ object Prefs {
 
     /** Whether Orion may save new successful tool routes for future planning. */
     fun routeLearning(c: Context): Boolean = sp(c).getBoolean("route_learning", true)
+    fun watcherBrain(c: Context): Boolean = sp(c).getBoolean("watcher_brain", true)
+    fun setWatcherBrain(c: Context, enabled: Boolean) = sp(c).edit().putBoolean("watcher_brain", enabled).save()
     fun setRouteLearning(c: Context, enabled: Boolean) = sp(c).edit().putBoolean("route_learning", enabled).save()
 
     val knownLanguageLabels: Map<String, String> = linkedMapOf(

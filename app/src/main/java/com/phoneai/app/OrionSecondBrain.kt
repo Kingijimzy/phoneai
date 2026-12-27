@@ -46,6 +46,13 @@ internal object OrionSecondBrain {
         p.edit().putString("ci", ci).putInt("unread", unread).commit()
     }
 
+    fun setRepo(c: Context, repo: String): String {
+        val r = repo.trim()
+        if (!Regex("[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}").matches(r)) return "give the repo as OWNER/REPO"
+        prefs(c).edit().putString("repo", r).putLong("outsideAt", 0L).commit()
+        return "watcher now watches $r"
+    }
+
     /** He can set an item aside for a day ("dismiss"), or list what is waiting. */
     fun snooze(c: Context, kind: String, now: Long = System.currentTimeMillis()): String {
         val k = kind.trim().lowercase()
