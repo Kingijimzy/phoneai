@@ -202,7 +202,7 @@ class OrionLibraryActivity : Activity() {
         c.addView(progressBar(done, s.stages.size))
         c.addView(label("$done of ${s.stages.size} stages checked · " + (100 * done / s.stages.size.coerceAtLeast(1)) + "%", 12f, Theme.MUTED).apply { setPadding(0, dp(6), 0, dp(4)) })
         stageLines(c, s)
-        val dir = OrionProjectSpine.matchDir(s.title, dirs.map { it.dir.name })?.let { n -> dirs.first { it.dir.name == n } }
+        val dir = OrionProjectSpine.matchDir(s.title, dirs.map { it.dir.name }, s.folder)?.let { n -> dirs.first { it.dir.name == n } }
         if (dir != null) {
             c.addView(label("Open files in " + dir.dir.name + "  ›", 13f, Theme.SILVER, true).apply { setPadding(0, dp(12), 0, 0) })
             c.isClickable = true
@@ -286,7 +286,7 @@ class OrionLibraryActivity : Activity() {
                     c.addView(label(day(item.modified) + " · " + human(item.bytes) + (home?.let { " · in " + it.dir.name } ?: ""), 12f, Theme.MUTED).apply { setPadding(dp(6), 0, dp(6), 0) })
                     if (home != null) c.addView(label("Open project  ›", 12f, Theme.SILVER, true).apply {
                         setPadding(dp(6), dp(8), dp(6), 0); isClickable = true
-                        setOnClickListener { showProject(home.dir, OrionProjectSpine.all(this@OrionLibraryActivity).firstOrNull { OrionProjectSpine.matchDir(it.title, listOf(home.dir.name)) != null }) }
+                        setOnClickListener { showProject(home.dir, OrionProjectSpine.all(this@OrionLibraryActivity).firstOrNull { OrionProjectSpine.matchDir(it.title, listOf(home.dir.name), it.folder) != null }) }
                     })
                     c.isClickable = true
                     c.setOnClickListener { if (item.file.extension.lowercase() in setOf("html", "htm")) showPage(item.file) else openStudio() }
@@ -303,7 +303,7 @@ class OrionLibraryActivity : Activity() {
                         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                         background = GradientDrawable().apply { setColor(Theme.PANEL); cornerRadius = dp(20).toFloat(); setStroke(dp(1), Theme.LINE) }
                         setPadding(dp(14), dp(14), dp(14), dp(14)); isClickable = true
-                        setOnClickListener { showProject(p.dir, spines.firstOrNull { OrionProjectSpine.matchDir(it.title, listOf(p.dir.name)) != null }) }
+                        setOnClickListener { showProject(p.dir, spines.firstOrNull { OrionProjectSpine.matchDir(it.title, listOf(p.dir.name), it.folder) != null }) }
                     }
                     c.addView(label(p.dir.name.take(2).uppercase(), 16f, Theme.BG, true).apply {
                         gravity = Gravity.CENTER

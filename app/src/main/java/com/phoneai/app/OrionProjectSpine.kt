@@ -11,7 +11,7 @@ import org.json.JSONObject
  */
 internal object OrionProjectSpine {
     data class Stage(val name: String, val done: Boolean, val check: String)
-    data class Spine(val title: String, val stages: List<Stage>, val files: List<String>, val reused: List<String>, val notes: List<String>, val at: Long)
+    data class Spine(val title: String, val stages: List<Stage>, val files: List<String>, val reused: List<String>, val notes: List<String>, val at: Long, val folder: String = "")
 
     private const val PREFS = "orion_spine"
     private const val STALE_MS = 3L * 24 * 3_600_000L
@@ -52,14 +52,14 @@ internal object OrionProjectSpine {
 
     private fun toJson(s: Spine) = JSONObject().put("title", s.title).put("at", s.at)
         .put("stages", JSONArray(s.stages.map { JSONObject().put("n", it.name).put("d", it.done).put("c", it.check) }))
-        .put("files", JSONArray(s.files)).put("reused", JSONArray(s.reused)).put("notes", JSONArray(s.notes))
+        .put("folder", s.folder).put("files", JSONArray(s.files)).put("reused", JSONArray(s.reused)).put("notes", JSONArray(s.notes))
 
     private fun strings(a: JSONArray?) = if (a == null) emptyList() else (0 until a.length()).map { a.optString(it) }
 
     private fun fromJson(j: JSONObject): Spine {
         val st = j.optJSONArray("stages")
         return Spine(j.optString("title"), if (st == null) emptyList() else (0 until st.length()).map { val o = st.getJSONObject(it); Stage(o.optString("n"), o.optBoolean("d"), o.optString("c")) },
-            strings(j.optJSONArray("files")), strings(j.optJSONArray("reused")), strings(j.optJSONArray("notes")), j.optLong("at"))
+            strings(j.optJSONArray("files")), strings(j.optJSONArray("reused")), strings(j.optJSONArray("notes")), j.optLong("at"), j.optString("folder"))
     }
 
     fun load(c: Context): Spine? = runCatching { fromJson(JSONObject(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("spine", "") ?: "")) }.getOrNull()?.takeIf { it.stages.isNotEmpty() }
@@ -69,7 +69,8 @@ internal object OrionProjectSpine {
     fun progress(s: Spine): Float = if (s.stages.isEmpty()) 0f else s.stages.count { it.done }.toFloat() / s.stages.size
 
     /** Pure: the workspace folder this project lives in, found by a shared word of four letters or more. */
-    fun matchDir(title: String, dirNames: List<String>): String? {
+    fun matchDir(title: String, dirNames: List<String>, folder: String = ""): String? {
+        if (folder.isNotBlank()) dirNames.firstOrNull { it.equals(folder, ignoreCase = true) }?.let { return it }
         val words = title.lowercase().split(Regex("[^a-z0-9]+")).filter { it.length >= 4 }.toSet()
         return dirNames.firstOrNull { d -> val n = d.lowercase(); n in title.lowercase() || words.any { it in n } }
     }
@@ -102,7 +103,7 @@ internal object OrionProjectSpine {
             if (stages.size < 2) "a spine needs at least two stages, one per line"
             else {
                 val s = create(args.optString("title", args.optString("text")), stages, args.optJSONArray("files")?.let { strings(it) } ?: lines(args.optString("files")),
-                    args.optJSONArray("reused")?.let { strings(it) } ?: lines(args.optString("reused")), now)
+                    args.optJSONArray("reused")?.let { strings(it) } ?: lines(args.optString("reused")), now).copy(folder = args.optString("folder").trim().trimEnd('/').substringAfterLast('/').take(80))
                 load(c)?.takeIf { it.title != s.title }?.let { archive(c, it) }
                 save(c, s); "spine written: ${s.stages.size} stages. First: ${s.stages.first().name}"
             }

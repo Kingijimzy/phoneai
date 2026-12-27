@@ -742,6 +742,7 @@ class SettingsActivity : Activity() {
                 Toast.LENGTH_LONG
             ).show()
         }
+        switchRow(s3, "Stay on the Kokoro voice even when it is slow", Prefs.keepNeuralVoice(this)) { Prefs.setKeepNeuralVoice(this, it) }
         switchRow(s3, "Use Orion's British neural voice (Kokoro)", Prefs.neuralVoice(this)) {
             Prefs.setNeuralVoice(this, it)
             Toast.makeText(

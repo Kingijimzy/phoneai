@@ -208,7 +208,7 @@ class Voice(private val ctx: Context) {
     /** The neural voice is used only when it is set up and has not just proven slower than speech on this phone. */
     private fun neuralUsable(): Boolean =
         Prefs.neuralVoice(ctx) && Locale.getDefault().language == "en" && NeuralVoiceInstaller.isInstalled(ctx) &&
-            SystemClock.elapsedRealtime() >= NeuralSpeed.slowUntil
+            (Prefs.keepNeuralVoice(ctx) || SystemClock.elapsedRealtime() >= NeuralSpeed.slowUntil)
 
     /** Loads Kokoro and runs one silent-length generation so the first real sentence starts without model-load delay. */
     fun warmUp() {
@@ -446,7 +446,7 @@ class Voice(private val ctx: Context) {
                         val wallMs = SystemClock.elapsedRealtime() - chunkStartedAtMs
                         slowStreak = if (under > lastUnderruns && wallMs > audioMs) slowStreak + 1 else 0
                         lastUnderruns = under
-                        if (slowStreak >= 2 && index < chunks.lastIndex) {
+                        if (slowStreak >= 2 && index < chunks.lastIndex && !Prefs.keepNeuralVoice(ctx)) {
                             if (index < chunks.lastIndex) { finished(ids[index]); completedBeforeFallback++ }
                             NeuralSpeed.slowUntil = SystemClock.elapsedRealtime() + NeuralSpeed.PAUSE_MS
                             throw NeuralTooSlow()

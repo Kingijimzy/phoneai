@@ -509,6 +509,9 @@ object Prefs {
     fun setCompanionVoice(c: Context, v: Boolean) = sp(c).edit().putBoolean("companion_voice", v).save()
     /** Kokoro is the canonical spoken identity; Android TTS remains the compatibility fallback. */
     fun neuralVoice(c: Context): Boolean = sp(c).getBoolean("neural_voice", true)
+    /** Stay on Kokoro even when it is slower than speech (short pauses between sentences) instead of switching to the system voice. */
+    fun keepNeuralVoice(c: Context): Boolean = sp(c).getBoolean("keep_neural_voice", true)
+    fun setKeepNeuralVoice(c: Context, enabled: Boolean) = sp(c).edit().putBoolean("keep_neural_voice", enabled).save()
     fun setNeuralVoice(c: Context, v: Boolean) = sp(c).edit().putBoolean("neural_voice", v).save()
 
     val KOKORO_BRITISH_VOICES = listOf("bf_emma", "bf_isabella")
