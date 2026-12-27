@@ -165,6 +165,8 @@ internal fun SoulEngineComposeScreen(
                     )
                 }
 
+                SecondBrainPanel()
+
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(EnginePanel)
                         .border(1.dp, EngineLine, RoundedCornerShape(18.dp)).padding(14.dp),
@@ -479,5 +481,52 @@ private fun EngineMiniWorkspace(title: String, icon: androidx.compose.ui.graphic
     ) {
         Icon(icon, null, tint = EngineSilver, modifier = Modifier.size(21.dp))
         Text(title, color = EngineWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+
+@Composable
+private fun SecondBrainPanel() {
+    val ctx = LocalContext.current
+    var tick by remember { mutableStateOf(0) }
+    var brainOn by remember { mutableStateOf(Prefs.watcherBrain(ctx)) }
+    var job by remember { mutableStateOf("") }
+    var reply by remember { mutableStateOf("") }
+    val waiting = remember(tick) { runCatching { OrionSecondBrain.listing(ctx) }.getOrDefault("could not read") }
+    val score = remember(tick) { runCatching { OrionWatcherScore.summary(ctx) }.getOrDefault("") }
+    val notes = remember(tick) { runCatching { OrionWatcherMemory.all(ctx).takeLast(4).reversed() }.getOrDefault(emptyList()) }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(EnginePanel)
+            .border(1.dp, EngineLine, RoundedCornerShape(18.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        SectionTitle("SECOND BRAIN · SOUL WATCHER", "What it sees waiting, what it did, and whether it worked")
+        Text("WAITING NOW", color = EngineMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text(waiting, color = EngineWhite, fontSize = 12.sp, lineHeight = 17.sp)
+        Text("SCORECARD", color = EngineMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text(score, color = EngineWhite, fontSize = 12.sp)
+        Text("WHAT IT REMEMBERS", color = EngineMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        if (notes.isEmpty()) Text("Nothing yet. It writes here after it looks into something.", color = EngineMuted, fontSize = 11.sp)
+        notes.forEach { Text(it.kind + " · " + it.text.take(140), color = EngineWhite, fontSize = 11.sp, lineHeight = 15.sp) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Thinks and acts on its own", color = EngineWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Starts a real worker on CI failures, faults and a periodic sweep", color = EngineMuted, fontSize = 10.sp)
+            }
+            Switch(checked = brainOn, onCheckedChange = { brainOn = it; Prefs.setWatcherBrain(ctx, it) })
+        }
+        OutlinedTextField(
+            value = job, onValueChange = { job = it.take(240) }, modifier = Modifier.fillMaxWidth(),
+            label = { Text("Give the watcher a job") }, minLines = 2,
+            textStyle = androidx.compose.ui.text.TextStyle(color = EngineWhite, fontSize = 12.sp)
+        )
+        EngineButton("Assign to watcher", Icons.Rounded.Bolt, Modifier.fillMaxWidth()) {
+            reply = OrionWatcherBrain.assign(ctx, job); if (!reply.startsWith("an assignment")) job = ""; tick++
+        }
+        if (reply.isNotBlank()) Text(reply, color = EngineMuted, fontSize = 11.sp)
+        EngineButton("Open Library · what Orion built", Icons.Rounded.Memory, Modifier.fillMaxWidth()) {
+            ctx.startActivity(android.content.Intent(ctx, OrionLibraryActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        EngineButton("Refresh", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) { tick++ }
     }
 }

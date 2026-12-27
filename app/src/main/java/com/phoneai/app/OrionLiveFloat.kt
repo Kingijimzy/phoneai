@@ -253,6 +253,24 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
             }
             if (waiting > 0) Text("+ $waiting waiting for a free slot", color = OrionUiPalette.muted, fontSize = 10.sp, maxLines = 1)
         }
+        // Timeline of the run so far: one dot per step (done, failed, running), and in the big view the last steps with how long each took.
+        if (run.size > 1) {
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                run.takeLast(if (big) 28 else 14).forEach { st ->
+                    val c = when (st.status) {
+                        OrionRunLog.Status.FAILED -> androidx.compose.ui.graphics.Color(0xFFF87171)
+                        OrionRunLog.Status.RUNNING -> moodColor.copy(alpha = pulse)
+                        else -> moodColor.copy(alpha = .55f)
+                    }
+                    Box(Modifier.size(if (st.status == OrionRunLog.Status.RUNNING) 7.dp else 5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c))
+                }
+            }
+            if (big) run.takeLast(4).reversed().forEach { st ->
+                val mark = if (st.status == OrionRunLog.Status.FAILED) "!" else if (st.status == OrionRunLog.Status.RUNNING) "●" else "✓"
+                Text("$mark " + OrionLiveFloatPolicy.headline(st) + " · " + OrionRunLog.durationLabel(OrionRunLog.durationMs(st, System.currentTimeMillis())),
+                    color = OrionUiPalette.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             val workerCount = OrionWorkers.runningCount()
             Text("${minOf(done + if (running) 1 else 0, total)}/$total" + if (workerCount > 0) " · $workerCount worker" + (if (workerCount > 1) "s" else "") else "", color = OrionUiPalette.muted, fontSize = 11.sp, modifier = Modifier.weight(1f))

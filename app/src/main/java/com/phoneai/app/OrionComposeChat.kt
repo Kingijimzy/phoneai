@@ -825,6 +825,13 @@ internal fun OrionComposeChatScreen(
                     item("Model", Icons.Rounded.Tune) { onMenuAction("model") }
                     item("Theme", Icons.Rounded.Bolt) { onMenuAction("theme") }
                     item("Character settings", Icons.Rounded.Bolt) { showCharacterSettings = true }
+                    val menuCtx = androidx.compose.ui.platform.LocalContext.current
+                    item("Library · what Orion built", Icons.Rounded.Apps) {
+                        menuCtx.startActivity(android.content.Intent(menuCtx, OrionLibraryActivity::class.java))
+                    }
+                    item("Soul Engine · second brain", Icons.Rounded.Bolt) {
+                        menuCtx.startActivity(android.content.Intent(menuCtx, SoulEngineActivity::class.java))
+                    }
                     item("Everything", Icons.Rounded.Apps) { showEverything = true }
                     item("Clear chat", Icons.Rounded.Delete, danger = true) { onMenuAction("clear_chat") }
                 }

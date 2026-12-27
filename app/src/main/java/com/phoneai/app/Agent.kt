@@ -1185,11 +1185,13 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
     }
 
     @Volatile private var transientRetries = 0
+    @Volatile private var emptyContinues = 0
     @Volatile private var ceilingResumes = 0
     @Volatile private var unfinishedTask: String? = null
     @Volatile private var unfinishedWhy = ""
     fun runConversation(input: String) = withInteractionTrace {
         transientRetries = 0
+        emptyContinues = 0
         ceilingResumes = 0
         runCatching { OrionPolicy.applyRuntime(svc) }
         unfinishedTask = null
@@ -1618,6 +1620,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     turn = turn.copy(toolCalls = emptyList())
                     break
                 }
+                emptyContinues = 0
                 transientRetries = 0 // a round that completed proves the route works; the next drop gets a fresh budget
                 progress.round()
                 val verdict = progress.verdict()
@@ -1896,6 +1899,13 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 if (!stopped) { runConversationBody("Continue exactly where you left off; the connection dropped for a moment. Original request: " + command.take(400)); return }
             }
             val emptyModel = Regex("""selected model (\S+) returned an empty response""").find(e.message.orEmpty())?.groupValues?.get(1)
+            if (emptyModel != null && emptyContinues < 3 && !stopped) {
+                // An empty reply mid-job is usually a long context the model choked on: keep the work, wait a moment, and carry on with a short step. Never park the job.
+                emptyContinues++
+                ui.note("$emptyModel answered with nothing. Work so far is kept; carrying on with a shorter step (attempt $emptyContinues of 3).")
+                Thread.sleep(2_000L * emptyContinues)
+                if (!stopped) { runConversationBody("Continue exactly where you left off; the model returned an empty reply, so keep this step short. Original request: " + command.take(400)); return }
+            }
             if (emptyModel != null) {
                 ui.say("$emptyModel answered with nothing twice, so the model is the problem, not your connection." +
                     (if (toolRounds > 0) " Everything done so far is saved." else "") +

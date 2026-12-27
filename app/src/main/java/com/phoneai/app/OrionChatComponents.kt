@@ -580,6 +580,14 @@ internal fun ChatBubble(
                 }
                 if (!mine && !note) OrionSourcesRow(item.text, onOpenBrowser)
                 if (!mine && !note) OrionArtifactCardRow(item.text)
+                // A small time under each message (only where the id really is a send time; restored lines without one show none).
+                if (!note && item.id in 1_000_000_000_000L..4_000_000_000_000L) {
+                    val stamp = remember(item.id) {
+                        val ageDays = (System.currentTimeMillis() - item.id) / 86_400_000L
+                        java.text.SimpleDateFormat(if (ageDays >= 1) "d MMM, HH:mm" else "HH:mm", java.util.Locale.getDefault()).format(java.util.Date(item.id))
+                    }
+                    Text(stamp, color = ChatMuted, fontSize = 10.sp, modifier = Modifier.padding(top = 3.dp, start = if (mine) 0.dp else 2.dp))
+                }
                 AnimatedVisibility(visible = actionsVisible && !note, enter = OrionMotion.chipEnter()) {
                     Row(
                         Modifier.padding(top = 8.dp),
