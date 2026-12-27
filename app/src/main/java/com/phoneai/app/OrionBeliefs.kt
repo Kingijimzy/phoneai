@@ -135,6 +135,7 @@ internal object OrionBeliefs {
         "recall" -> OrionMemoryIndex.recall(c, args.optString("text").ifBlank { args.optString("query") })
         "mind", "check" -> mindCheck(c, args.optString("text"))
         "waiting" -> OrionSecondBrain.listing(c)
+        "assign" -> OrionWatcherBrain.assign(c, args.optString("text"))
         "dismiss" -> OrionSecondBrain.snooze(c, args.optString("text").ifBlank { args.optString("reason") })
         "story" -> OrionStory.write(c, args.optString("text"))
         "drop", "remove" -> drop(c, args.optString("id"), args.optString("reason"))

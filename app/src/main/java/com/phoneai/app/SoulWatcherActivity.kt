@@ -154,6 +154,7 @@ class SoulWatcherActivity : Activity() {
             q.contains("capability report") || q.contains("capability board") || q.contains("open report") -> openCapabilityReport()
             q.startsWith("why") || q.contains("screen perception") || q.contains("unavailable") -> explainLimitation(raw)
             q == "help" || q == "what can you do" -> addMessage("WATCHER", "Try: “check status”, “show capabilities”, “show memory nudges”, “show schedules”, “pause brief”, “resume brief”, “show proposals”, “run probes”, “show probe results”, “show composition drafts”, “run subagents”, “show subagent report”, “why screen perception unavailable”, or “open capability report”. I can inspect and guide repairs, but Android permission changes and consequential actions remain under your control.")
+            raw.length >= 12 && !q.endsWith("?") -> addMessage("WATCHER", OrionWatcherBrain.assign(applicationContext, raw))
             else -> addMessage("WATCHER", "I don't have a verified local action for that command yet. I haven't changed anything. Try “check status”, “show proposals”, or “why screen perception unavailable”.")
         }
     }

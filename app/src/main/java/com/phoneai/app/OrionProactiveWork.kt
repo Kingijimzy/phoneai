@@ -64,11 +64,13 @@ internal class OrionProactiveWorker(
         // Without a prompt: finish one loop Orion already owes Kingi, from a day ago or past due.
         // Bounded to one per tick by OrionResumeTick; it records a journal entry and notifies.
         val resumed = if (awake) runCatching { OrionResumeTick.run(applicationContext) }.getOrDefault("") else ""
+        // The watcher's own brain: one real worker run on whatever its sweep found (CI failure, faults, due guesses, a periodic look at everything connected).
+        val watcherThought = if (awake && resumed.isBlank()) runCatching { OrionWatcherBrain.think(applicationContext) }.getOrDefault("") else ""
 
         return runCatching {
             if (!OrionMasterControl.isEnabled(applicationContext)) return@runCatching Result.success()
             val watcher = SoulEngineWatcher.run(applicationContext, allowUnpromptedInitiative = gate.open)
-            val initiativeOccurred = living.isNotBlank() || inner.isNotBlank() || watcher.action == "chronos_review_suggestion"
+            val initiativeOccurred = living.isNotBlank() || inner.isNotBlank() || watcherThought.isNotBlank() || watcher.action == "chronos_review_suggestion"
             if (gate.open && initiativeOccurred) OrionProactiveGate.recordAction(applicationContext)
             if (initiativeOccurred) runCatching { OrionMindState.noteInitiative(applicationContext) }
             Result.success()
