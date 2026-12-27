@@ -36,9 +36,20 @@ internal object OrionSecondBrain {
             if (l.objective.isNotBlank() && l.at > 0 && now - l.at in OBJECTIVE_STALE_MS..(6L * 3_600_000L)) add(Item("unfinished job", l.objective, 70))
         }
         runCatching {
+            val bad = OrionSelfModel.degraded(c).map { it.tool }.distinct().take(5)
+            if (bad.isNotEmpty()) add(Item("fault", "tools failing lately: " + bad.joinToString(", ") + "; use another route and fix the cause", 60))
+        }
+        runCatching {
             val n = OrionPredictions.due(c, now).size
             if (n > 0) add(Item("guesses to check", "$n of my guesses are ready to check against what happened", 40 + minOf(n, 10)))
         }
+    }
+
+    /** What his chat turns see at the start: what is waiting and what is faulty, so he begins already knowing. Not throttled, read-only, short. */
+    fun promptBlock(c: Context, now: Long = System.currentTimeMillis()): String {
+        val top = rank(gather(c, now), 4)
+        if (top.isEmpty()) return ""
+        return "WAITING (my watcher's sweep): " + brief(top) + ". If an item is mine and fits what Kingi asked, do it in this turn; otherwise mention it in one line. A fault is mine to route around and fix."
     }
 
     /** Once per six hours at most: returns the brief to surface, or null when nothing is waiting or it already spoke recently. */
