@@ -163,6 +163,7 @@ internal object SoulEngineWatcher {
 
         // Second brain: what is waiting on Kingi or on Orion (promises past due, follow-ups, an unfinished job, guesses to check). Review-only.
         if (AgentPolicy.enabled(c, "orion_core")) {
+            runCatching { OrionSecondBrain.refreshOutside(c) }
             runCatching { OrionSecondBrain.sweep(c) }.getOrNull()?.let { brief ->
                 runCatching { SoulEngineState.recordLesson(c, "second_brain", "Waiting: $brief", "observed") }
                 runCatching { SoulEngineState.proposeWatchIssue(c, "second_brain", "Waiting on you or me: $brief", "Pick up the first item, or tell Orion to drop it. Nothing was done without you.") }

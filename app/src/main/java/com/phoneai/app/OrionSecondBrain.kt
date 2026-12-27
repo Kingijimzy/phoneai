@@ -14,6 +14,53 @@ internal object OrionSecondBrain {
     private const val EVERY_MS = 6L * 3_600_000L
     private const val OBJECTIVE_STALE_MS = 2L * 3_600_000L
 
+    private const val OUTSIDE_EVERY_MS = 30L * 60_000L
+    private const val SNOOZE_MS = 24L * 3_600_000L
+    private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Pure: the one line CI deserves from a GitHub "actions/runs" answer, or "" when the newest run is not a failure. */
+    fun ciLine(json: String): String = runCatching {
+        val runs = org.json.JSONObject(json).optJSONArray("workflow_runs") ?: return ""
+        val r = runs.optJSONObject(0) ?: return ""
+        if (r.optString("conclusion") != "failure") return ""
+        "CI failed on " + r.optString("head_branch") + ": " + r.optString("display_title").take(70)
+    }.getOrDefault("")
+
+    /** Outside eyes, every 30 minutes at most, only with GitHub connected: newest CI run and unread notifications. Network: call off the main thread. */
+    fun refreshOutside(c: Context, now: Long = System.currentTimeMillis()) {
+        val p = prefs(c)
+        if (now - p.getLong("outsideAt", 0L) < OUTSIDE_EVERY_MS) return
+        p.edit().putLong("outsideAt", now).commit()
+        if (android.os.Looper.getMainLooper().thread == Thread.currentThread()) {
+            Thread { runCatching { fetchOutside(c) } }.apply { isDaemon = true }.start()
+        } else fetchOutside(c)
+    }
+
+    private fun fetchOutside(c: Context) {
+        val p = prefs(c)
+        val repo = p.getString("repo", null) ?: "Kingijimzy/phoneai"
+        val runs = runCatching { GithubConnector.get(c, "/repos/$repo/actions/runs?per_page=3") }.getOrDefault("")
+        val ci = if (runs.startsWith("error")) "" else ciLine(runs)
+        val note = runCatching { GithubConnector.get(c, "/notifications?per_page=30") }.getOrDefault("")
+        val unread = if (note.startsWith("error")) 0 else runCatching { org.json.JSONArray(note).length() }.getOrDefault(0)
+        p.edit().putString("ci", ci).putInt("unread", unread).commit()
+    }
+
+    /** He can set an item aside for a day ("dismiss"), or list what is waiting. */
+    fun snooze(c: Context, kind: String, now: Long = System.currentTimeMillis()): String {
+        val k = kind.trim().lowercase()
+        if (k.isBlank()) return "say which kind to set aside: " + gather(c, now).joinToString { it.kind }.ifBlank { "nothing is waiting" }
+        val o = runCatching { org.json.JSONObject(prefs(c).getString("snooze", "{}")) }.getOrDefault(org.json.JSONObject())
+        o.put(k, now + SNOOZE_MS); prefs(c).edit().putString("snooze", o.toString()).commit()
+        return "set aside for a day: $k"
+    }
+
+    fun listing(c: Context, now: Long = System.currentTimeMillis()): String =
+        gather(c, now).sortedByDescending { it.score }.joinToString("\n") { "${it.kind}: ${it.text} (${it.score})" }.ifBlank { "nothing is waiting" }
+
+    private fun snoozed(c: Context, kind: String, now: Long): Boolean =
+        runCatching { org.json.JSONObject(prefs(c).getString("snooze", "{}")).optLong(kind.lowercase(), 0L) > now }.getOrDefault(false)
+
     /** Pure ranking: overdue commitments first, then follow-ups, then an unfinished objective, then guesses to check. Newest-overdue breaks ties. */
     fun rank(items: List<Item>, limit: Int = 3): List<Item> =
         items.filter { it.text.isNotBlank() }.sortedByDescending { it.score }.take(limit)
@@ -21,7 +68,14 @@ internal object OrionSecondBrain {
     fun brief(items: List<Item>): String =
         if (items.isEmpty()) "" else items.joinToString("; ") { it.kind + ": " + it.text.take(90) }
 
-    fun gather(c: Context, now: Long = System.currentTimeMillis()): List<Item> = buildList {
+    fun gather(c: Context, now: Long = System.currentTimeMillis()): List<Item> = gatherAll(c, now).filterNot { snoozed(c, it.kind, now) }
+
+    private fun gatherAll(c: Context, now: Long): List<Item> = buildList {
+        runCatching {
+            val p = prefs(c)
+            p.getString("ci", "")?.takeIf { it.isNotBlank() }?.let { add(Item("ci", it, 85)) }
+            p.getInt("unread", 0).takeIf { it > 0 }?.let { add(Item("github inbox", "$it unread GitHub notifications", 35)) }
+        }
         runCatching {
             OrionOpenLoops.due(c, now).take(5).forEach { l ->
                 val late = if (l.dueAt > 0) ((now - l.dueAt) / 3_600_000L).toInt().coerceIn(0, 48) else 0

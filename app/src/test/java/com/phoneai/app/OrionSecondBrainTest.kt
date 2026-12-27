@@ -18,4 +18,11 @@ class OrionSecondBrainTest {
         assertEquals("", OrionSecondBrain.brief(emptyList()))
         assertTrue(OrionSecondBrain.brief(listOf(OrionSecondBrain.Item("promise", "x".repeat(300), 90))).length < 120)
     }
+
+    @Test fun ciLineReportsOnlyAFailingNewestRun() {
+        val bad = """{"workflow_runs":[{"conclusion":"failure","head_branch":"dev","display_title":"Fix gate"},{"conclusion":"success"}]}"""
+        assertEquals("CI failed on dev: Fix gate", OrionSecondBrain.ciLine(bad))
+        assertEquals("", OrionSecondBrain.ciLine("""{"workflow_runs":[{"conclusion":"success"}]}"""))
+        assertEquals("", OrionSecondBrain.ciLine("not json"))
+    }
 }
