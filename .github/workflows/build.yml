@@ -17,7 +17,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -148,8 +148,26 @@ jobs:
       - name: Test the restricted Python sandbox
         run: python3 tests/python/test_orion_exec.py
 
+      - name: Record runner resources before Gradle build
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Runner CPU: $(nproc)"
+          free -h
+          df -h .
+          echo "Top memory consumers before Gradle:"
+          ps -eo pid,rss,comm --sort=-rss | head -n 12
+
       - name: Run unit tests
         run: gradle testDebugUnitTest --no-daemon --stacktrace --console=plain
+
+      - name: Record runner resources before APK assembly
+        if: always()
+        shell: bash
+        run: |
+          free -h
+          echo "Top memory consumers before APK assembly:"
+          ps -eo pid,rss,comm --sort=-rss | head -n 12
 
       - name: Assemble debug APK
         run: gradle assembleDebug --no-daemon --stacktrace --console=plain
