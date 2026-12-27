@@ -1137,6 +1137,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
             old("bigtask", 60) { OrionBigTask.brief(q, OrionForecast.summary(svc, 3)) },
             b("reach", 35) { OrionOutsideReach.knownWays(svc, q) },
             b("history", 70) { OrionHistory.briefFor(svc, q) },
+            b("companion", 75) { OrionCompanionMind.block(svc, q) },
             old("fixes", 30) { OrionFixMemory.recentBlock(svc) }
         )
         val on = svc.getSharedPreferences("orion_mind", android.content.Context.MODE_PRIVATE).getBoolean("brief", true)
