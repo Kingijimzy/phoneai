@@ -624,10 +624,11 @@ internal fun OrionComposeChatScreen(
     ) { androidx.compose.runtime.mutableStateListOf<String>() }
     fun submitDraft() {
         if (isBusyStatus(displayStatus)) {
-            // Orion is mid-task: a typed message waits in line and goes out the moment he is free. Only an empty send stops him.
+            // Orion is mid-task: a typed message goes straight to him and is folded in at his next step. Only an empty send stops him.
             val waiting = OrionPaste.composeMarked(OrionPaste.spill(ctx, pastedBlocks), draft)
             if (waiting.isNotBlank() && selectedImages.isEmpty()) {
-                queued += waiting
+                // Hand it to him right now: the running loop reads it at its next step and can change course (OrionSteering), instead of it waiting for the whole job to end.
+                onSend(waiting)
                 draft = ""
                 pastedBlocks = emptyList()
                 editingOriginal = null

@@ -12,6 +12,9 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.webkit.WebView
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -23,6 +26,15 @@ import kotlin.concurrent.thread
  */
 class OrionLibraryActivity : Activity() {
     private lateinit var root: LinearLayout
+    private var tab = 0
+    private val tabNames = listOf("Artifacts", "Projects", "Pictures", "System")
+
+    private class Data(
+        val pictures: List<OrionLibraryScan.Item>, val documents: List<OrionLibraryScan.Item>, val projects: List<OrionLibraryScan.Project>,
+        val skills: List<OrionInstalledSkills.Entry>, val extensions: List<GeneratedExtension>, val plugins: List<Pair<OrionPlugins.Plugin, Boolean>>,
+        val mcp: String, val tools: List<ToolDefinition>, val memories: List<Memory>, val facts: Int
+    )
+    private var data: Data? = null
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -91,93 +103,190 @@ class OrionLibraryActivity : Activity() {
         }
     }
 
-    private fun render() {
+    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = GradientDrawable().apply { setColor(Theme.PANEL); cornerRadius = dp(22).toFloat(); setStroke(dp(1), Theme.LINE) }
+        setPadding(dp(10), dp(10), dp(10), dp(14))
+    }
+
+    private fun titleOf(item: OrionLibraryScan.Item): String {
+        val head = runCatching { item.file.bufferedReader().use { r -> val b = CharArray(6000); val n = r.read(b); if (n > 0) String(b, 0, n) else "" } }.getOrDefault("")
+        val t = Regex("<title[^>]*>([^<]{2,80})</title>", RegexOption.IGNORE_CASE).find(head)?.groupValues?.get(1)?.trim()
+        return t?.takeIf { it.isNotBlank() } ?: item.file.nameWithoutExtension.replace('_', ' ').replace('-', ' ').replaceFirstChar { it.uppercase() }
+    }
+
+    private fun preview(item: OrionLibraryScan.Item, live: Boolean): android.view.View {
+        val frame = FrameLayout(this).apply {
+            background = GradientDrawable().apply { setColor(Theme.PANEL2); cornerRadius = dp(14).toFloat() }
+            clipToOutline = true
+        }
+        val isPage = item.file.extension.lowercase() in setOf("html", "htm")
+        if (isPage && live) {
+            val web = WebView(this).apply {
+                settings.javaScriptEnabled = false
+                settings.allowFileAccessFromFileURLs = false
+                settings.allowUniversalAccessFromFileURLs = false
+                setBackgroundColor(0xFF000000.toInt())
+                setInitialScale(38)
+                isVerticalScrollBarEnabled = false; isHorizontalScrollBarEnabled = false
+                setOnTouchListener { _, _ -> true }
+                loadUrl(Uri.fromFile(item.file).toString())
+            }
+            frame.addView(web, FrameLayout.LayoutParams(-1, -1))
+        } else {
+            val ext = item.file.extension.uppercase().ifBlank { "FILE" }
+            frame.addView(label(ext, 22f, Theme.MUTED, true).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -1))
+        }
+        return frame
+    }
+
+    private fun showPage(file: File) {
+        val dialog = Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val web = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.allowFileAccessFromFileURLs = false
+            settings.allowUniversalAccessFromFileURLs = false
+            setBackgroundColor(0xFF000000.toInt())
+            loadUrl(Uri.fromFile(file).toString())
+        }
+        val box = FrameLayout(this)
+        box.addView(web, FrameLayout.LayoutParams(-1, -1))
+        box.addView(label("Close", 14f, Theme.TEXT, true).apply {
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            background = GradientDrawable().apply { setColor(0xCC202020.toInt()); cornerRadius = dp(20).toFloat() }
+            setOnClickListener { dialog.dismiss() }
+        }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(dp(12), dp(36), dp(12), 0) })
+        dialog.setContentView(box)
+        dialog.show()
+    }
+
+    private fun tabRow() {
+        val strip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        tabNames.forEachIndexed { i, name ->
+            val on = i == tab
+            strip.addView(label(name, 13f, if (on) Theme.BG else Theme.SILVER, true).apply {
+                setPadding(dp(16), dp(9), dp(16), dp(9))
+                background = GradientDrawable().apply { setColor(if (on) Theme.SILVER else Theme.PANEL); cornerRadius = dp(20).toFloat(); if (!on) setStroke(dp(1), Theme.LINE) }
+                isClickable = true
+                setOnClickListener { if (tab != i) { tab = i; render(false) } }
+            }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8) })
+        }
+        root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(strip) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10); bottomMargin = dp(4) })
+    }
+
+    private fun render(reload: Boolean = true) {
         root.removeAllViews()
         root.addView(label("ORION / LIBRARY", 10f, Theme.MUTED, true))
         root.addView(label("Library", 28f, Theme.TEXT, true))
-        root.addView(label("Everything Orion has made or installed, read live from where it is kept.", 13f, Theme.MUTED).apply { setPadding(0, 0, 0, dp(4)) })
+        tabRow()
+        val cached = data
+        if (!reload && cached != null) { draw(cached); return }
         val loading = label("Reading…", 12f, Theme.MUTED)
         root.addView(loading)
         thread {
             val workspace = File(filesDir, "orion-python/workspace")
             val roots = listOf(workspace, File(filesDir, "chat-attachments"), File(filesDir, "generated"))
-            val pictures = runCatching { OrionLibraryScan.pictures(roots) }.getOrDefault(emptyList())
-            val documents = runCatching { OrionLibraryScan.documents(listOf(workspace)) }.getOrDefault(emptyList())
-            val projects = runCatching { OrionLibraryScan.projects(workspace) }.getOrDefault(emptyList())
-            val skills = runCatching { OrionInstalledSkills.list(applicationContext) }.getOrDefault(emptyList())
-            val extensions = runCatching { SelfExtendingExtensionStore(applicationContext).all() }.getOrDefault(emptyList())
-            val plugins = runCatching { OrionPlugins.installed(applicationContext) }.getOrDefault(emptyList())
-            val mcp = runCatching { McpConnector.endpoint(applicationContext) }.getOrDefault("")
-            val tools = runCatching { ToolRegistry.all }.getOrDefault(emptyList())
-            val memories = runCatching { MemoryStore.all(applicationContext) }.getOrDefault(emptyList())
-            val facts = runCatching { KnowledgeGraph.all(applicationContext).size }.getOrDefault(0)
+            val d = Data(
+                runCatching { OrionLibraryScan.pictures(roots) }.getOrDefault(emptyList()),
+                runCatching { OrionLibraryScan.documents(listOf(workspace)) }.getOrDefault(emptyList()),
+                runCatching { OrionLibraryScan.projects(workspace) }.getOrDefault(emptyList()),
+                runCatching { OrionInstalledSkills.list(applicationContext) }.getOrDefault(emptyList()),
+                runCatching { SelfExtendingExtensionStore(applicationContext).all() }.getOrDefault(emptyList()),
+                runCatching { OrionPlugins.installed(applicationContext) }.getOrDefault(emptyList()),
+                runCatching { McpConnector.endpoint(applicationContext) }.getOrDefault(""),
+                runCatching { ToolRegistry.all }.getOrDefault(emptyList()),
+                runCatching { MemoryStore.all(applicationContext) }.getOrDefault(emptyList()),
+                runCatching { KnowledgeGraph.all(applicationContext).size }.getOrDefault(0)
+            )
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
+                data = d
                 root.removeView(loading)
+                draw(d)
+            }
+        }
+    }
 
-                section("Pictures", pictures.size.toString()) {
-                    if (pictures.isEmpty()) empty(this, "No pictures yet. Pictures you send and pictures Orion makes appear here.")
-                    pictures.take(24).chunked(3).forEach { rowItems ->
-                        val line = LinearLayout(this@OrionLibraryActivity).apply { orientation = LinearLayout.HORIZONTAL }
-                        rowItems.forEach { item ->
-                            val iv = ImageView(this@OrionLibraryActivity).apply {
-                                scaleType = ImageView.ScaleType.CENTER_CROP
-                                background = GradientDrawable().apply { setColor(Theme.PANEL2); cornerRadius = dp(10).toFloat() }
-                                clipToOutline = true
-                                contentDescription = "Picture " + item.name
-                                setOnClickListener { showPicture(item.file) }
-                            }
-                            line.addView(iv, LinearLayout.LayoutParams(0, dp(104), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
-                            thread { orionDecode(applicationContext, Uri.fromFile(item.file), 360)?.let { d -> runOnUiThread { iv.setImageBitmap(d.bitmap) } } }
-                        }
-                        repeat(3 - rowItems.size) { line.addView(android.view.View(this@OrionLibraryActivity), LinearLayout.LayoutParams(0, dp(104), 1f)) }
-                        addView(line, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+    private fun draw(d: Data) {
+        when (tab) {
+            0 -> {
+                val pages = d.documents
+                if (pages.isEmpty()) root.addView(label("Nothing built yet. Pages, documents and designs Orion makes show up here as cards.", 13f, Theme.MUTED).apply { setPadding(0, dp(16), 0, 0) })
+                pages.take(40).forEachIndexed { i, item ->
+                    val c = card()
+                    c.addView(preview(item, live = i < 6), LinearLayout.LayoutParams(-1, dp(190)))
+                    c.addView(label(titleOf(item), 17f, Theme.TEXT, true).apply { setPadding(dp(6), dp(12), dp(6), 0) })
+                    c.addView(label(day(item.modified) + " · " + human(item.bytes), 12f, Theme.MUTED).apply { setPadding(dp(6), 0, dp(6), 0) })
+                    c.isClickable = true
+                    c.setOnClickListener { if (item.file.extension.lowercase() in setOf("html", "htm")) showPage(item.file) else openStudio() }
+                    root.addView(c, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+                }
+            }
+            1 -> {
+                if (d.projects.isEmpty()) root.addView(label("No projects yet. A folder Orion creates in his workspace is a project.", 13f, Theme.MUTED).apply { setPadding(0, dp(16), 0, 0) })
+                d.projects.take(40).forEach { p ->
+                    val c = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                        background = GradientDrawable().apply { setColor(Theme.PANEL); cornerRadius = dp(20).toFloat(); setStroke(dp(1), Theme.LINE) }
+                        setPadding(dp(14), dp(14), dp(14), dp(14)); isClickable = true; setOnClickListener { openStudio() }
                     }
-                    if (pictures.size > 24) addView(label("Showing the newest 24 of ${pictures.size}.", 11f, Theme.MUTED))
+                    c.addView(label(p.dir.name.take(2).uppercase(), 16f, Theme.BG, true).apply {
+                        gravity = Gravity.CENTER
+                        background = GradientDrawable().apply { setColor(Theme.SILVER); cornerRadius = dp(14).toFloat() }
+                    }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { rightMargin = dp(14) })
+                    val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                    col.addView(label(p.dir.name, 16f, Theme.TEXT, true))
+                    col.addView(label("${p.files} files · ${human(p.bytes)} · changed ${day(p.modified)}", 12f, Theme.MUTED))
+                    c.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+                    root.addView(c, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
                 }
-
-                section("Projects", projects.size.toString()) {
-                    if (projects.isEmpty()) empty(this, "No projects yet. A folder Orion creates in his workspace is a project.")
-                    projects.take(30).forEach { p -> row(this, p.dir.name, "${p.files} files · ${human(p.bytes)} · changed ${day(p.modified)}") { openStudio() } }
+            }
+            2 -> {
+                if (d.pictures.isEmpty()) root.addView(label("No pictures yet. Pictures you send and pictures Orion makes appear here.", 13f, Theme.MUTED).apply { setPadding(0, dp(16), 0, 0) })
+                d.pictures.take(60).chunked(3).forEach { rowItems ->
+                    val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                    rowItems.forEach { item ->
+                        val iv = ImageView(this).apply {
+                            scaleType = ImageView.ScaleType.CENTER_CROP
+                            background = GradientDrawable().apply { setColor(Theme.PANEL2); cornerRadius = dp(12).toFloat() }
+                            clipToOutline = true
+                            contentDescription = "Picture " + item.name
+                            setOnClickListener { showPicture(item.file) }
+                        }
+                        line.addView(iv, LinearLayout.LayoutParams(0, dp(116), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+                        thread { orionDecode(applicationContext, Uri.fromFile(item.file), 360)?.let { bm -> runOnUiThread { iv.setImageBitmap(bm.bitmap) } } }
+                    }
+                    repeat(3 - rowItems.size) { line.addView(android.view.View(this), LinearLayout.LayoutParams(0, dp(116), 1f)) }
+                    root.addView(line, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
                 }
-
-                section("Pages and documents", documents.size.toString()) {
-                    if (documents.isEmpty()) empty(this, "Nothing built yet.")
-                    documents.take(20).forEach { d -> row(this, d.name, "${human(d.bytes)} · ${day(d.modified)} · ${d.file.parentFile?.name.orEmpty()}") { openStudio() } }
-                }
-
-                section("Skills", skills.size.toString()) {
-                    if (skills.isEmpty()) empty(this, "No skills installed.")
-                    skills.forEach { s -> row(this, s.name + if (s.enabled) "" else "  · off", s.source + if (s.description.isNotBlank()) " · " + s.description else "") }
+            }
+            else -> {
+                section("Skills", d.skills.size.toString()) {
+                    if (d.skills.isEmpty()) empty(this, "No skills installed.")
+                    d.skills.forEach { s -> row(this, s.name + if (s.enabled) "" else "  · off", s.source + if (s.description.isNotBlank()) " · " + s.description else "") }
                     addView(label("Manage skills and extensions", 12f, Theme.SILVER, true).apply {
                         setPadding(0, dp(10), 0, dp(6)); isClickable = true
                         setOnClickListener { startActivity(Intent(this@OrionLibraryActivity, SelfExtensionLabActivity::class.java)) }
                     })
                 }
-
-                val live = extensions.count { it.enabled && it.verified }
-                section("Extensions Orion built", "$live live · ${extensions.size} saved") {
-                    if (extensions.isEmpty()) empty(this, "None yet.")
-                    extensions.sortedByDescending { it.enabled && it.verified }.distinctBy { it.sourceSha256 }.take(12).forEach { e ->
+                val live = d.extensions.count { it.enabled && it.verified }
+                section("Extensions Orion built", "$live live · ${d.extensions.size} saved") {
+                    if (d.extensions.isEmpty()) empty(this, "None yet.")
+                    d.extensions.sortedByDescending { it.enabled && it.verified }.distinctBy { it.sourceSha256 }.take(12).forEach { e ->
                         row(this, e.displayName, e.id + " · " + e.runtime + " · " + if (e.enabled && e.verified) "live" else "draft")
                     }
                 }
-
-                section("Plugins and servers", (plugins.size + if (mcp.isNotBlank()) 1 else 0).toString()) {
-                    if (plugins.isEmpty() && mcp.isBlank()) empty(this, "No plugins installed and no MCP server connected.")
-                    plugins.forEach { (p, on) -> row(this, p.id + " " + p.version, (if (on) "on" else "off") + " · " + p.tools.size + " tools · " + p.description) }
-                    if (mcp.isNotBlank()) row(this, "MCP server", mcp.substringAfter("://").substringBefore('/'))
+                section("Plugins and servers", (d.plugins.size + if (d.mcp.isNotBlank()) 1 else 0).toString()) {
+                    if (d.plugins.isEmpty() && d.mcp.isBlank()) empty(this, "No plugins installed and no MCP server connected.")
+                    d.plugins.forEach { (p, on) -> row(this, p.id + " " + p.version, (if (on) "on" else "off") + " · " + p.tools.size + " tools · " + p.description) }
+                    if (d.mcp.isNotBlank()) row(this, "MCP server", d.mcp.substringAfter("://").substringBefore('/'))
                 }
-
-                val families = tools.groupBy { AgentPolicy.packForTool(it.name) ?: "other" }.mapValues { it.value.size }.entries.sortedByDescending { it.value }
-                section("Tools", tools.size.toString()) {
-                    families.forEach { (family, n) -> row(this, family.replace('_', ' '), "$n tools") }
-                }
-
-                val approved = memories.count { it.reviewStatus == "approved" }
-                section("What he knows", "${memories.size} memories") {
-                    row(this, "$approved approved memories", "${memories.size - approved} waiting; ordinary notes are approved on their own") { startActivity(Intent(this@OrionLibraryActivity, MemoryActivity::class.java)) }
-                    row(this, "$facts relationships in the knowledge graph", "People, projects and preferences linked together") { startActivity(Intent(this@OrionLibraryActivity, KnowledgeGraphActivity::class.java)) }
+                val families = d.tools.groupBy { AgentPolicy.packForTool(it.name) ?: "other" }.mapValues { it.value.size }.entries.sortedByDescending { it.value }
+                section("Tools", d.tools.size.toString()) { families.forEach { (family, n) -> row(this, family.replace('_', ' '), "$n tools") } }
+                val approved = d.memories.count { it.reviewStatus == "approved" }
+                section("What he knows", "${d.memories.size} memories") {
+                    row(this, "$approved approved memories", "${d.memories.size - approved} waiting; ordinary notes are approved on their own") { startActivity(Intent(this@OrionLibraryActivity, MemoryActivity::class.java)) }
+                    row(this, "${d.facts} relationships in the knowledge graph", "People, projects and preferences linked together") { startActivity(Intent(this@OrionLibraryActivity, KnowledgeGraphActivity::class.java)) }
                 }
             }
         }
