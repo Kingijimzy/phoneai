@@ -1782,6 +1782,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                         messages.put(msg("user", OrionAutoContinue.SCALE_PROMPT))
                         turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())
                     }
+                    if (turn.toolCalls.isEmpty()) runCatching { OrionWatcherReview.check(svc, command, OrionObjectiveLedger.load(svc).objective, turn.text, toolRounds) }
                     if (turn.toolCalls.isEmpty() && turn.toolCallingAvailable && postNudges < 6 && claimNudges < 1) {
                         OrionClaimCheck.unbacked(turn.text, calledThisCommand.toList())?.let { claim ->
                             claimNudges++; postNudges++

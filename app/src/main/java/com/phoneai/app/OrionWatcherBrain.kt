@@ -13,7 +13,7 @@ internal object OrionWatcherBrain {
     private const val GAP_MS = 2L * 3_600_000L
     private const val SWEEP_GAP_MS = 12L * 3_600_000L
 
-    private val ACTIONABLE = setOf("ci", "fault", "guesses to check")
+    private val ACTIONABLE = setOf("ci", "fault", "guesses to check", "review")
 
     /** Pure: the worker objective for a gathered item, or null when this brain leaves it to someone else (promises and jobs belong to the resume tick). */
     fun objectiveFor(item: OrionSecondBrain.Item): String? {
@@ -23,6 +23,7 @@ internal object OrionWatcherBrain {
             "ci" -> role + "Find why this failed and fix it: ${item.text}. Read the failing log, make the smallest correct change, push it to the working branch, and say what it was."
             "fault" -> role + "Some of your own tools are failing: ${item.text}. Find the cause, repair it or route around it, and record the lesson."
             "guesses to check" -> role + "Check your due predictions against what actually happened (predict tool), and revise the beliefs they touch."
+            "review" -> role + "Orion's last reply admitted a lesser version of Kingi's request: \"${item.text}\". Compare what was built with Kingi's words, finish the missing parts for real, and say what was missing."
             "sweep" -> role + "Look through what Kingi has connected: Gmail, calendar, Telegram inbox, GitHub notifications. Do the safe items yourself, and write one line each for what needs him. Skip any source that is not connected."
             else -> null
         }
@@ -49,9 +50,13 @@ internal object OrionWatcherBrain {
         if (typing) return ""
         val service = PhoneAiService.instance ?: return ""
         val sweepDue = now - p.getLong("sweepAt", 0L) >= SWEEP_GAP_MS
-        val item = choose(OrionSecondBrain.gather(c, now), sweepDue) ?: return ""
+        val waiting = OrionSecondBrain.gather(c, now)
+        runCatching { OrionWatcherScore.settleAndLearn(c, waiting, now) }
+        val item = choose(waiting.filterNot { runCatching { OrionWatcherScore.isBlocked(c, it, now) }.getOrDefault(false) }, sweepDue) ?: return ""
         val objective = objectiveFor(item) ?: return ""
         p.edit().putLong("last", now).apply { if (item.kind == "sweep") putLong("sweepAt", now) }.commit()
+        runCatching { OrionWatcherScore.record(c, item, now) }
+        if (item.kind == "review") runCatching { OrionWatcherReview.markHandled(c) }
         runCatching { OrionWatcherMemory.add(c, "handoff", "looked into " + item.kind + ": " + item.text.take(120), now) }
         OrionDecisions.say("watcher", "looking into: " + item.kind + " - " + item.text.take(80))
         val r = runCatching { OrionWorkers.spawn(service, objective, "watcher") }.getOrDefault("error: worker runtime unavailable")

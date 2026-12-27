@@ -96,6 +96,7 @@ internal object OrionSecondBrain {
             val l = OrionObjectiveLedger.load(c)
             if (l.objective.isNotBlank() && l.at > 0 && now - l.at in OBJECTIVE_STALE_MS..(6L * 3_600_000L)) add(Item("unfinished job", l.objective, 70))
         }
+        runCatching { OrionWatcherReview.open(c, now)?.let { add(Item("review", it, 75)) } }
         runCatching {
             val bad = OrionSelfModel.degraded(c).map { it.tool }.distinct().take(5)
             if (bad.isNotEmpty()) add(Item("fault", "tools failing lately: " + bad.joinToString(", ") + "; use another route and fix the cause", 60))
