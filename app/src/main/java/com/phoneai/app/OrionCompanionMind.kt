@@ -57,7 +57,7 @@ internal object OrionCompanionMind {
         val asked = p.getStringSet("asked", emptySet())!!.mapNotNull { it.toLongOrNull() }.toSet()
         val ci = checkIn(entries, asked, now)
         val text = compose(yesterday(entries, now), ci, familiarFor(c, q, now), sameWeekday(entries, now))
-        if (ci != null && text.isNotBlank()) p.edit().putStringSet("asked", (asked + ci.at).takeLast(50).map { it.toString() }.toSet()).commit()
+        if (ci != null && text.isNotBlank()) p.edit().putStringSet("asked", (asked + ci.at).toList().takeLast(50).map { it.toString() }.toSet()).commit()
         return text
     }
 }
