@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -867,11 +868,17 @@ internal fun OrionComposeChatScreen(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 14.dp, bottom = 22.dp)
             ) {
                 if (lines.size > lineWindow || olderCount > 0) item(key = "orion-earlier-messages") {
-                    Text(
-                        "Load earlier messages (${(lines.size - lineWindow).coerceAtLeast(0) + olderCount})", color = ChatMint, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { if (lines.size > lineWindow) lineWindow += 400 else onLoadEarlier() }.padding(vertical = 14.dp),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
+                    // Scrolling to the top loads older messages by itself; a tap retries if nothing came.
+                    fun loadMore() { if (lines.size > lineWindow) lineWindow += 400 else onLoadEarlier() }
+                    LaunchedEffect(lines.size, lineWindow, olderCount) { kotlinx.coroutines.delay(300); loadMore() }
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button) { loadMore() }.padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        androidx.compose.material3.CircularProgressIndicator(Modifier.size(14.dp), color = ChatMuted, strokeWidth = 1.6.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Earlier messages", color = ChatMuted, fontSize = 12.sp)
+                    }
                 }
                 // Pictures come back after you leave and return: the stored copies are shown unless this session already shows them inline.
                 val storedPictures = attachments.filter { OrionChatAttachmentPolicy.isImage(it) }.distinctBy { it.sha256.ifBlank { it.id } }
@@ -928,25 +935,28 @@ internal fun OrionComposeChatScreen(
             }
             OrionLiveDock(busy = busy, onOpen = { showRunSheet = true }, modifier = Modifier.align(Alignment.BottomEnd))
             OrionPopupWindow(onOpenFull = { onBrowser(it) }, modifier = Modifier.align(Alignment.Center))
+            var seenCount by remember { mutableStateOf(lines.size) }
+            LaunchedEffect(showJumpToBottom, lines.size) { if (!showJumpToBottom) seenCount = lines.size }
+            val unseen = (lines.size - seenCount).coerceAtLeast(0)
             androidx.compose.animation.AnimatedVisibility(
                 visible = showJumpToBottom,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 14.dp),
-                enter = fadeIn(OrionMotion.instant()),
-                exit = OrionMotion.chipExit()
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 14.dp),
+                enter = fadeIn(OrionMotion.instant()) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f), initialScale = 0.5f),
+                exit = fadeOut(OrionMotion.instant()) + androidx.compose.animation.scaleOut(targetScale = 0.6f)
             ) {
-                Row(
-                    Modifier.clip(RoundedCornerShape(22.dp)).background(OrionUiPalette.raised)
-                        .softEdge(RoundedCornerShape(22.dp))
+                Box(
+                    Modifier.size(44.dp).clip(CircleShape).background(OrionUiPalette.raised).softEdge(CircleShape)
                         .clickable(role = Role.Button) {
                             val lastItem = listState.layoutInfo.totalItemsCount - 1
                             if (lastItem >= 0) chatScrollScope.launch { listState.animateScrollToItem(lastItem) }
-                        }
-                        .padding(horizontal = 13.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.ExpandMore, null, tint = OrionUiPalette.text, modifier = Modifier.size(17.dp))
-                    Text("Latest", color = OrionUiPalette.text, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    Icon(Icons.Rounded.ExpandMore, "Jump to latest message", tint = OrionUiPalette.text, modifier = Modifier.size(22.dp))
+                    if (unseen > 0) Text(
+                        if (unseen > 9) "9+" else unseen.toString(), color = androidx.compose.ui.graphics.Color.Black, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp).clip(CircleShape).background(ChatMint).padding(horizontal = 5.dp, vertical = 1.dp)
+                    )
                 }
             }
             }

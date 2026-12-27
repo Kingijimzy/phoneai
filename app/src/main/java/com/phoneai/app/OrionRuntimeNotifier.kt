@@ -41,13 +41,15 @@ internal object OrionRuntimeNotifier {
         return manager
     }
 
-    private fun builder(context: Context): android.app.Notification.Builder =
-        if (Build.VERSION.SDK_INT >= 26) {
+    private fun builder(context: Context): android.app.Notification.Builder {
+        val base = if (Build.VERSION.SDK_INT >= 26) {
             android.app.Notification.Builder(context, CHANNEL_ID)
         } else {
             @Suppress("DEPRECATION")
             android.app.Notification.Builder(context)
         }
+        return base.setColor(0xFFBFC5CC.toInt()).setCategory(android.app.Notification.CATEGORY_STATUS)
+    }
 
     private fun openIntent(context: Context, requestCode: Int): PendingIntent =
         PendingIntent.getActivity(
@@ -92,6 +94,8 @@ internal object OrionRuntimeNotifier {
     /** Pure: shows the notice only for runs that outlast the delay. */
     fun workingShouldShow(runningMs: Long, delayMs: Long = 8_000L): Boolean = runningMs >= delayMs
 
+    @Volatile private var workStartedAt = System.currentTimeMillis()
+
     private fun workingPost(context: Context, text: String) {
         if (!allowed(context)) return
         runCatching {
@@ -104,6 +108,11 @@ internal object OrionRuntimeNotifier {
             OrionInbox.notify(nm, WORKING_ID, b.setSmallIcon(android.R.drawable.ic_popup_sync)
                 .setContentTitle("Orion is working")
                 .setContentText(text.take(120))
+                .setStyle(android.app.Notification.BigTextStyle().bigText(text.take(400)))
+                .setProgress(0, 0, true)
+                .setColor(0xFFBFC5CC.toInt())
+                .setCategory(android.app.Notification.CATEGORY_PROGRESS)
+                .setWhen(workStartedAt).setUsesChronometer(true)
                 .setContentIntent(openIntent(context, WORKING_ID))
                 .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(true)
                 .setTimeoutAfter(6 * 3_600_000L)
@@ -116,6 +125,7 @@ internal object OrionRuntimeNotifier {
         val app = context.applicationContext
         val token = ++workToken
         lastWorkText = "Working on your request"
+        workStartedAt = System.currentTimeMillis()
         workHandler.postDelayed({ if (workToken == token) workingPost(app, lastWorkText) }, 8_000L)
     }
 
