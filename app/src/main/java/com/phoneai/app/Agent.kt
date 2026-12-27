@@ -1123,6 +1123,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
             b("method", OrionMindBrief.ALWAYS) { OrionWorkMethod.BLOCK },
             b("routes", 70) { OrionTargetRoutes.promptBlock(svc, q) },
             b("waiting", 85) { OrionSecondBrain.promptBlock(svc) },
+            b("spine", 95) { OrionProjectSpine.promptBlock(svc) },
             b("mindstate", OrionMindBrief.ALWAYS) { OrionMindState.promptBlock(svc) },
             old("self", OrionMindBrief.ALWAYS) { OrionSelfState.promptBlock(svc) },
             b("features", OrionMindBrief.ALWAYS) { OrionFeatureRecall.hintFor(q) },

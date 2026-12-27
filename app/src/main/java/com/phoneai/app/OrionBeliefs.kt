@@ -141,6 +141,7 @@ internal object OrionBeliefs {
         "watch_note" -> OrionWatcherMemory.add(c, args.optString("scope", "note"), args.optString("text"))
         "watch_repo" -> OrionSecondBrain.setRepo(c, args.optString("text"))
         "dismiss" -> OrionSecondBrain.snooze(c, args.optString("text").ifBlank { args.optString("reason") })
+        "spine", "spine_done", "spine_note", "spine_show" -> OrionProjectSpine.run(c, op.trim().lowercase(), args)
         "story" -> OrionStory.write(c, args.optString("text"))
         "drop", "remove" -> drop(c, args.optString("id"), args.optString("reason"))
         else -> all(c).sortedByDescending { it.confidence }.joinToString("\n") { "${it.id} [${it.scope} ${it.confidence}%] ${it.text} (why: ${it.reason})" }.ifBlank { "no beliefs yet" }
