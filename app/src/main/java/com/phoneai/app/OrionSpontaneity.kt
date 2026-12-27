@@ -8,7 +8,7 @@ import android.content.Context
  * day has started. The decision is pure and rate-limited; delivery is a notification plus a line in the active chat.
  */
 internal object OrionSpontaneity {
-    enum class Kind { BATTERY, STUCK, MORNING }
+    enum class Kind { BATTERY, STUCK, CHECKIN, MORNING }
     data class Initiative(val kind: Kind, val text: String)
     data class Inputs(
         val hour: Int,
@@ -24,7 +24,11 @@ internal object OrionSpontaneity {
         val situation: String,
         val morningSentToday: Boolean,
         val usualStartHour: Int?,
-        val worldHeadline: String?
+        val worldHeadline: String?,
+        val checkIn: String? = null,
+        val checkInSentToday: Boolean = false,
+        val yesterday: String? = null,
+        val nextUp: String? = null
     )
 
     const val DAILY_LIMIT = 4
@@ -37,9 +41,17 @@ internal object OrionSpontaneity {
             return Initiative(Kind.BATTERY, "Battery is at ${i.batteryPct}%. Plug me in when you can.")
         if (i.strained && i.stuckCause.isNotBlank())
             return Initiative(Kind.STUCK, "I hit the same wall on ${i.stuckCause.take(90)}. I am not repeating it: I am changing approach and will tell you what worked.")
+        if (!i.checkIn.isNullOrBlank() && !i.checkInSentToday && i.hour in 9..20)
+            return Initiative(Kind.CHECKIN, "How is \"${i.checkIn.take(70)}\" going? Are you using it, and has anything about it bothered you? I can fix whatever has.")
         val start = i.usualStartHour ?: 7
-        if (!i.morningSentToday && i.hour in start..(start + 3) && !i.worldHeadline.isNullOrBlank())
-            return Initiative(Kind.MORNING, "Good morning. In the world: ${i.worldHeadline!!.take(130)}.")
+        if (!i.morningSentToday && i.hour in start..(start + 3) && (!i.worldHeadline.isNullOrBlank() || !i.yesterday.isNullOrBlank())) {
+            val mine = buildList {
+                if (!i.yesterday.isNullOrBlank()) add("Yesterday we ${i.yesterday.take(110)}.")
+                if (!i.nextUp.isNullOrBlank()) add("I would pick up ${i.nextUp.take(90)} next.")
+                if (!i.worldHeadline.isNullOrBlank()) add("In the world: ${i.worldHeadline.take(130)}.")
+            }
+            return Initiative(Kind.MORNING, "Good morning. " + mine.joinToString(" "))
+        }
         return null
     }
 
@@ -75,12 +87,17 @@ internal object OrionSpontaneity {
             situation = snap?.let { OrionSenses.situation(it, hour) }.orEmpty(),
             morningSentToday = p.getLong("morning_day", -1) == day,
             usualStartHour = runCatching { OrionHabits.learn(now, owner)?.typicalStartHour }.getOrNull(),
-            worldHeadline = OrionWorldPulse.top(c)
+            worldHeadline = OrionWorldPulse.top(c),
+            checkIn = runCatching { OrionCompanionMind.pendingCheckIn(c, now)?.goal }.getOrNull(),
+            checkInSentToday = p.getLong("checkin_day", -1) == day,
+            yesterday = runCatching { OrionCompanionMind.yesterday(OrionJournal.recent(c, 60), now).firstOrNull() }.getOrNull(),
+            nextUp = runCatching { OrionOpenLoops.due(c, now).firstOrNull()?.objective }.getOrNull()
         )
         val say = decide(inputs) ?: return ""
         deliver(c, say.text)
         val editor = p.edit().putLong("last", now).putLong("day", day).putInt("count", spokenToday + 1)
         if (say.kind == Kind.MORNING) editor.putLong("morning_day", day)
+        if (say.kind == Kind.CHECKIN) { editor.putLong("checkin_day", day); runCatching { OrionCompanionMind.pendingCheckIn(c, now)?.let { OrionCompanionMind.markAsked(c, it.at) } } }
         editor.apply()
         runCatching { OrionJournal.append(c, goal = "spoke first (${say.kind.name.lowercase()})", outcome = say.text, verified = true) }
         return say.text

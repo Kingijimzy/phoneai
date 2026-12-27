@@ -51,6 +51,18 @@ internal object OrionCompanionMind {
         if (top.score < FAMILIAR_MIN) null else one(top.doc.text, 140)
     }.getOrNull()
 
+    private fun askedSet(c: Context): Set<Long> =
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet("asked", emptySet())!!.mapNotNull { it.toLongOrNull() }.toSet()
+
+    /** The thing we made that he has not asked about yet, if any. Read-only. */
+    fun pendingCheckIn(c: Context, now: Long): OrionJournal.Entry? =
+        checkIn(runCatching { OrionJournal.recent(c, 60) }.getOrDefault(emptyList()), askedSet(c), now)
+
+    fun markAsked(c: Context, at: Long) {
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putStringSet("asked", (askedSet(c) + at).toList().takeLast(50).map { it.toString() }.toSet()).commit()
+    }
+
     fun block(c: Context, q: String, now: Long = System.currentTimeMillis()): String {
         val entries = runCatching { OrionJournal.recent(c, 60) }.getOrDefault(emptyList())
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
