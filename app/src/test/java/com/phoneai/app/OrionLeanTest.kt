@@ -10,4 +10,10 @@ class OrionLeanTest {
         assertTrue(OrionLean.PRIME.contains("[THOUGHT]"))
         assertTrue(OrionLean.PRIME.contains("recall"))
     }
+
+    @Test fun voiceAnswersThePersonBeforeReporting() {
+        assertTrue(OrionLean.VOICE.length < 900)
+        assertTrue(OrionLean.VOICE.contains("answer HIM first"))
+        assertTrue(OrionLean.VOICE.contains("guess"))
+    }
 }

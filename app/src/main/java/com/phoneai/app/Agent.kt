@@ -1078,7 +1078,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         val fullPrime = OrionPrimeDirective.contextBlock()
         val lean = OrionLean.enabled(svc)
         val identity = OrionPromptComposer.identity(
-            prime = if (lean) OrionLean.PRIME + "\n\n" + OrionApprovalMatrix.promptBlock() else fullPrime,
+            prime = if (lean) OrionLean.PRIME + "\n" + OrionLean.VOICE + "\n\n" + OrionApprovalMatrix.promptBlock() else fullPrime,
             core = if (lean) "" else OrionPersona.CORE,
             character = if (lean) OrionLean.character(svc, OrionMindStore.character(svc)) else OrionMindStore.character(svc),
             ownerRules = OrionMindStore.rulesBlock(svc),
