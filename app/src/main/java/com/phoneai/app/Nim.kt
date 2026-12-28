@@ -1552,7 +1552,8 @@ internal class Nim internal constructor(private val ctx: Context, private val co
                     runCatching { Thread.sleep(700L * emptyRetries) }
                     continue
                 }
-                if (Prefs.autoSwitch(ctx) && !refilled) {
+                // With Auto-switch off, the same model is asked three times first; if it still returns nothing, one model of the same provider is tried so the job never parks on a dead route.
+                if ((Prefs.autoSwitch(ctx) || emptyRetries >= 3) && !refilled) {
                     refilled = true
                     val backups = candidates(p, vision).filter { it != model && it !in tried }
                     queue.addAll(0, backups)

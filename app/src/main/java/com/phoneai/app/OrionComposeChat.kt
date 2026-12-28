@@ -66,6 +66,10 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Face
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Waves
@@ -791,7 +795,7 @@ internal fun OrionComposeChatScreen(
                 Text(OrionNodes.headline(linked), color = ChatMuted, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(
-                Modifier.clip(RoundedCornerShape(50)).background(OrionUiPalette.raised).then(if (providerReady) Modifier else Modifier.border(1.dp, OrionUiPalette.warning, RoundedCornerShape(50)))
+                Modifier.pressScale(0.94f).clip(RoundedCornerShape(50)).background(OrionUiPalette.raised).then(if (providerReady) Modifier else Modifier.border(1.dp, OrionUiPalette.warning, RoundedCornerShape(50)))
                     .clickable(role = Role.Button) { showModelSheet = true }
                     .semantics { contentDescription = "Choose model; $shownProvider $modelLabel"; role = Role.Button }
                     .padding(horizontal = 10.dp, vertical = 7.dp),
@@ -807,35 +811,31 @@ internal fun OrionComposeChatScreen(
                     .clickable(role = Role.Button) { showTranscript = !showTranscript }.padding(horizontal = 13.dp, vertical = 8.dp))
             Box {
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape).semantics { contentDescription = "More options"; role = Role.Button }.clickable { menuExpanded = true },
+                    Modifier.pressScale(0.88f).size(40.dp).clip(CircleShape).semantics { contentDescription = "More options"; role = Role.Button }.clickable { menuExpanded = true },
                     contentAlignment = Alignment.Center
                 ) { Icon(Icons.Rounded.MoreVert, "More options", tint = ChatCopy, modifier = Modifier.size(19.dp)) }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }, modifier = Modifier.background(OrionUiPalette.panel)) {
-                    fun choose(action: String) {
-                        menuExpanded = false
-                        onMenuAction(action)
-                    }
-                    @Composable fun item(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, danger: Boolean = false, onClick: () -> Unit) =
-                        DropdownMenuItem(
-                            text = { Text(label, color = if (danger) OrionUiPalette.danger else ChatCopy) },
-                            leadingIcon = { Icon(icon, null, tint = if (danger) OrionUiPalette.danger else ChatMuted, modifier = Modifier.size(18.dp)) },
-                            onClick = { menuExpanded = false; onClick() })
-                    item(if (commandMode) "Talk mode" else "Command mode", Icons.Rounded.Bolt) { onModeChange(!commandMode) }
-                    item("New chat", Icons.Rounded.Add) { onNewChat() }
-                    item("History", Icons.Rounded.History) { onHistory() }
-                    item("Rename", Icons.Rounded.Edit) { onMenuAction("rename_chat") }
-                    item("Model", Icons.Rounded.Tune) { onMenuAction("model") }
-                    item("Theme", Icons.Rounded.Bolt) { onMenuAction("theme") }
-                    item("Character settings", Icons.Rounded.Bolt) { showCharacterSettings = true }
+                OrionMenuCard(expanded = menuExpanded, onDismiss = { menuExpanded = false }) {
                     val menuCtx = androidx.compose.ui.platform.LocalContext.current
-                    item("Library · what Orion built", Icons.Rounded.Apps) {
+                    fun go(block: () -> Unit): () -> Unit = { menuExpanded = false; block() }
+                    OrionMenuSection("Conversation")
+                    OrionMenuRow(if (commandMode) "Talk mode" else "Command mode", Icons.Rounded.Bolt, if (commandMode) "Back to conversation" else "Short, direct orders", onClick = go { onModeChange(!commandMode) })
+                    OrionMenuRow("New chat", Icons.Rounded.Add, onClick = go { onNewChat() })
+                    OrionMenuRow("History", Icons.Rounded.History, onClick = go { onHistory() })
+                    OrionMenuRow("Rename", Icons.Rounded.Edit, onClick = go { onMenuAction("rename_chat") })
+                    OrionMenuSection("Orion")
+                    OrionMenuRow("Model", Icons.Rounded.Tune, shownProvider + " · " + modelLabel, onClick = go { onMenuAction("model") })
+                    OrionMenuRow("Theme", Icons.Rounded.Palette, onClick = go { onMenuAction("theme") })
+                    OrionMenuRow("Character", Icons.Rounded.Face, "Look, voice and presence", onClick = go { showCharacterSettings = true })
+                    OrionMenuSection("Explore")
+                    OrionMenuRow("Library", Icons.Rounded.Apps, "What Orion built", onClick = go {
                         menuCtx.startActivity(android.content.Intent(menuCtx, OrionLibraryActivity::class.java))
-                    }
-                    item("Soul Engine · second brain", Icons.Rounded.Bolt) {
+                    })
+                    OrionMenuRow("Soul Engine", Icons.Rounded.Psychology, "Second brain and watcher", onClick = go {
                         menuCtx.startActivity(android.content.Intent(menuCtx, SoulEngineActivity::class.java))
-                    }
-                    item("Everything", Icons.Rounded.Apps) { showEverything = true }
-                    item("Clear chat", Icons.Rounded.Delete, danger = true) { onMenuAction("clear_chat") }
+                    })
+                    OrionMenuRow("Everything", Icons.Rounded.AutoAwesome, "All tools and settings", onClick = go { showEverything = true })
+                    OrionMenuDivider()
+                    OrionMenuRow("Clear chat", Icons.Rounded.Delete, danger = true, onClick = go { onMenuAction("clear_chat") })
                 }
             }
         }
