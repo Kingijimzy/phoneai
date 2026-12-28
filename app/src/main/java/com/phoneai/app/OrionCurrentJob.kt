@@ -198,5 +198,7 @@ internal object OrionCurrentJob {
     fun resumeCard(c: Context, now: Long = System.currentTimeMillis()): Record? =
         load(c)?.takeIf { resumable(it, spineLeft(c), now) }
 
+    fun objective(c: Context): String = load(c)?.objective.orEmpty()
+
     fun close(c: Context) { load(c)?.let { save(c, it.copy(status = "closed")) } }
 }

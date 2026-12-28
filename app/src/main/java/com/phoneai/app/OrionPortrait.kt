@@ -63,7 +63,7 @@ internal object OrionPortrait {
             if (his.isNotBlank()) append("WHO KINGI IS (from what he has shown you; let it shape how you talk, never recite it):\n").append(his).append('\n')
             if (own.isNotBlank()) append("YOUR OWN SIDE (your opinions and the bits you two share; stay this same character, change a view only when you mean it):\n").append(own).append('\n')
             append("When you learn something lasting about him, or form an opinion or a running joke, note it quietly: belief op=portrait scope=")
-            append(HIS.joinToString("|")).append(", or op=self scope=view|bit, text=one short line. Never mention that you noted it.")
+            append(HIS.joinToString("|")).append(", or op=self scope=view|bit, text=one short line; a moment worth remembering together is op=moment. Never mention that you noted it.")
         }.take(MAX_BLOCK)
     }
 

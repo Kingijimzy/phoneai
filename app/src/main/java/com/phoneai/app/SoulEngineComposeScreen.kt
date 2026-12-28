@@ -517,6 +517,15 @@ private fun SecondBrainPanel() {
                 Text("Remove", color = EngineMuted, fontSize = 10.sp, modifier = Modifier.clickable { OrionPortrait.remove(ctx, entry.id); tick++ }.padding(8.dp))
             }
         }
+        Text("MOMENTS YOU SHARE", color = EngineMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        val moments = remember(tick) { runCatching { OrionMoments.all(ctx).takeLast(6).reversed() }.getOrDefault(emptyList()) }
+        if (moments.isEmpty()) Text("Nothing yet. A win you say out loud lands here.", color = EngineMuted, fontSize = 11.sp)
+        moments.forEach { moment ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(moment.text, color = EngineWhite, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.weight(1f))
+                Text("Remove", color = EngineMuted, fontSize = 10.sp, modifier = Modifier.clickable { OrionMoments.remove(ctx, moment.id); tick++ }.padding(8.dp))
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Thinks and acts on its own", color = EngineWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)

@@ -1140,6 +1140,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
             b("reach", 35) { OrionOutsideReach.knownWays(svc, q) },
             b("history", 70) { OrionHistory.briefFor(svc, q) },
             b("portrait", 90) { OrionPortrait.format(OrionPortrait.all(svc)) },
+            b("moment", 70) { OrionMoments.block(svc, q) },
             b("companion", 75) { OrionCompanionMind.block(svc, q) },
             old("fixes", 30) { OrionFixMemory.recentBlock(svc) }
         )
@@ -1220,6 +1221,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         if (command.trimStart().startsWith("[ORION")) return
         runCatching { OrionEntityEngine.hear(svc, command) }
         runCatching { OrionPortrait.hear(svc, command) }
+        runCatching { OrionMoments.hear(svc, command) }
         svc.getSharedPreferences("phoneai", android.content.Context.MODE_PRIVATE).edit()
             .putLong("owner_last_active", System.currentTimeMillis()).apply()
         indexMemoryObservation(command, source)
