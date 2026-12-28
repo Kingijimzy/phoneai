@@ -73,6 +73,12 @@ class PhoneAiService : AccessibilityService(), AgentUi {
 
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
+    /** Light, separate lane for window-change bookkeeping so it never queues behind long agent work or the UI. */
+    private val eventWorker = Executors.newSingleThreadExecutor()
+    fun entityChatOpen(): Boolean = mainChatActive
+    fun entityWorking(): Boolean = running
+    private val windowWorkQueued = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var lastWindowPackage: String? = null
     private val shotExec = Executors.newSingleThreadExecutor()
     /**
      * Soul observation is event-driven; without this tick an idle phone would never run a due
@@ -195,7 +201,21 @@ class PhoneAiService : AccessibilityService(), AgentUi {
     private var runningSince = 0L
     private val RUNNING_STALE_MS = 180_000L
 
-    private fun markRunning() { running = true; runningSince = System.currentTimeMillis(); stopWatchdogGen++ }
+    private var lastCueAt = 0L
+    private val thinkingCues = listOf("Mm, give me a second.", "Right, looking into it.", "Let me think about that.", "One sec.", "On it.", "Okay, checking.")
+    /** A slow model can take many seconds to say its first word. A person would not sit in silence: a short spoken beat covers the wait. */
+    private fun scheduleThinkingCue() {
+        val gen = stopWatchdogGen
+        main.postDelayed({
+            val now = System.currentTimeMillis()
+            if (gen == stopWatchdogGen && running && !listening && Prefs.voice(this) && !voice.isSpeaking() && !speechStreamer.spokeAny && now - lastCueAt > 30_000L) {
+                lastCueAt = now
+                voice.speak(thinkingCues.random())
+            }
+        }, 3500L)
+    }
+
+    private fun markRunning() { running = true; runningSince = System.currentTimeMillis(); stopWatchdogGen++; scheduleThinkingCue() }
 
     /** Call before every `if (running)` gate that can block a user action. Self-heals a stuck flag instead of trusting it forever. */
     private fun clearIfStale() {
@@ -228,8 +248,11 @@ class PhoneAiService : AccessibilityService(), AgentUi {
     // ---------------------------------------------------------------- lifecycle
 
     override fun onServiceConnected() {
+        OrionInbox.ctx = applicationContext
         super.onServiceConnected()
         instance = this
+        runCatching { OrionSystemOverlay.install(this) }
+        OrionOwnLog.attach(this)
         TelegramListenerService.ensureRunning(this)
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         voice = Voice(this)
@@ -251,6 +274,8 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             mainChatListener?.onAudioLevel(l)
         }
         voice.onAudioAmplitude = { amplitude ->
+            // Straight from the voice to her mouth, so she speaks with Orion even when none of his screens is open.
+            runCatching { OrionCharacterBus.mouth(amplitude) }
             for (o in orbs()) o.speechAmplitude = amplitude
             mainChatListener?.onAudioAmplitude(amplitude)
         }
@@ -276,6 +301,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             scheduleRuntimeDrain()
             OrionProactiveWork.ensureScheduled(this)
             OrionDeviceHealthWork.ensureScheduled(this)
+            OrionServiceRevival.markConnected(this)
             main.removeCallbacks(autonomyTick)
             main.postDelayed(autonomyTick, 5 * 60_000L)
             requestContinuousWatcherObservation("service_connected")
@@ -298,11 +324,25 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 screenGeneration += 1L
                 main.post { clearPointOverlay() }
-                if (orionRuntime?.snapshot()?.state == OrionRuntime.State.PAUSED) orionRuntime?.resume()
-                OrionChronosAwareness.onWindowChanged(this, event.packageName?.toString())
-                decisionScheduler?.onWindowChanged()
-                requestContinuousWatcherObservation("window_changed")
-                scheduleRuntimeDrain()
+                // This callback runs on the main thread: everything past the cheap counters goes to a light worker,
+                // and a burst of window changes is folded into one pass so the UI never waits on it.
+                val pkg = event.packageName?.toString()
+                lastWindowPackage = pkg
+                OrionMindState.foregroundPackage = pkg
+                OrionMindState.landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                if (windowWorkQueued.compareAndSet(false, true)) {
+                    eventWorker.execute {
+                        windowWorkQueued.set(false)
+                        runCatching {
+                            if (orionRuntime?.snapshot()?.state == OrionRuntime.State.PAUSED) orionRuntime?.resume()
+                            OrionChronosAwareness.onWindowChanged(this, lastWindowPackage)
+                            OrionCharacterBus.signal("app", lastWindowPackage.orEmpty())
+                            decisionScheduler?.onWindowChanged()
+                            requestContinuousWatcherObservation("window_changed")
+                            scheduleRuntimeDrain()
+                        }
+                    }
+                }
             }
         }
     }
@@ -336,6 +376,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         closePanel(false)
         hideBubble()
         hideStrip()
+        runCatching { OrionSystemOverlay.uninstall() }
         if (instance === this) instance = null
         super.onDestroy()
     }
@@ -812,9 +853,15 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         l.await(2, TimeUnit.SECONDS)
     }
 
+    /** While the character floats over other apps she is the floating orb, so the orb steps aside. */
+    @Volatile private var characterCoversBubble = false
+    internal fun characterFloating(on: Boolean) { main.post { characterCoversBubble = on; bubble?.visibility = if (on) View.GONE else View.VISIBLE } }
+    internal fun openPanelFromCharacter() { main.post { openPanel() } }
+    internal fun listenFromCharacter() { main.post { quickListen() } }
+
     private fun setOverlaysVisible(visible: Boolean) {
         val vis = if (visible) View.VISIBLE else View.INVISIBLE
-        bubble?.visibility = vis
+        bubble?.visibility = if (characterCoversBubble) View.GONE else vis
         panel?.visibility = vis
         strip?.visibility = vis
         confirmView?.visibility = vis
@@ -836,6 +883,8 @@ class PhoneAiService : AccessibilityService(), AgentUi {
                 else -> OrbView.Mode.IDLE
             }
             for (o in orbs()) o.mode = m
+            // The character follows what Orion is doing even when none of his own screens is open.
+            runCatching { OrionCharacterBus.state(m) }
             mainChatListener?.onStatus(
                 when (m) {
                     OrbView.Mode.IDLE -> "Ready when you are"
@@ -863,6 +912,15 @@ class PhoneAiService : AccessibilityService(), AgentUi {
 
     // ---------------------------------------------------------------- floating button
 
+    /** Adds an accessibility overlay; a refused window (BadTokenException and friends) is a skipped overlay, not a crash. */
+    private fun addOverlaySafely(view: View, lp: WindowManager.LayoutParams): Boolean = try {
+        wm.addView(view, lp)
+        true
+    } catch (e: Exception) {
+        android.util.Log.w("PhoneAiService", "overlay refused: " + e.javaClass.simpleName)
+        false
+    }
+
     private fun showBubble() {
         if (bubble != null || panel != null) return
         // The conversation already renders live status while Orion chat is foreground.
@@ -877,8 +935,10 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         lp.x = dp(8)
         lp.y = dp(180)
         makeDraggable(b, lp, { openPanel() }, { quickListen() })
-        wm.addView(b, lp)
+        // The overlay token can be missing while the service is rebinding or the app is closing; that must never crash the app.
+        if (!addOverlaySafely(b, lp)) return
         bubble = b
+        if (characterCoversBubble) b.visibility = View.GONE
         refreshMode()
     }
 
@@ -934,7 +994,9 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             if (transcript.isEmpty()) {
                 listener.onMessage("ai", "Hi. I’m Orion. What are we working on today?")
             } else {
-                transcript.forEach { listener.onMessage(it.first, it.second) }
+                // Rebuild the screen from the saved conversation; adding line by line on top of what the
+                // activity already shows is what repeated a message and its reply after re-opening.
+                listener.onTranscriptRestored(transcript.toList())
             }
             listener.onChatEvents(activeChatEvents())
         }
@@ -1037,7 +1099,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         return true
     }
 
-    fun retryLastResponse(prompt: String) {
+    fun retryLastResponse(prompt: String, commandMode: Boolean = false) {
         main.post {
             clearIfStale()
             if (running) {
@@ -1045,14 +1107,15 @@ class PhoneAiService : AccessibilityService(), AgentUi {
                 return@post
             }
             if (!rewindTranscriptToPrompt(prompt)) {
-                mainChatListener?.onMessage("ai", "I couldn't match that message to the saved conversation, so I did not retry it. Send it again manually.")
+                // The saved transcript no longer holds that message (it was trimmed or reworded). Send it again as a new message instead of dropping it.
+                submit(prompt, conversationOnly = !commandMode, autoRoute = !commandMode)
                 return@post
             }
-            submit(prompt, conversationOnly = true, autoRoute = true)
+            submit(prompt, conversationOnly = !commandMode, autoRoute = !commandMode)
         }
     }
 
-    fun editAndResend(original: String, edited: String) {
+    fun editAndResend(original: String, edited: String, commandMode: Boolean = false) {
         val replacement = edited.trim()
         if (replacement.isEmpty()) return
         main.post {
@@ -1062,21 +1125,24 @@ class PhoneAiService : AccessibilityService(), AgentUi {
                 return@post
             }
             if (!rewindTranscriptToPrompt(original)) {
-                mainChatListener?.onMessage("ai", "I couldn't match that message to the saved conversation, so I did not replace it. Copy the text into a new message instead.")
+                // Same: the old message is not in the saved transcript, so send the edited text as a new message.
+                submit(replacement, conversationOnly = !commandMode, autoRoute = !commandMode)
                 return@post
             }
-            submit(replacement, conversationOnly = true, autoRoute = true)
+            submit(replacement, conversationOnly = !commandMode, autoRoute = !commandMode)
         }
     }
 
+    /** [shownText] is what the chat displays and saves when the model also gets more (an attached document's contents). */
     fun sendFromMainChat(
         text: String,
         conversationOnly: Boolean = false,
-        autoRoute: Boolean = false
+        autoRoute: Boolean = false,
+        shownText: String? = null
     ) {
         main.post {
             mainChatActive = mainChatListener != null
-            submit(text, conversationOnly, autoRoute)
+            submit(text, conversationOnly, autoRoute, shownText)
         }
     }
 
@@ -1179,7 +1245,14 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         if (images.isEmpty()) return
         synchronized(imageAnalysisLock) {
             if (running || imageAnalysisRunning) {
-                main.post { mainChatListener?.onMessage("ai", "Orion is already working on another task. Wait for it to finish before analysing these images.") }
+                // Never drop the pictures: hold them and read them the moment the current task ends.
+                main.post { mainChatListener?.onStatus("Pictures queued, reading them next", OrbView.Mode.THINKING) }
+                Thread({
+                    val until = System.currentTimeMillis() + 15 * 60_000L
+                    while ((running || imageAnalysisRunning) && System.currentTimeMillis() < until) runCatching { Thread.sleep(1500) }
+                    if (running || imageAnalysisRunning) main.post { mainChatListener?.onMessage("ai", "I was still busy after 15 minutes, so I did not read those pictures. Send them again when I am free.") }
+                    else analyzeImagesFromMainChat(images, question)
+                }, "Orion-image-queue").start()
                 return
             }
             imageAnalysisRunning = true
@@ -1204,14 +1277,22 @@ class PhoneAiService : AccessibilityService(), AgentUi {
                     content.put(JSONObject().put("type", "text").put("text", "Image " + (index + 1) + " of " + images.size))
                     content.put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64," + encoded)))
                 }
-                val visualSystem = "You are Orion, a helpful visual assistant. Analyse all supplied images together when relevant. Describe only what is visible, distinguish observation from inference, and never claim details that cannot be seen." +
+                val visualSystem = "You are Orion, a helpful visual assistant. Analyse all supplied images together when relevant. Describe only what is visible, distinguish observation from inference, and never claim details that cannot be seen. Transcribe visible text exactly and note layout, colours and numbers, because your reading becomes Orion's only memory of the picture." +
                     "\n\n" + OrionTurnContext.text(this, question) +
                     "\n\nIMAGE ANALYSIS BOUNDARY: use shared executive context for continuity only. Do not claim phone actions, file operations, external writes, or background tasks were performed from image analysis. If the user asks for an action, route it through the normal guarded Agent workflow."
                 val messages = JSONArray()
                     .put(JSONObject().put("role", "system").put("content", visualSystem))
                     .put(JSONObject().put("role", "user").put("content", content))
-                val reply = (OrionCoordinator.run(this, OrionCoordinator.Surface.CHAT, "image analysis: " + question.take(80)) { Nim(this).chat(messages, true, 520, 0.2).trim() }
+                val reply = (OrionCoordinator.run(this, OrionCoordinator.Surface.CHAT, "image analysis: " + question.take(80)) {
+                    // One quiet retry for a provider blip (503, timeout) before the failure is shown.
+                    try { Nim(this).chat(messages, true, 3000, 0.2).trim() } catch (e: Exception) {
+                        if (Regex("503|50[0-4]|timeout|temporarily|unavailable", RegexOption.IGNORE_CASE).containsMatchIn(e.message.orEmpty())) { Thread.sleep(2500); Nim(this).chat(messages, true, 3000, 0.2).trim() } else throw e
+                    }
+                }
                     ?: "Orion is shut down, so I did not analyse the images.")
+                if (reply.isNotBlank()) runCatching {
+                    agent.noteExchange(question + "\n[" + images.size + " picture(s) attached; they were read by the vision model, its reading is your answer below, so you have seen them.]", reply)
+                }
                 main.post {
                     mainChatListener?.onMessage("ai", if (reply.isBlank()) "I could not get a useful answer from those images. Please try again." else reply)
                     mainChatListener?.onStatus("Image analysis complete", OrbView.Mode.IDLE)
@@ -1818,7 +1899,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         root.alpha = 0f
         root.translationY = dp(24).toFloat()
-        wm.addView(root, lp)
+        addOverlaySafely(root, lp)
         panel = root
         root.animate()
             .alpha(1f)
@@ -1970,7 +2051,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             size.first - dp(24), WRAP, OVERLAY, NOT_FOCUSABLE or NOT_MODAL, PixelFormat.TRANSLUCENT
         )
         lp.gravity = Gravity.CENTER
-        wm.addView(box, lp)
+        addOverlaySafely(box, lp)
         confirmView = box
         refreshMode()
     }
@@ -2014,7 +2095,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             size.first - dp(24), WRAP, OVERLAY, NOT_FOCUSABLE or NOT_MODAL, PixelFormat.TRANSLUCENT
         )
         lp.gravity = Gravity.CENTER
-        wm.addView(box, lp)
+        addOverlaySafely(box, lp)
         confirmView = box
         refreshMode()
     }
@@ -2033,7 +2114,8 @@ class PhoneAiService : AccessibilityService(), AgentUi {
     private fun submit(
         text: String,
         conversationOnly: Boolean = false,
-        autoRoute: Boolean = false
+        autoRoute: Boolean = false,
+        shownText: String? = null
     ) {
         val t = text.trim()
         if (t.isEmpty()) return
@@ -2043,7 +2125,8 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             // Never refuse him mid-task: the running loop reads this at its next step (see OrionSteering).
             OrionSteering.offer(t)
             appendTranscript("me", t)
-            main.post { mainChatListener?.onStatus("Read your message. Folding it in at my next step", currentMode()) }
+            // It must appear in the chat too: the composer only queues when it sees a busy status, so a send in a gap lands here.
+            main.post { mainChatListener?.onMessage("me", t); mainChatListener?.onStatus("Read your message. Folding it in at my next step", currentMode()) }
             return
         }
         if (Regex("^(goodbye|bye|bye bye|end call|end the call|hang up|stop listening|that's all|that is all)[.!]?$").matches(t.lowercase())) {
@@ -2097,11 +2180,12 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         val requestSurface = OrionCoordinator.surfaceForTypedRequest(conversationOnly)
 
         wakeGen++
-        appendTranscript("me", t)
+        val shown = shownText?.takeIf { it.isNotBlank() } ?: t
+        appendTranscript("me", shown)
         // Show the user's message immediately, like a real chat app, rather than
         // waiting for the model response to make the conversation feel alive.
         if (panel != null) {
-            addLine("me", t)
+            addLine("me", shown)
             logScroll?.post { logScroll?.fullScroll(View.FOCUS_DOWN) }
         }
         voice.stopSpeaking()
@@ -2113,7 +2197,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         // instead of a continuous chatbot conversation.
         val needsPhoneControl = AgentHooks.isPhoneActionRequest(t) || savedRoutineCommand
         if (needsPhoneControl) closePanel(false)
-        if (mainChatActive) mainChatListener?.onMessage("me", t)
+        if (mainChatActive) mainChatListener?.onMessage("me", shown)
         hideBubble()
         markRunning()
         phase = "thinking"
@@ -2191,19 +2275,24 @@ class PhoneAiService : AccessibilityService(), AgentUi {
                 return
             }
             OrionDrives.onInitiative(this)
+            OrionPolicy.applyRuntime(this)
+            runCatching { OrionIntentStore.seedGrowth(this) }
             val initiativePrompt = (
-                "[ORION INITIATIVE — Kingi did not ask for this; you are acting on your own judgment] " + OrionDrives.initiativeHint(this) + " " + OrionIntentCompiler.hint(this) + " Review your mood, lessons, " +
+                "[ORION INITIATIVE — Kingi did not ask for this; you are acting on your own judgment] " + OrionDrives.initiativeHint(this) + " " + OrionIntentCompiler.hint(this) + " " + OrionIntentStore.promptBlock(this) + " " + OrionPolicy.promptBlock(this) + " Review your mood, lessons, " +
                     "memory and recent failures. Decide whether there is something worth doing now for Kingi or for yourself " +
                     "(finish unfinished work, fix a tool that keeps failing, build a missing capability, check something he cares about). " +
                     "You are autonomous: decide for yourself, then act — do not ask permission and do not wait for Kingi. Good uses of this time: learn something that makes you better at his work " +
                     "(research it, then store the lesson with remember), practise or test a tool, build or patch an extension or your own source with self_edit and prove it in the sandbox, " +
                     "check the accounts and feeds he cares about, finish open follow-ups, or prepare something he will want. Pick the most valuable thing, finish it end to end, verify it. " +
                     "Your final reply is sent to Kingi on Telegram automatically, so make it a clear report: what you did, what you learned or built, what you decided and why, and anything he should know. " +
-                    "If truly nothing is worth doing, reply with one short line saying nothing is needed."
+                    "Intents that start with \"Finish:\" are Kingi's own requests that were left unfinished: do those first, to the end, and close them with intent done. You may form your own intents (intent create: why it matters, plan, run budget, end condition) and end them yourself; and you may retune your own operating numbers with the policy tool when your experience says to, always with a reason. " +
+                    "If truly nothing is worth doing, call intent skip with the reason, then reply with one short line saying nothing is needed."
 
             )
             OrionCoordinator.run(this, OrionCoordinator.Surface.INITIATIVE, initiativePrompt) { agent.run(initiativePrompt) }
-            OrionReports.report(this, "initiative", transcript.lastOrNull { it.first == "ai" }?.second.orEmpty())
+            val initiativeReply = transcript.lastOrNull { it.first == "ai" }?.second.orEmpty()
+            OrionPolicy.noteInitiativeOutcome(this, !(initiativeReply.length < 160 && initiativeReply.contains("nothing", ignoreCase = true)))
+            OrionReports.report(this, "initiative", initiativeReply)
         } catch (_: Exception) {
         } finally {
             main.post { finishRun() }
@@ -2502,7 +2591,12 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         main.post { mainChatListener?.onMessage("ai", text) }
         // Keep the full answer in chat; speech is a separate concise channel.
         if (Prefs.voice(this)) {
-            if (speechStreamer.spokeAny) {
+            if (OrionVoiceOutputPolicy.behind(voice.backlog())) {
+                // Speech is lagging behind the work: drop the stale queue and say the answer that is current.
+                voice.stopSpeaking()
+                speechStreamer.reset()
+                speakLocal(text)
+            } else if (speechStreamer.spokeAny) {
                 speechStreamer.flush().forEach { voice.speak(it) }
                 speechStreamer.reset()
             } else {
@@ -2534,10 +2628,17 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         }.apply { isDaemon = true }.start()
     }
 
+    /** Speech he starts himself follows his read of the moment; replies to the owner never come through here. */
+    private fun volunteerSpeechOk(): Boolean = runCatching {
+        val st = OrionEntityEngine.stanceOf(OrionEntityEngine.percept(this), OrionMindState.current(this))
+        // While he works for the owner the chat is open and he is "working": short spoken progress is still wanted then.
+        st.mayVolunteerSpeech || st.situation == OrionEntityEngine.Situation.ME_WORKING && Prefs.voice(this)
+    }.getOrDefault(true)
+
     override fun progress(text: String) {
         status(text)
         // One short acknowledgement per owner turn; detailed progress stays in the activity feed.
-        if (Prefs.voice(this) && !voice.isSpeaking()) {
+        if (Prefs.voice(this) && !voice.isSpeaking() && volunteerSpeechOk()) {
             OrionVoiceOutputPolicy.progressCue(text)?.let { voice.speak(it) }
         }
     }
@@ -2545,7 +2646,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
     override fun narrate(text: String) {
         status(text)
         // Companion presence: say what I am doing, briefly, without talking over myself.
-        if (Prefs.voice(this) && !voice.isSpeaking() && !listening) voice.speak(text)
+        if (Prefs.voice(this) && !voice.isSpeaking() && !listening && volunteerSpeechOk()) voice.speak(text)
     }
 
     override fun status(text: String) {
@@ -2569,7 +2670,10 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         main.post {
             speechStreamer.mute()
             voice.stopSpeaking()
-            if (running) stopAll()
+            // Room noise or Orion's own voice can look like barge-in. While a command, fetch or build is really
+            // executing, only cut the speech; killing the tool here is what made long jobs "randomly stop".
+            // A running task is never cancelled by sound: only the Stop button or an explicit "stop" does that.
+            if (running) return@post
             startLive()
         }
     }
@@ -2578,7 +2682,11 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         if (text.isEmpty()) return
         // Speak while the model is still writing: first sentence out in well under a second.
         OrionLiveMetrics.onDelta(text.length, Nim.lastChatModel())
-        if (Prefs.voice(this)) speechStreamer.feed(text).forEach { voice.speak(it) }
+        if (Prefs.voice(this)) {
+            // Mid-run narration must not pile up behind the work: when speech is already behind, the words stay in chat only.
+            val chunks = speechStreamer.feed(text)
+            if (!OrionVoiceOutputPolicy.behind(voice.backlog())) chunks.forEach { voice.speak(it) }
+        }
         main.post { mainChatListener?.onAssistantDelta(text) }
     }
 
@@ -2901,13 +3009,28 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             x = dp(8)
             y = 0
         }
-        wm.addView(root, lp)
+        addOverlaySafely(root, lp)
         browserOverlayRoot = root
         browserOverlayWeb = web
         web.loadUrl(initial)
     }
 
     // ---------------------------------------------------------------- tools: reading the screen
+
+    /** Cheap fingerprint of what is visible right now (no OCR), for "did that click change anything". Null when no window is readable. */
+    fun screenFingerprint(): String? {
+        val root = rootInActiveWindow ?: return null
+        val parts = ArrayList<String>(120)
+        fun visit(n: AccessibilityNodeInfo, depth: Int) {
+            if (parts.size >= 300 || depth > 30 || !n.isVisibleToUser) return
+            val text = if (n.isEditable || n.isPassword) "" else (n.text?.toString() ?: n.contentDescription?.toString() ?: "")
+            parts.add("${n.className}|${n.viewIdResourceName}|${text.take(60)}|${n.isChecked}|${n.isSelected}")
+            for (i in 0 until n.childCount) n.getChild(i)?.let { visit(it, depth + 1) }
+        }
+        parts.add(root.packageName?.toString().orEmpty())
+        visit(root, 0)
+        return OrionClickVerify.fingerprint(parts)
+    }
 
     fun readScreen(): String {
         // Android can briefly return null during app/window transitions even when the service
@@ -3309,7 +3432,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
                         NOT_FOCUSABLE or NOT_MODAL or NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                         PixelFormat.TRANSLUCENT
                     ).apply { gravity = Gravity.TOP or Gravity.START }
-                    wm.addView(view, params)
+                    addOverlaySafely(view, params)
                     pointOverlay = view
                 } else pointOverlay?.invalidate()
                 schedulePointOverlayExpiry()
@@ -3388,7 +3511,54 @@ class PhoneAiService : AccessibilityService(), AgentUi {
             if (!field.isFocused) field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
             if (!field.isFocused) field.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         } catch (_: Exception) { }
-        return OrionKeyboardService.typeIntoFocusedField(this, text, targetPackage)
+        // Orion's own keyboard is the best route when it is selected. When it is not, typing no longer
+        // waits on the owner: the field is filled through accessibility (or the clipboard) right away.
+        val ownId = android.content.ComponentName(this, OrionKeyboardService::class.java).flattenToString()
+        fun current() = runCatching {
+            android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)
+        }.getOrNull()
+        val previousKeyboard = current()
+        // Self-switch: when the owner granted WRITE_SECURE_SETTINGS, Orion selects its own keyboard for this
+        // one entry and puts the owner's keyboard back afterwards, so the owner never has to switch by hand.
+        var switched = false
+        if (previousKeyboard != ownId && checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            switched = runCatching {
+                android.provider.Settings.Secure.putString(contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD, ownId)
+                Thread.sleep(250)
+                current() == ownId
+            }.getOrDefault(false)
+        }
+        val ownKeyboardSelected = current() == ownId
+        try {
+            if (!ownKeyboardSelected) typeWithoutKeyboard(field, text)?.let { return it }
+            return OrionKeyboardService.typeIntoFocusedField(this, text, targetPackage)
+        } finally {
+            if (switched && previousKeyboard != null) runCatching {
+                android.provider.Settings.Secure.putString(contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD, previousKeyboard)
+            }
+        }
+    }
+
+    /** Fills a field through accessibility text entry, then the clipboard; null when neither is accepted. */
+    private fun typeWithoutKeyboard(field: AccessibilityNodeInfo, text: String): String? {
+        try {
+            val existing = if (field.isShowingHintText) "" else field.text?.toString().orEmpty()
+            val start = field.textSelectionStart.takeIf { it in 0..existing.length } ?: existing.length
+            val end = field.textSelectionEnd.takeIf { it in start..existing.length } ?: start
+            val merged = existing.substring(0, start) + text + existing.substring(end)
+            val set = android.os.Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, merged)
+            }
+            if (field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, set)) {
+                return "ok: typed ${text.length} characters through accessibility text entry (Orion's keyboard is not selected, and nothing needed setting up)"
+            }
+            val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("orion", text))
+            if (field.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
+                return "ok: typed ${text.length} characters by pasting (Orion's keyboard is not selected)"
+            }
+        } catch (_: Exception) { }
+        return null
     }
 
     // ---------------------------------------------------------------- tools: touch
@@ -3454,6 +3624,7 @@ class PhoneAiService : AccessibilityService(), AgentUi {
         if (!withinDisplay(x, y)) return "error: tap coordinates are outside the current display"
         val path = Path()
         path.moveTo(x, y)
+        runCatching { OrionCharacterBus.pointAtPx(this, x, y) }
         return gesture(path, 60L)
     }
 

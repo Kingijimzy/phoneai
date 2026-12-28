@@ -29,5 +29,11 @@ internal object OrionVoice {
     fun line(turnText: String, tool: String, args: JSONObject?): String = ownWords(turnText) ?: action(tool, args)
 
     /** A status coming from the agent is already specific; show it as is. */
-    fun status(raw: String): String = raw.trim().ifBlank { "…" }.let { it.replaceFirstChar { c -> c.uppercase() } }
+    /** Finished-state words read as a banner; the live line stays neutral instead of announcing "Completed". */
+    private val finished = setOf("completed", "complete", "done", "finished", "success", "succeeded")
+    fun status(raw: String): String {
+        val t = raw.trim()
+        if (t.lowercase().trimEnd('.', '!') in finished) return "Ready"
+        return t.ifBlank { "…" }.let { it.replaceFirstChar { c -> c.uppercase() } }
+    }
 }

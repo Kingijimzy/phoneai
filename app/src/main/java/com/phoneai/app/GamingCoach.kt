@@ -163,7 +163,7 @@ object GamingFocus {
             .setContentTitle("Orion focus block complete")
             .setContentText("Pause, review your session note, and decide whether to continue.")
             .setContentIntent(open).setAutoCancel(true).build()
-        manager.notify(REQUEST, notification)
+        OrionInbox.notify(manager, REQUEST, notification)
         AgentPolicy.log(c, "gaming_focus", "finish", true, "focus reminder notification posted")
     }
 

@@ -115,9 +115,37 @@ internal object SoulEngineState {
     }
 
     fun setGoal(context: Context, goal: String, mode: Mode? = null): Boolean = synchronized(lock) {
-        val o = read(context).put("goal", safeText(goal)).put("lastTick", System.currentTimeMillis())
+        val o = read(context).put("goal", safeText(goal)).put("goalAt", System.currentTimeMillis()).put("lastTick", System.currentTimeMillis())
         if (mode != null) o.put("mode", mode.name)
         write(context, o)
+    }
+
+    /** Pure: an objective untouched for [maxAgeMs] (or never timestamped) is stale. */
+    internal fun goalIsStale(goal: String, goalAt: Long, now: Long, maxAgeMs: Long): Boolean =
+        goal.isNotBlank() && (goalAt <= 0L || now - goalAt > maxAgeMs)
+
+    /** Clears an old one-off objective so the Soul screen does not show yesterday's task as current. */
+    fun clearStaleGoal(context: Context, now: Long = System.currentTimeMillis(), maxAgeMs: Long = 24 * 3_600_000L): Boolean = synchronized(lock) {
+        val o = read(context)
+        if (!goalIsStale(o.optString("goal"), o.optLong("goalAt"), now, maxAgeMs)) return@synchronized false
+        o.put("goal", "")
+        write(context, o)
+    }
+
+    /** Pure: drops pending proposals whose title and detail repeat an earlier pending one. */
+    internal fun dedupePendingList(list: List<Proposal>): List<Proposal> {
+        val seen = HashSet<String>()
+        return list.filter { it.status != ProposalStatus.PENDING || seen.add(it.title.trim().lowercase() + "|" + it.detail.trim().lowercase()) }
+    }
+
+    fun dedupePending(context: Context): Int = synchronized(lock) {
+        val o = read(context)
+        val cur = proposals(o)
+        val kept = dedupePendingList(cur)
+        if (kept.size == cur.size) return@synchronized 0
+        o.put("proposals", JSONArray().also { a -> kept.forEach { a.put(it.json()) } })
+        write(context, o)
+        cur.size - kept.size
     }
 
     fun setWatching(context: Context, items: List<String>): Boolean = synchronized(lock) {

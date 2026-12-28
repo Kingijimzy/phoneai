@@ -127,7 +127,7 @@ class WatchService : Service() {
             .setAutoCancel(true)
             .setContentIntent(open)
             .build()
-        getSystemService(NotificationManager::class.java).notify(id, n)
+        OrionInbox.notify(getSystemService(NotificationManager::class.java), id, n)
     }
 
     private fun cycle() {

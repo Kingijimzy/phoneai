@@ -93,7 +93,7 @@ internal object OrionExecutionReadiness {
             OrionGoalUnderstanding.Kind.ACCOUNT_CONNECT -> listOf("connect_service", "integration_status", "service_status")
             OrionGoalUnderstanding.Kind.ACCOUNT_DATA -> listOf("github_account_read", "gmail_list_messages", "integration_status", "service_status")
             OrionGoalUnderstanding.Kind.CODING -> listOf("workspace_read", "workspace_write", "shell", "github_account_read")
-            OrionGoalUnderstanding.Kind.RESEARCH -> listOf("live_web_search", "live_news", "weather", "research_web", "fetch_url")
+            OrionGoalUnderstanding.Kind.RESEARCH, OrionGoalUnderstanding.Kind.QUESTION, OrionGoalUnderstanding.Kind.TELL_THEN_DO -> listOf("live_web_search", "live_news", "weather", "research_web", "fetch_url")
             OrionGoalUnderstanding.Kind.DEVICE_ACTION -> listOf("read_screen", "open_app", "system_intent", "settings")
             OrionGoalUnderstanding.Kind.STANDING_ORDER -> listOf("standing_order", "task_list", "task_add")
             else -> listOf("task_list", "ask_agent", "live_web_search", "workspace_read")

@@ -7,7 +7,7 @@ import android.content.Context
  * repeated failures, delegation and how the app last ended without the owner opening any screen.
  */
 internal object OrionLook {
-    val parts = listOf("world", "watcher", "health", "capabilities", "routes", "failures", "team", "ends")
+    val parts = listOf("world", "watcher", "health", "capabilities", "routes", "failures", "team", "ends", "self")
 
     /** Pure: chooses which parts to render; unknown names fall back to a short menu instead of failing. */
     fun render(what: String, loaders: Map<String, () -> String>): String {
@@ -33,7 +33,10 @@ internal object OrionLook {
                 "workers running ${OrionWorkers.runningCount()} of ${OrionWorkers.MAX_PARALLEL}; started this session ${OrionDelegation.sessionSpawned()}, agents asked ${OrionDelegation.sessionAsked()}\n" +
                     OrionWorkers.running().joinToString("\n") { "- ${it.id} ${it.label} (${it.steps} steps)" }
             },
-            "ends" to { OrionExitReasons.abnormal(OrionExitReasons.recent(app), System.currentTimeMillis()).joinToString("\n").ifBlank { "no abnormal process ends in the last 48h" } }
+            "ends" to { OrionExitReasons.abnormal(OrionExitReasons.recent(app), System.currentTimeMillis()).joinToString("\n").ifBlank { "no abnormal process ends in the last 48h" } },
+            // The picture of the current task, readable by Orion himself rather than only injected
+            // into his prompt. If he can inspect his own progress, he can reason about it on request.
+            "self" to { OrionSelfView.render(app) }
         ))
     }
 }

@@ -10,6 +10,9 @@ class OrionReflexionAndSocialTest {
         assertTrue(OrionReflexion.looksFailed("exit=127\nsh: foo: not found"))
         assertFalse(OrionReflexion.looksFailed("EXIT 0 · SUCCESS\nfile not found handled"))
         assertFalse(OrionReflexion.looksFailed("Here are 5 results"))
+        assertFalse(OrionReflexion.looksFailed("BUILD done: 0 errors, 12 tests, failed: 0"))
+        assertFalse(OrionReflexion.looksFailed("ran 40 checks with no failures"))
+        assertTrue(OrionReflexion.looksFailed("3 tests failed\nerror: assertion"))
     }
     @Test fun reflectOnlyWhenAllFailedAndBounded() {
         assertTrue(OrionReflexion.roundFailed(listOf("error: a", "failed b")))

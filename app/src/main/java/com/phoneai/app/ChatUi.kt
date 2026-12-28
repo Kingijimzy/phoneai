@@ -44,9 +44,10 @@ internal class IconButtonView(context: Context, glyph: Glyph, private val filled
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val h = height.toFloat(); val cx = w / 2f; val cy = h / 2f
         val s = minOf(w, h) * 0.2f
-        bg.color = if (filled) Theme.CYAN else Theme.PANEL2
-        if (!ghost) c.drawCircle(cx, cy, minOf(w, h) / 2f, bg)
+        bg.color = if (filled) Theme.SILVER else Theme.PANEL
+        if (!ghost) c.drawRect(0f, 0f, w, h, bg)
         ink.color = if (filled) Theme.ON_ACCENT else Theme.TEXT
+        if (!isEnabled) bg.alpha = 90
         if (!isEnabled) ink.alpha = 90
         ink.strokeWidth = minOf(w, h) * 0.055f
         ink.style = Paint.Style.STROKE
@@ -81,22 +82,39 @@ internal class ComposerView(context: Context, acceptsImages: Boolean, hint: Stri
 
     init {
         orientation = HORIZONTAL; gravity = Gravity.BOTTOM
-        setPadding(dp(10), dp(8), dp(10), dp(12))
+        setPadding(dp(12), dp(8), dp(10), dp(12))
         setBackgroundColor(Theme.BG)
+        // The prompt mark sits on its own line of the same monospace face as the transcript, so the
+        // composer reads as the input line of the console rather than as a chat text box.
+        addView(TextView(context).apply {
+            text = Console.MARK_USER
+            textSize = Console.SIZE_BODY
+            setTextColor(Theme.SILVER)
+            typeface = Typeface.create(Console.mono(), Typeface.BOLD)
+        }, LayoutParams(dp(Console.GUTTER_DP), LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.BOTTOM })
         if (acceptsImages) {
-            addView(attach, LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(8) })
-            attach.contentDescription = "Add a chart image"
+            addView(attach, LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(6) })
+            attach.contentDescription = "Attach an image"
             attach.setOnClickListener { onAttach() }
         }
         input.apply {
             this.hint = hint
-            setTextColor(Theme.TEXT); setHintTextColor(Theme.MUTED); textSize = 15f
+            setTextColor(Theme.TEXT); setHintTextColor(Theme.MUTED)
+            textSize = Console.SIZE_BODY
+            typeface = Console.mono()
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            maxLines = 5; minHeight = dp(44); gravity = Gravity.CENTER_VERTICAL
-            val shape = GradientDrawable().apply { setColor(Theme.PANEL); cornerRadius = dp(22).toFloat(); setStroke(dp(1), Theme.LINE) }
-            background = shape
-            setOnFocusChangeListener { _, f -> shape.setStroke(dp(if (f) 2 else 1), if (f) Theme.SILVER else Theme.LINE) }
-            setPadding(dp(16), dp(10), dp(16), dp(10))
+            maxLines = 5; minHeight = dp(Console.TOUCH_MIN_DP); gravity = Gravity.CENTER_VERTICAL
+            // A terminal input has a rule above it, not a rounded pill around it.
+            background = GradientDrawable().apply {
+                setColor(Theme.BG)
+                cornerRadius = dp(Console.CORNER_DP).toFloat()
+                setStroke(Console.HAIRLINE_PX, Theme.LINE)
+            }
+            setHintTextColor(Theme.MUTED)
+            setPadding(dp(8), dp(10), dp(8), dp(10))
+            setOnFocusChangeListener { _, f ->
+                (background as? GradientDrawable)?.setStroke(if (f) dp(1) else Console.HAIRLINE_PX, if (f) Theme.SILVER else Theme.LINE)
+            }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { refresh() }
@@ -104,7 +122,7 @@ internal class ComposerView(context: Context, acceptsImages: Boolean, hint: Stri
             })
         }
         addView(input, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        addView(action, LayoutParams(dp(44), dp(44)).apply { marginStart = dp(8) })
+        addView(action, LayoutParams(dp(40), dp(40)).apply { marginStart = dp(8); gravity = Gravity.BOTTOM })
         action.setOnClickListener { if (action.glyph == IconButtonView.Glyph.SEND) onSend() else onMic() }
         refresh()
     }
@@ -122,49 +140,113 @@ internal object MessageCards {
 
     private fun dp(c: Context, v: Int) = (v * c.resources.displayMetrics.density).toInt()
 
-    /** A card with a coloured edge and a label. Returns the card and its body text view. */
-    fun typed(c: Context, kind: ChatKinds.Kind, text: CharSequence): Pair<LinearLayout, TextView> {
-        val body = TextView(c).apply {
-            this.text = text; textSize = 14.5f; setTextColor(Theme.TEXT); setTextIsSelectable(true)
-            movementMethod = LinkMovementMethod.getInstance(); setLineSpacing(0f, 1.08f)
+    /** Text for one transcript line, on the shared monospace face and leading. */
+    private fun line(c: Context, text: CharSequence, size: Float, color: Int, bold: Boolean = false): TextView =
+        TextView(c).apply {
+            this.text = text
+            textSize = size
+            setTextColor(color)
+            typeface = if (bold) Typeface.create(Console.mono(), Typeface.BOLD) else Console.mono()
+            setLineSpacing(Console.LINE_SPACING_EXTRA, Console.LINE_SPACING_MULT)
         }
-        val card = shell(c, kind, body)
-        return card to body
+
+    /** A body line inside a block: one monospace paragraph, opening on the gutter. */
+    fun typed(c: Context, kind: ChatKinds.Kind, text: CharSequence): Pair<LinearLayout, TextView> {
+        val body = line(c, text, Console.SIZE_BODY, Theme.TEXT).apply {
+            setTextIsSelectable(true)
+            movementMethod = LinkMovementMethod.getInstance()
+        }
+        return shell(c, kind, body) to body
     }
 
-    /** A card made of rows, each with an optional coloured mark: used for the setup check and the capability list. */
+    /** A block of labelled rows: the setup check and the capability list. */
     fun rows(c: Context, kind: ChatKinds.Kind, title: String, rows: List<Row>): LinearLayout {
         val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(TextView(c).apply { text = title; textSize = 15f; setTextColor(Theme.TEXT); typeface = Typeface.DEFAULT_BOLD; setPadding(0, 0, 0, dp(c, 4)) })
+        col.addView(line(c, title, Console.SIZE_BODY, Theme.TEXT, bold = true).apply { setPadding(0, 0, 0, dp(c, 6)) })
         rows.forEach { r ->
-            val line = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(c, 6), 0, 0) }
-            if (r.mark != null) line.addView(TextView(c).apply { text = r.mark; textSize = 14f; setTextColor(r.markColor); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(c, 22), -2))
-            val txt = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
-            txt.addView(TextView(c).apply { text = r.name; textSize = 13.5f; setTextColor(Theme.TEXT); typeface = Typeface.DEFAULT_BOLD })
-            txt.addView(TextView(c).apply { text = r.detail; textSize = 12f; setTextColor(Theme.MUTED) })
-            line.addView(txt, LinearLayout.LayoutParams(0, -2, 1f))
-            col.addView(line)
+            val row = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(
+                line(c, r.mark ?: " ", Console.SIZE_BODY, r.markColor, bold = true)
+                    .apply { gravity = Gravity.TOP },
+                LinearLayout.LayoutParams(dp(c, 18), -2)
+            )
+            val body = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+            body.addView(line(c, r.name, Console.SIZE_BODY, Theme.TEXT))
+            body.addView(line(c, r.detail, Console.SIZE_META, Theme.MUTED))
+            row.addView(body, LinearLayout.LayoutParams(0, -2, 1f))
+            col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(c, 2) })
         }
         return shell(c, kind, col)
     }
 
+    /**
+     * A console block: a hairline box with a heading rule, not a rounded card with an accent stripe.
+     *
+     * The stripe-and-label card is what made every message read as a dashboard tile. A terminal marks a
+     * block with a horizontal rule under its name and lets the text itself carry the structure.
+     */
     private fun shell(c: Context, kind: ChatKinds.Kind, content: View): LinearLayout {
-        val card = LinearLayout(c).apply {
-            orientation = LinearLayout.HORIZONTAL
-            background = GradientDrawable().apply { setColor(Theme.PANEL); cornerRadius = dp(c, 16).toFloat(); setStroke(dp(c, 1), Theme.LINE) }
+        val block = LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL
+            // No left padding: the block's own gutter must start at the same x as every transcript line,
+            // or the marks do not form a column and the alignment that makes a console readable is lost.
+            setPadding(0, dp(c, 8), dp(c, 12), dp(c, 10))
+            background = GradientDrawable().apply {
+                setColor(Theme.PANEL)
+                cornerRadius = dp(c, Console.CORNER_DP).toFloat()
+                // A visible edge, in the one place a surface needs one.
+                setStroke(Console.HAIRLINE_PX, Theme.LINE)
+            }
             clipToOutline = true
         }
-        card.addView(View(c).apply { setBackgroundColor(kind.color) }, LinearLayout.LayoutParams(dp(c, 4), -1))
-        val inner = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(c, 14), dp(c, 10), dp(c, 14), dp(c, 12)) }
-        val head = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, dp(c, 6)) }
-        head.addView(TextView(c).apply { text = kind.label; textSize = 10.5f; setTextColor(kind.color); typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.1f }, LinearLayout.LayoutParams(0, -2, 1f))
-        head.addView(TextView(c).apply { text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()); textSize = 10f; setTextColor(Theme.MUTED) })
-        inner.addView(head); inner.addView(content)
-        card.addView(inner, LinearLayout.LayoutParams(0, -2, 1f))
-        return card
+        block.addView(RuleRow.heading(c, kind.label, kind.color))
+        block.addView(View(c).apply { setBackgroundColor(Theme.LINE) }, LinearLayout.LayoutParams(-1, Console.HAIRLINE_PX))
+        // Content opens on the text column, past the gutter, exactly like a wrapped transcript line.
+        val inner = LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(c, Console.GUTTER_DP), dp(c, 8), 0, 0)
+        }
+        inner.addView(content)
+        block.addView(inner, LinearLayout.LayoutParams(-1, -2))
+        return block
     }
 }
 
+/** The heading line of a console block: a mark, a label, a rule, and the clock, all on one monospace line. */
+internal object RuleRow {
+    fun heading(c: Context, label: String, color: Int, mark: String = " "): View {
+        val d = c.resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+        val row = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        row.addView(MessageCardsBody.mark(c, mark, color), LinearLayout.LayoutParams(dp(Console.GUTTER_DP), -2))
+        row.addView(TextView(c).apply {
+            text = label
+            textSize = Console.SIZE_LABEL
+            setTextColor(color)
+            typeface = Typeface.create(Console.mono(), Typeface.BOLD)
+            letterSpacing = 0.14f
+        })
+        row.addView(View(c), LinearLayout.LayoutParams(0, 1, 1f))
+        row.addView(TextView(c).apply {
+            text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+            textSize = Console.SIZE_LABEL
+            setTextColor(Theme.MUTED)
+            typeface = Console.mono()
+        }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
+        return row
+    }
+}
+
+/** Small helpers shared by the console blocks. */
+internal object MessageCardsBody {
+    fun mark(c: Context, mark: String, color: Int): TextView = TextView(c).apply {
+        text = mark
+        textSize = Console.SIZE_BODY
+        setTextColor(color)
+        typeface = Typeface.create(Console.mono(), Typeface.BOLD)
+        gravity = Gravity.START
+    }
+}
 
 /** Dark dropdown used by the group switch and the overflow menu, with a fade and slide in. */
 internal object DropMenu {

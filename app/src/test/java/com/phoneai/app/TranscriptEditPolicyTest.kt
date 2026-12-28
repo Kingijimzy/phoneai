@@ -25,4 +25,9 @@ class TranscriptEditPolicyTest {
         val transcript = listOf("me" to "first", "system" to "hidden", "ai" to "answer", "me" to "edit", "tool" to "secret")
         assertEquals(listOf("me" to "first", "ai" to "answer"), TranscriptEditPolicy.rewind(transcript, "edit"))
     }
+
+    @Test fun spacingDifferencesStillMatchTheEditedTurn() {
+        val t = listOf("me" to "build  the car\nsite", "ai" to "ok")
+        assertEquals(emptyList<Pair<String, String>>(), TranscriptEditPolicy.rewind(t, "build the car site"))
+    }
 }

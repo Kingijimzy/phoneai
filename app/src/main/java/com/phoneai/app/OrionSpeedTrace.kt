@@ -6,7 +6,8 @@ package com.phoneai.app
  * The ring lives in memory for the life of the process; [report] gives median and p90 per stage and per model.
  */
 internal object OrionSpeedTrace {
-    data class Turn(val model: String, val contextMs: Long, val firstTokenMs: Long, val firstAudioMs: Long, val totalMs: Long)
+    data class Turn(val model: String, val contextMs: Long, val firstTokenMs: Long, val firstAudioMs: Long, val totalMs: Long,
+                    val provider: String = "", val promptChars: Int = 0, val fallback: Boolean = false)
 
     private const val KEEP = 60
     private val lock = Any()
@@ -15,8 +16,14 @@ internal object OrionSpeedTrace {
     @Volatile private var contextAt = 0L
     @Volatile private var tokenAt = 0L
     @Volatile private var audioAt = 0L
+    @Volatile private var provider = ""
+    @Volatile private var promptChars = 0
+    @Volatile private var fallback = false
 
-    fun begin(now: Long = System.currentTimeMillis()) { start = now; contextAt = 0L; tokenAt = 0L; audioAt = 0L }
+    /** Which route answered, how big the request was, and whether it was the owner's first choice. Last attempt of the turn wins. */
+    fun notePrompt(chars: Int, providerLabel: String, wasFallback: Boolean) { promptChars = chars; provider = providerLabel; fallback = wasFallback }
+
+    fun begin(now: Long = System.currentTimeMillis()) { start = now; contextAt = 0L; tokenAt = 0L; audioAt = 0L; provider = ""; promptChars = 0; fallback = false }
 
     /** First mark of each name wins; later ones in the same turn are ignored. */
     fun mark(stage: String, now: Long = System.currentTimeMillis()) {
@@ -33,7 +40,7 @@ internal object OrionSpeedTrace {
         if (s == 0L) return
         fun d(t: Long) = if (t == 0L) -1L else (t - s).coerceAtLeast(0L)
         synchronized(lock) {
-            done.addLast(Turn(model.substringAfterLast('/').take(40), d(contextAt), d(tokenAt), d(audioAt), (now - s).coerceAtLeast(0L)))
+            done.addLast(Turn(model.substringAfterLast('/').take(40), d(contextAt), d(tokenAt), d(audioAt), (now - s).coerceAtLeast(0L), provider, promptChars, fallback))
             while (done.size > KEEP) done.removeFirst()
         }
         start = 0L
@@ -74,10 +81,16 @@ internal object OrionSpeedTrace {
         val slowest = list.maxByOrNull { it.totalMs }!!
         val byModel = list.groupBy { it.model.ifBlank { "unknown" } }.entries.sortedByDescending { it.value.size }.take(4)
             .joinToString("; ") { (m, t) -> "$m ${t.size}x median ${fmt(percentile(t.map { it.totalMs }, 0.5))}" }
+        val sized = list.filter { it.promptChars > 0 }
+        val byRoute = list.filter { it.provider.isNotBlank() }.groupBy { it.provider + if (it.fallback) " (fallback)" else "" }.entries
+            .sortedByDescending { it.value.size }.take(4)
+            .joinToString("; ") { (r, t) -> "$r ${t.size}x first word median ${fmt(percentile(t.map { it.firstTokenMs }, 0.5))}" }
+        val size = if (sized.isEmpty()) "" else "\nrequest size: median ${percentile(sized.map { it.promptChars.toLong() }, 0.5)} chars (about ${percentile(sized.map { it.promptChars.toLong() }, 0.5) / 4} tokens), largest ${sized.maxOf { it.promptChars }} chars"
+        val routes = if (byRoute.isEmpty()) "" else "\nby route: $byRoute"
         return "SPEED over ${list.size} measured turns (this process):\n" +
             row("context built", { it.contextMs }) + "\n" + row("first word", { it.firstTokenMs }) + "\n" +
             row("first sound", { it.firstAudioMs }) + "\n" + row("whole turn", { it.totalMs }) + "\n" +
-            "by model: $byModel\nslowest turn: ${fmt(slowest.totalMs)} on ${slowest.model.ifBlank { "unknown" }}." +
+            "by model: $byModel$routes$size\nslowest turn: ${fmt(slowest.totalMs)} on ${slowest.model.ifBlank { "unknown" }}." +
             slowestSections().takeIf { it.isNotEmpty() }?.let { "\nslowest context sections: " + it.joinToString { (l, ms) -> "$l ${ms}ms" } }.orEmpty()
     }
 }

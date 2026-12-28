@@ -40,4 +40,10 @@ class OrionSpeechTextPolicyTest {
         assertTrue(spoken.contains("Name, Value"))
         assertTrue(spoken.contains("The result is positive"))
     }
+
+    @Test fun emojiAreNotReadAloud() {
+        val spoken = OrionSpeechTextPolicy.spoken("All done \uD83C\uDF89 and it works \uD83D\uDE0A.")
+        assertTrue(spoken, spoken.contains("All done"))
+        assertTrue(spoken, !spoken.contains("\uD83C") && !spoken.contains("\uD83D"))
+    }
 }

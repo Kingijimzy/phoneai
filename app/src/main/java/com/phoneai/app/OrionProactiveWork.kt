@@ -21,16 +21,31 @@ internal class OrionProactiveWorker(
     params: WorkerParameters
 ) : Worker(appContext, params) {
     override fun doWork(): Result {
+        OrionInbox.ctx = applicationContext
         if (!OrionMasterControl.isEnabled(applicationContext)) return Result.success()
         val coreEnabled = runCatching { AgentPolicy.backgroundEnabled(applicationContext, "orion_core") }.getOrDefault(false)
         val proactiveEnabled = runCatching { AgentPolicy.backgroundEnabled(applicationContext, "proactive") }.getOrDefault(false)
         if (!OrionProactivePolicy.shouldRun(coreEnabled, proactiveEnabled)) return Result.success()
 
+        // Keep-alive: if the accessibility service everything rides on has stopped, switch it back on.
+        runCatching { OrionServiceRevival.ensure(applicationContext) }
         // Reconcile capability and environment changes even when the owner is not chatting.
         // This is observational only; it does not invoke tools or grant permissions.
         runCatching { OrionCapabilityAwareness.scan(applicationContext) }
         // Local health sensing still runs every heartbeat; unsolicited initiatives must pass the Proactive Gate.
         if (!OrionMasterControl.isEnabled(applicationContext)) return Result.success()
+        // Senses and world pulse refresh on the heartbeat (each reads only what Kingi granted), then Orion may speak first.
+        runCatching { OrionSenses.refresh(applicationContext) }
+        runCatching { OrionWorldPulse.refresh(applicationContext) }
+        runCatching { OrionSpontaneity.run(applicationContext) }
+        runCatching { OrionMemoryAutoReview.sweep(applicationContext) }
+        runCatching { OrionDrainLog.record(applicationContext) }
+        runCatching { OrionSelfRefresh.run(applicationContext) }
+        runCatching {
+            OrionOwnLog.attach(applicationContext)
+            val loops = OrionOpenLoops.pending(applicationContext).size
+            OrionOwnLog.heartbeat(applicationContext, "refreshed senses and world news, kept up memory; $loops open loop${if (loops == 1) "" else "s"} tracked")
+        }
         OrionSoulLifecycle.watcherTick(applicationContext)
         if (!OrionMasterControl.isEnabled(applicationContext)) return Result.success()
         val gate = runCatching { OrionProactiveGate.decide(OrionProactiveGate.gather(applicationContext)) }
@@ -40,14 +55,26 @@ internal class OrionProactiveWorker(
         if (!OrionMasterControl.isEnabled(applicationContext)) return Result.success()
         // Hourly memory compaction runs regardless of the proactive gate: it only rewrites Orion's own summary.
         runCatching { OrionMemoryCompactor.maybeRun(applicationContext) }
-        val living = if (gate.open) runCatching { OrionLivingLoop.tick(applicationContext) }.getOrDefault("") else ""
-        val inner = if (gate.open) runCatching { OrionInnerLife.tick(applicationContext) }.getOrDefault("") else ""
+        runCatching { OrionConsolidation.run(applicationContext) }
+        runCatching { OrionMindBackup.backupIfDue(applicationContext) }
+        // Quiet hours and a tired owner close the door on unprompted starts, decided here in code.
+        val awake = gate.open && mindAllows(applicationContext) && !runCatching { OrionDisposition.of(applicationContext).quiet }.getOrDefault(false)
+        val living = if (awake) runCatching { OrionLivingLoop.tick(applicationContext) }.getOrDefault("") else ""
+        val inner = if (awake) runCatching { OrionInnerLife.tick(applicationContext) }.getOrDefault("") else ""
+        // Without a prompt: finish one loop Orion already owes Kingi, from a day ago or past due.
+        // Bounded to one per tick by OrionResumeTick; it records a journal entry and notifies.
+        val resumed = if (awake) runCatching { OrionResumeTick.run(applicationContext) }.getOrDefault("") else ""
+        // The watcher's own brain: one real worker run on whatever its sweep found (CI failure, faults, due guesses, a periodic look at everything connected).
+        val morning = if (awake) runCatching { OrionWatcherBrief.dueBrief(applicationContext) }.getOrNull() else null
+        if (!morning.isNullOrBlank()) runCatching { TelegramBridge.notifyProactive(applicationContext, "Orion morning brief", morning) }
+        val watcherThought = if (awake && resumed.isBlank()) runCatching { OrionWatcherBrain.think(applicationContext) }.getOrDefault("") else ""
 
         return runCatching {
             if (!OrionMasterControl.isEnabled(applicationContext)) return@runCatching Result.success()
             val watcher = SoulEngineWatcher.run(applicationContext, allowUnpromptedInitiative = gate.open)
-            val initiativeOccurred = living.isNotBlank() || inner.isNotBlank() || watcher.action == "chronos_review_suggestion"
+            val initiativeOccurred = !morning.isNullOrBlank() || living.isNotBlank() || inner.isNotBlank() || watcherThought.isNotBlank() || watcher.action == "chronos_review_suggestion"
             if (gate.open && initiativeOccurred) OrionProactiveGate.recordAction(applicationContext)
+            if (initiativeOccurred) runCatching { OrionMindState.noteInitiative(applicationContext) }
             Result.success()
         }.getOrElse {
             AgentPolicy.log(
@@ -57,6 +84,16 @@ internal class OrionProactiveWorker(
             if (runAttemptCount < OrionProactivePolicy.MAX_RETRIES) Result.retry() else Result.failure()
         }
     }
+
+    /** Code-level initiative gate: not while he is typing or on a call, not on cooldown, and the strongest drive decides. */
+    private fun mindAllows(c: android.content.Context): Boolean = runCatching {
+        val now = System.currentTimeMillis()
+        val snap = OrionMindState.current(c, now = now)
+        val st = OrionEntityEngine.stanceOf(OrionEntityEngine.percept(c, now), snap)
+        val typing = runCatching { OrionConversationRepository.get(c).ownerMessagesSince(now - 25_000L, 1).isNotEmpty() }.getOrDefault(false)
+        // The stance says whether he reaches out at all; the mind state keeps drives, cooldown and body in order.
+        st.initiative != "none" && OrionMindState.mayInitiate(typing, st.situation == OrionEntityEngine.Situation.OCCUPIED, false, now - OrionMindState.lastInitiativeAt(c), snap.drive, snap.energy)
+    }.getOrDefault(true)
 }
 
 internal object OrionProactivePolicy {

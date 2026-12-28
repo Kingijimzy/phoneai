@@ -63,7 +63,7 @@ internal object OrionConfidenceView {
 internal fun OrionEnvironmentSheet(open: Boolean, busy: Boolean, onClose: () -> Unit) {
     val context = LocalContext.current
     var world by remember { mutableStateOf<org.json.JSONObject?>(null) }
-    LaunchedEffect(open) { while (open) { world = kotlin.runCatching { OrionWorldState.build(context) }.getOrNull(); kotlinx.coroutines.delay(2000L) } }
+    LaunchedEffect(open) { while (open) { OrionVisibility.awaitForeground(); world = kotlin.runCatching { OrionWorldState.build(context) }.getOrNull(); kotlinx.coroutines.delay(2000L) } }
     if (open) Dialog(onDismissRequest = onClose) { OrionHud(world, busy, onClose) }
 }
 

@@ -132,7 +132,11 @@ internal object OrionCentralBrain {
         addObservedSection("capability_map") { OrionCapabilityMap.summary() }
         addObservedSection("recent_routes") { OrionRouteMemory.summary(app) }
         addObservedSection("watcher") { OrionWatcherEvidence.section(app) }
-        addObservedSection("route_health") { OrionToolHealth.section(app) }
+        // Lifetime reliability, not just consecutive streaks: the numbers that say click_text has
+        // worked once in 43 attempts are useless unless they reach the decision.
+        addObservedSection("route_health") { OrionRouteLedger.section(app, ToolRegistry.all.size) }
+        addObservedSection("model_standings") { OrionRouteLedger.modelBlock(OrionModelRegistry.allProfiles(app)) }
+        addObservedSection("skill_evidence") { OrionSkillEvidence.section(app) }
         addObservedSection("chronos_awareness") { OrionChronosAwareness.summary(app) }
         addObservedSection("proactive_awareness") {
             val item = OrionProactiveEngine.evaluate(app)
@@ -146,8 +150,9 @@ internal object OrionCentralBrain {
         // The brain observes the same registries the executor uses; names alone never imply
         // that a capability is enabled or that an external account is connected.
         addObservedSection("self_facts") { OrionSelfFacts.block(app) }
-        addObservedSection("world_state") { OrionWorldState.section(app) + "\n" + OrionMetacognition.INSTRUCTION }
+        addObservedSection("world_state") { OrionWorldState.section(app) + "\n" + OrionMetacognition.INSTRUCTION + "\n" + OrionInitiativeStyle.INSTRUCTION }
         addObservedSection("scene") { OrionScenes.brief(request) }
+        addObservedSection("companion") { OrionCompanion.INSTRUCTION + "\n" + OrionCompanion.dayRecap(app) }
         addObservedSection("self") { OrionSelf.section(app) }
         addObservedSection("rhythm") { OrionRhythm.section(app) }
         addObservedSection("worldview") { OrionWorldview.section(app) }
@@ -337,6 +342,7 @@ internal object OrionCentralBrain {
 
         // Retrieve task-specific failure lessons before a similar tool/action is planned.
         val learnedExperience = observed("execution_lessons", "") { ExperienceStore.promptBlock(app, contextQuery, 20) }
+        addObservedSection("learned_skill") { OrionSkillLearner.hint(app, contextQuery) }
         if (learnedExperience.isNotBlank()) {
             sections += "RELEVANT EXECUTION LESSONS — AUTOMATIC TURN RECALL TOP 6 EXPERIENCES (cause → correction → verification; hints only)\n" + learnedExperience +
                 "\nBefore repeating a similar failed action, apply the recorded correction or choose a materially different route. Re-check live state and policy; learned experience never grants permission."

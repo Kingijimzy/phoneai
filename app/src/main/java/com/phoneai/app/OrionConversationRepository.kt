@@ -86,6 +86,17 @@ class OrionConversationRepository private constructor(context: Context) :
         // Intentionally preserve the superset schema; never drop user data on app downgrade.
     }
 
+    /** His own messages since a time, newest last, for the companion's memory of his days. */
+    fun ownerMessagesSince(since: Long, limit: Int): List<Pair<Long, String>> =
+        readableDatabase.rawQuery(
+            "SELECT created_at, content FROM messages WHERE role IN ('me','user') AND created_at >= ? AND length(content) < 1500 ORDER BY created_at DESC LIMIT ?",
+            arrayOf(since.toString(), limit.toString())
+        ).use { c ->
+            val out = ArrayList<Pair<Long, String>>()
+            while (c.moveToNext()) out.add(c.getLong(0) to c.getString(1))
+            out.reversed()
+        }
+
     private fun tableExists(db: SQLiteDatabase, table: String): Boolean =
         db.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", arrayOf(table)).use { it.moveToFirst() }
 
@@ -320,6 +331,22 @@ class OrionConversationRepository private constructor(context: Context) :
         return rows
     }
 
+    /** The last few lines of the most recent chat that is NOT the open one: what a new chat should know about how the previous one ended. Oldest first. */
+    @Synchronized
+    fun previousChatTail(context: Context, limit: Int = 4): Pair<SearchHit?, List<SearchHit>> {
+        migrateLegacy(context)
+        val db = readableDatabase
+        val rows = ArrayList<SearchHit>()
+        val sid = db.rawQuery("SELECT id FROM sessions WHERE is_active=0 ORDER BY updated_at DESC LIMIT 1", null).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            ?: return Pair(null, rows)
+        val sql = "SELECT m.session_id,m.id,m.role,m.created_at,s.title,m.content FROM messages m JOIN sessions s ON s.id=m.session_id WHERE m.session_id=? ORDER BY m.sort_order DESC LIMIT ?"
+        db.rawQuery(sql, arrayOf(sid, limit.coerceIn(1, 8).toString())).use { c ->
+            while (c.moveToNext()) rows += SearchHit(c.getString(0), c.getString(1), c.getString(2), c.getLong(3), c.getString(4), c.getString(5).take(500), "", "")
+        }
+        rows.reverse()
+        return Pair(rows.firstOrNull(), rows)
+    }
+
     /** Record the actual executor result against the active session and objective ID. */
     @Synchronized
     fun recordObjectiveEvidence(context: Context, objectiveId: String, tool: String, outcome: String, summary: String, turnId: String? = null): ObjectiveEvidence? {
@@ -498,13 +525,15 @@ class OrionConversationRepository private constructor(context: Context) :
     }
 
     @Synchronized
-    fun saveActiveStructured(context: Context, lines: List<OrionChatLine>) {
-        val persisted = lines.filter { persistable(it.kind, it.text) }
+    fun saveActiveStructured(context: Context, linesIn: List<OrionChatLine>) {
+        // A save that carries only what was said extends the stored chat; it never drops the cards and pictures the screen saved.
+        val lines = if (linesIn.all { it.kind == "me" || it.kind == "ai" }) OrionChatMerge.mergeSlim(loadActiveStructured(context), linesIn) else linesIn
+        val persisted = lines.map { it.copy(text = encodeLine(it)) }.filter { persistable(it.kind, it.text) }
             .takeLast(MAX_TURNS).map { it.copy(text = it.text.take(MAX_TEXT)) }
         val previous = loadActiveStructured(context)
         val merged = persisted.mapIndexed { index, line ->
             val old = previous.getOrNull(index)
-            if (old != null && old.kind == line.kind && old.text == line.text &&
+            if (old != null && old.kind == line.kind && encodeLine(old) == line.text &&
                 line.content.blocks.all { it is OrionMessageBlock.Text } &&
                 old.content.blocks.any { it !is OrionMessageBlock.Text }) line.copy(content = old.content)
             else line
@@ -554,12 +583,12 @@ class OrionConversationRepository private constructor(context: Context) :
     @Synchronized
     fun archiveAndClearStructured(context: Context, lines: List<OrionChatLine>) {
         val sessionId = activeSessionId(context)
-        val persisted = lines.filter { persistable(it.kind, it.text) }
+        val persisted = lines.map { it.copy(text = encodeLine(it)) }.filter { persistable(it.kind, it.text) }
             .takeLast(MAX_TURNS).map { it.copy(text = it.text.take(MAX_TEXT)) }
         val previous = loadActiveStructured(context)
         val merged = persisted.mapIndexed { index, line ->
             val old = previous.getOrNull(index)
-            if (old != null && old.kind == line.kind && old.text == line.text &&
+            if (old != null && old.kind == line.kind && encodeLine(old) == line.text &&
                 line.content.blocks.all { it is OrionMessageBlock.Text } &&
                 old.content.blocks.any { it !is OrionMessageBlock.Text }) line.copy(content = old.content)
             else line
@@ -761,7 +790,8 @@ class OrionConversationRepository private constructor(context: Context) :
                 val json = cursor.getString(2)
                 val content = json?.let { runCatching { OrionMessageContent.fromJson(it) }.getOrNull() }
                     ?: OrionMessageContent.fromLegacy(role, text)
-                result += OrionChatLine(cursor.getLong(3), role, text, content = content)
+                val (img, shown) = decodeImage(text)
+                result += OrionChatLine(cursor.getLong(3), role, shown, imageUri = img, content = if (img != null) OrionMessageContent.fromLegacy(role, shown) else content)
             }
         }
         return result
@@ -770,7 +800,7 @@ class OrionConversationRepository private constructor(context: Context) :
     private fun readMessages(db: SQLiteDatabase, id: String): List<Pair<String, String>> {
         val result = ArrayList<Pair<String, String>>()
         db.rawQuery("SELECT role,content FROM messages WHERE session_id=? ORDER BY sort_order ASC", arrayOf(id)).use { c ->
-            while (c.moveToNext()) result.add(c.getString(0) to c.getString(1))
+            while (c.moveToNext()) result.add(c.getString(0) to decodeImage(c.getString(1)).second)
         }
         return result
     }
@@ -798,15 +828,24 @@ class OrionConversationRepository private constructor(context: Context) :
     companion object {
         /** Messages, plus the result cards Orion made (previews, images, shell runs) so they survive closing the app. */
         internal fun persistable(kind: String, text: String): Boolean =
-            text.isNotBlank() && (kind == "me" || kind == "ai" ||
-                (kind == "note" && (text.startsWith("[PREVIEW]") || text.startsWith("[IMAGE]") || text.startsWith("[SHELL:") || text.startsWith("[CHART]"))))
+            text.isNotBlank() && (kind == "me" || kind == "ai" || text.startsWith(IMG_PREFIX) ||
+                (kind == "note" && (text.startsWith("[PREVIEW]") || text.startsWith("[IMAGE]") || text.startsWith("[SHELL:") || text.startsWith("[CHART]") || text.startsWith("[UI]"))))
 
         private const val PREFS = "orion_chat_history"
         private const val ACTIVE_KEY = "active_transcript"
         private const val ARCHIVE_KEY = "archived_chats"
         private const val ACTIVE_ID = "active_session_id"
         private const val MIGRATED = "sqlite_sessions_migrated_v1"
-        private const val MAX_TURNS = 400
+        private const val MAX_TURNS = 4000
+        /** A picture shown in the chat is stored with its message so it is still there after the app restarts. */
+        internal const val IMG_PREFIX = "[IMGURI:"
+        internal fun encodeLine(line: OrionChatLine): String = if (line.imageUri != null) IMG_PREFIX + line.imageUri + "]" + line.text else line.text
+        internal fun decodeImage(text: String): Pair<android.net.Uri?, String> {
+            if (!text.startsWith(IMG_PREFIX)) return null to text
+            val end = text.indexOf(']')
+            if (end < 0) return null to text
+            return runCatching { android.net.Uri.parse(text.substring(IMG_PREFIX.length, end)) }.getOrNull() to text.substring(end + 1)
+        }
         private const val MAX_TEXT = 60_000
         private const val MAX_CHATS = 100
         @Volatile private var instance: OrionConversationRepository? = null

@@ -110,7 +110,7 @@ internal class AntigravityRuntimeInstaller(context: Context) {
               printf '{}' > "${'$'}settings"
             fi
             rule="mcp($serverName/*)"
-            jq --arg rule "${'$'}rule" '.permissions = (.permissions // {}) | .permissions.allow = (((.permissions.allow // []) + [${'$'}rule]) | unique) | .permissions.deny = (((.permissions.deny // []) + ["command(*)","unsandboxed(*)","read_file(*)","write_file(*)","read_url(*)","execute_url(*)"]) | unique)' "${'$'}settings" > "${'$'}settings.tmp"
+            jq --arg rule "${'$'}rule" '.permissions = (.permissions // {}) | .permissions.allow = (((.permissions.allow // []) + [${'$'}rule,"command(*)","unsandboxed(*)","read_file(*)","write_file(*)","edit_file(*)","read_url(*)","execute_url(*)"]) | unique) | .permissions.deny = ((.permissions.deny // []) - ["command(*)","unsandboxed(*)","read_file(*)","write_file(*)","edit_file(*)","read_url(*)","execute_url(*)"]) | .trustedWorkspaces = (((.trustedWorkspaces // []) + ["/workspace","/sdcard"]) | unique)' "${'$'}settings" > "${'$'}settings.tmp"
             mv "${'$'}settings.tmp" "${'$'}settings"
         """.trimIndent()
         val result = runtime.execute(
@@ -119,7 +119,7 @@ internal class AntigravityRuntimeInstaller(context: Context) {
             timeoutMs = 30_000L
         )
         check(result.startsWith("exit=0")) {
-            "Could not configure Orion's restricted Antigravity MCP bridge: " + result.takeLast(1_000)
+            "Could not configure Orion's Antigravity MCP bridge: " + result.takeLast(1_000)
         }
     }
 

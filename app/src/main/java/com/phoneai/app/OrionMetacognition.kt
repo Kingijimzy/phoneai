@@ -9,9 +9,9 @@ internal object OrionMetacognition {
 
     data class Result(val text: String, val confidence: Int?)
 
-    private val tag = Regex("(?im)^[ \\t]*\\[?[ \\t]*confidence[ \\t]*[:=][ \\t]*(\\d{1,3})[ \\t]*%?[ \\t]*\\]?[ \\t]*\\.?[ \\t]*$")
+    private val tag = Regex("(?im)^[ \\t]*\\[?[ \\t]*confidence[ \\t]*[:=][ \\t]*(\\d{1,3})[ \\t]*%?[ \\t]*(?:[—–,;:-][^\\]\\n]*)?\\]?[ \\t]*\\.?[ \\t]*$")
 
-    private val inlineTag = Regex("(?i)[ \\t]*\\[[ \\t]*confidence[ \\t]*[:=][ \\t]*(\\d{1,3})[ \\t]*%?[ \\t]*\\]")
+    private val inlineTag = Regex("(?i)[ \\t]*\\[[ \\t]*confidence[ \\t]*[:=][ \\t]*(\\d{1,3})[ \\t]*%?[^\\]\\n]{0,240}\\]")
 
     /** Pull the confidence line off the reply (last one wins) and return the clean text. */
     fun parse(answer: String): Result {

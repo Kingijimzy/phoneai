@@ -626,6 +626,7 @@ class SettingsActivity : Activity() {
         add(s2, chatBtn, 8)
         visionBtn = button("", false) { providerDialog(true) }
         add(s2, visionBtn, 8)
+        switchRow(s2, "Full autonomy: Orion wipes, deletes, pays and messages without asking (off = confirm each; merging to main always asks)", Prefs.fullAutonomy(this)) { Prefs.setFullAutonomy(this, it) }
         switchRow(s2, "Multiple models (off = single model for everything)", Prefs.autoSwitch(this)) { Prefs.setAutoSwitch(this, it) }
         switchRow(s2, "Conserve API quota (fewer retries; recommended)", Prefs.quotaSaver(this)) {
             Prefs.setQuotaSaver(this, it)
@@ -675,8 +676,8 @@ class SettingsActivity : Activity() {
         // ---- 3. voice
         val s3 = card(col, "Voice & response style")
         switchRow(s3, "Speak the answers", Prefs.voice(this)) { Prefs.setVoice(this, it) }
-        val liveStyleKeys = arrayOf("orb", "dot_matrix", "eyes")
-        val liveStyleNames = arrayOf("Glass orb", "Dot matrix", "Eyes")
+        val liveStyleKeys = arrayOf("character", "orb", "dot_matrix", "eyes")
+        val liveStyleNames = arrayOf("Anime character", "Glass orb", "Dot matrix", "Eyes")
         add(s3, button("Live-call visual · " + liveStyleNames[liveStyleKeys.indexOf(Prefs.liveCallStyle(this)).coerceAtLeast(0)], false) {
             val selected = liveStyleKeys.indexOf(Prefs.liveCallStyle(this)).coerceAtLeast(0)
             AlertDialog.Builder(this)
@@ -741,6 +742,7 @@ class SettingsActivity : Activity() {
                 Toast.LENGTH_LONG
             ).show()
         }
+        switchRow(s3, "Stay on the Kokoro voice even when it is slow", Prefs.keepNeuralVoice(this)) { Prefs.setKeepNeuralVoice(this, it) }
         switchRow(s3, "Use Orion's British neural voice (Kokoro)", Prefs.neuralVoice(this)) {
             Prefs.setNeuralVoice(this, it)
             Toast.makeText(
@@ -840,6 +842,10 @@ class SettingsActivity : Activity() {
         switchRow(s4, "Learn successful task routes", Prefs.routeLearning(this)) {
             Prefs.setRouteLearning(this, it)
             Toast.makeText(this, if (it) "Route learning enabled." else "Route learning paused; saved routes are not used.", Toast.LENGTH_SHORT).show()
+        }
+        switchRow(s4, "Soul Watcher thinks and acts on its own", Prefs.watcherBrain(this)) {
+            Prefs.setWatcherBrain(this, it)
+            Toast.makeText(this, if (it) "Watcher brain on: it may start a worker on CI failures, faults and a periodic sweep." else "Watcher brain off: it still watches and lists, but starts nothing.", Toast.LENGTH_SHORT).show()
         }
         nameBtn = button("", false) { nameDialog() }
         add(s4, nameBtn, 10)

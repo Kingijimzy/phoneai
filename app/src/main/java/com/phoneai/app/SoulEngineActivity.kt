@@ -139,6 +139,7 @@ class SoulEngineActivity : ComponentActivity() {
 
     private fun refreshSnapshot() {
         try {
+            runCatching { SoulEngineState.dedupePending(this); SoulEngineState.clearStaleGoal(this) }
             coreEnabledState.value = AgentPolicy.enabled(this, "orion_core")
             masterPowerState.value = OrionMasterControl.isEnabled(this)
             val tools = runCatching { ToolRegistry.all.size }.getOrDefault(0)

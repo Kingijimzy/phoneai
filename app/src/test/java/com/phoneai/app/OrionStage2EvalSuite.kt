@@ -254,7 +254,9 @@ internal class OrionStage2EvalSuite {
             .put("id", "stage2_calc")
             .put("tests", JSONArray().put(JSONObject()
                 .put("input", JSONObject().put("a", 2).put("b", 3))
-                .put("expect", 5))), { true }, { false }) ?: "error: null result"
+                .put("expect", 5)).put(JSONObject()
+                .put("input", JSONObject().put("a", 10).put("b", 20))
+                .put("expect", 30))), { true }, { false }) ?: "error: null result"
 
         assertTrue("extension test should pass, got: $testResult", testResult.contains("SANDBOX TEST PASSED"))
 

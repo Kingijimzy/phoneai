@@ -18,11 +18,17 @@ class OrionVoiceOutputPolicyTest {
 
     @Test fun anAnswerLongerThanTheCeilingStopsAtASentenceBoundary() {
         val sentence = "This is one complete sentence of a very long answer."
-        val long = (1..80).joinToString(" ") { sentence }
+        val long = (1..300).joinToString(" ") { sentence }
         val spoken = OrionVoiceOutputPolicy.forSpeech(long)!!
         assertTrue("spoke ${spoken.length} chars", spoken.length <= OrionVoiceOutputPolicy.SPOKEN_MAX_CHARS)
         assertTrue(spoken.length > OrionVoiceOutputPolicy.SPOKEN_MAX_CHARS - 2 * sentence.length)
-        assertTrue(spoken.endsWith("answer."))
+        assertTrue(spoken.endsWith(OrionVoiceOutputPolicy.HANDOFF))
+        assertTrue("must still stay under the ceiling", spoken.length <= OrionVoiceOutputPolicy.SPOKEN_MAX_CHARS)
+    }
+
+    @Test fun anAnswerUnderTheCeilingDoesNotGetAHandoffLine() {
+        val spoken = OrionVoiceOutputPolicy.forSpeech("The file is created. I checked that it runs.")!!
+        assertFalse("nothing was dropped, so nothing should be announced", spoken.contains(OrionVoiceOutputPolicy.HANDOFF))
     }
 
     @Test fun fitSentencesKeepsTheFirstEvenWhenItAloneIsOverTheLimit() {
@@ -94,5 +100,11 @@ print("hello.world")
         assertEquals(generated.toList(), Voice.pcmNotDeliveredByCallback(generated, 0).toList())
         assertTrue(Voice.pcmNotDeliveredByCallback(generated, 4).isEmpty())
         assertTrue(Voice.pcmNotDeliveredByCallback(generated, 99).isEmpty())
+    }
+
+    @org.junit.Test fun speechCountsAsBehindOnlyPastTheBacklogLimit() {
+        assertTrue(!OrionVoiceOutputPolicy.behind(0))
+        assertTrue(!OrionVoiceOutputPolicy.behind(OrionVoiceOutputPolicy.MAX_BACKLOG))
+        assertTrue(OrionVoiceOutputPolicy.behind(OrionVoiceOutputPolicy.MAX_BACKLOG + 1))
     }
 }

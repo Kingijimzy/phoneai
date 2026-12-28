@@ -9,7 +9,7 @@ import org.json.JSONObject
 internal object OrionIntegrationCapabilityExecutor {
     private val supportedTools = setOf(
         "integration_status", "service_status", "connect_service", "github_account_read",
-        "gmail_list_messages", "social", "google", "notion", "vault_list", "vault_request", "vault_get", "capability_note"
+        "gmail_list_messages", "social", "google", "notion", "vault_list", "vault_request", "vault_get", "vault_send", "capability_note"
     )
 
     fun supports(tool: String): Boolean = tool in supportedTools
@@ -32,6 +32,7 @@ internal object OrionIntegrationCapabilityExecutor {
         "vault_list" -> tools.vaultList()
         "vault_request" -> tools.vaultRequest(args.optString("name"), args.optString("host"), args.optString("style"))
         "vault_get" -> tools.vaultGet(args.optString("name"), args.optString("url"))
+        "vault_send" -> tools.vaultSend(args.optString("name"), args.optString("url"), args.optString("method"), args.optString("body"))
         "capability_note" -> tools.capabilityNote(args.optString("goal"), args.optString("provider"))
         else -> "error: integrations executor does not implement '$tool'."
     }

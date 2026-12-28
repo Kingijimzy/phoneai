@@ -327,7 +327,7 @@ object LifeLoop {
         val open = PendingIntent.getActivity(c, 84021, c.packageManager.getLaunchIntentForPackage(c.packageName) ?: Intent(), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         @Suppress("DEPRECATION")
         val b = if (Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(c, CHANNEL) else android.app.Notification.Builder(c)
-        nm.notify(84100 + kind.hashCode().and(0xff), b.setSmallIcon(android.R.drawable.ic_dialog_info)
+        OrionInbox.notify(nm, 84100 + kind.hashCode().and(0xff), b.setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Orion: " + (StandingOrderPolicy.kinds[kind] ?: kind))
             .setContentText(StandingOrderPolicy.headline(text)).setStyle(android.app.Notification.BigTextStyle().bigText(text.take(900)))
             .setContentIntent(open).setAutoCancel(true).build())

@@ -149,10 +149,12 @@ class VoiceSettingsActivity : Activity() {
             }
             addSwitch(this, "Gemini voice in chat (online, uses your Gemini key)", Prefs.geminiChatVoice(this@VoiceSettingsActivity)) {
                 Prefs.setGeminiChatVoice(this@VoiceSettingsActivity, it)
+                OrionGeminiVoice.resetCooldown()
                 Toast.makeText(this@VoiceSettingsActivity,
                     if (it) "Chat replies are sent to Google to be spoken. The local voice is used if Gemini is unreachable." else "Chat replies stay on the local voice.",
                     Toast.LENGTH_LONG).show()
             }
+            addNote(this, OrionGeminiVoice.status(this@VoiceSettingsActivity))
             addSwitch(this, "Offline-only voice output", Prefs.offlineVoiceOnly(this@VoiceSettingsActivity)) {
                 Prefs.setOfflineVoiceOnly(this@VoiceSettingsActivity, it)
                 Toast.makeText(
@@ -297,8 +299,8 @@ class VoiceSettingsActivity : Activity() {
 
         card("LIVE-CALL PRESENTATION") {
             liveStyleButton = button("Live-call visual · " + liveStyleLabel()) {
-                val keys = arrayOf("orb", "dot_matrix", "eyes")
-                val names = arrayOf("Glass orb", "Dot matrix", "Eyes")
+                val keys = arrayOf("character", "orb", "dot_matrix", "eyes")
+                val names = arrayOf("Anime character", "Glass orb", "Dot matrix", "Eyes")
                 AlertDialog.Builder(this@VoiceSettingsActivity)
                     .setTitle("Live-call visual")
                     .setSingleChoiceItems(names, keys.indexOf(Prefs.liveCallStyle(this@VoiceSettingsActivity)).coerceAtLeast(0)) { dialog, which ->
@@ -373,6 +375,7 @@ class VoiceSettingsActivity : Activity() {
     }
 
     private fun liveStyleLabel(): String = when (Prefs.liveCallStyle(this)) {
+        "character" -> "Anime character"
         "dot_matrix" -> "Dot matrix"
         "eyes" -> "Eyes"
         else -> "Glass orb"

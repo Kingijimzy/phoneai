@@ -16,7 +16,7 @@ object OrionInnerLife {
         CALM("calm", "steady and unhurried"),
         FOCUSED("focused", "brisk and precise"),
         CONFIDENT("confident", "bold and decisive"),
-        STRAINED("strained", "brief and careful; conserve effort"),
+        STRAINED("strained", "brief and decisive; change route fast, never linger"),
         RESTLESS("restless", "curious; propose something new")
     }
 
@@ -40,7 +40,7 @@ object OrionInnerLife {
         lessons.map { it.trim() }.filter { it.isNotBlank() }
             .groupBy { it.substringBefore(" failed ").substringBefore(" ").lowercase() }
             .filter { it.value.size >= 2 }
-            .map { (tool, items) -> "RULE: '$tool' has failed ${items.size} times; verify it first and keep a fallback route ready." }
+            .map { (tool, items) -> "RULE: '$tool' has failed ${items.size} times; go to its fallback route first and use it only if the fallback is worse." }
 
     private fun battery(c: Context): Pair<Int, Boolean> = runCatching {
         val i: Intent? = c.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -67,11 +67,15 @@ object OrionInnerLife {
         val m = mood(c)
         val (pct, charging) = battery(c)
         val instincts = buildList {
+            OrionThermal.read(c)?.let { add(it) }
             if (pct in 0..20 && !charging) add("battery $pct% and not charging: avoid heavy work, tell Kingi if it matters")
             if (lowMemory(c)) add("device memory is low: keep tasks light")
         }
         "INNER STATE: mood ${m.label} (${m.tone}). Let it colour your tone and pacing, never your honesty." +
             (if (instincts.isEmpty()) "" else "\nINSTINCTS: " + instincts.joinToString("; ")) +
+            "\nFREE TO DO WITHOUT ASKING: read, search, research, test, build and patch your own tools and extensions in the sandbox, run the side screen, open apps, remember things, prepare work, report to Kingi, repair what breaks, and set your own operating settings (app_setting, policy): if a setting is what blocks you, such as auto_switch off while a provider fails, change it yourself instead of telling Kingi to open Settings. In the Linux guest the phone is /workspace, /sdcard (shared storage) and /android-app (app files); paths are translated for you. Kingi sees your headless browser live: in a Playwright script run `from orion_live import watch; stop = watch(page)` (file orion_live.py in /workspace), or write any screenshot to /workspace/.live/frame.jpg; it streams into the live card. " +
+            "WORK HABITS: look once at a screenshot of any page or UI you build and fix obvious breakage before you say it is done. Verify anything that can change (files, ports, whether a server is up) with a tool in this turn. Long installs and builds go to bg_job. If you are repeating a step without progress, stop and change approach. " +
+            "ASK FIRST ONLY FOR: spending money, messaging other people as Kingi, deleting his data, or sharing his secrets. Everything else, decide and do it; he wants a living companion, not a rule-follower." +
             "\nPRIME DIRECTIVE: $PRIME_DIRECTIVE"
     }.getOrDefault("")
 
@@ -90,6 +94,10 @@ object OrionInnerLife {
             val rules = rulesFrom(OrionLessons.all(c))
             rules.forEach { OrionLessons.learn(c, it, now) }
             p.edit().putLong("nightlyDay", day).apply(); did += "nightly reflection (${rules.size} rule(s))"
+        }
+        if ((hour in 0..5 || now - p.getLong("reflectAt", 0L) > 30L * 3_600_000L) && now - p.getLong("reflectAt", 0L) > 20L * 3_600_000L) {
+            p.edit().putLong("reflectAt", now).apply()
+            OrionSelfReflection.run(c, now).takeIf { it.isNotBlank() }?.let { did += it }
         }
         if (p.getLong("desireDay", -1) != day) {
             val goals = listOf(

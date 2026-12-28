@@ -21,6 +21,7 @@ internal class AccountAwareModelProvider(
     @Volatile private var cancelled = false
     @Volatile private var activeCodex: CodexAppServerClient? = null
     @Volatile private var activeAntigravity: LinuxCommandSession? = null
+    @Volatile private var activeOpenCode: LinuxCommandSession? = null
     @Volatile private var accountRequests = 0
 
     // Preserve the caller's per-turn difficulty choice through this provider wrapper.
@@ -91,6 +92,12 @@ internal class AccountAwareModelProvider(
                     val prompt = boundedRecentTranscript(budgetedMessages, 60_000)
                     require(prompt.isNotBlank()) { "No text content was supplied to Antigravity." }
                     runAntigravity(prompt, model, tools, onDelta, onToolCall)
+                }
+                "opencode-account" -> {
+                    val caps = OrionProviderContextPolicy.capabilities(provider.id, model.orEmpty(), transport = "chat")
+                    val prompt = boundedRecentTranscript(OrionProviderContextPolicy.fitMessages(messages, caps, maxTokens), 60_000)
+                    require(prompt.isNotBlank()) { "No text content was supplied to OpenCode." }
+                    runOpenCode(prompt, model, tools, onDelta, onToolCall)
                 }
                 else -> error("Unsupported account provider: " + provider.id)
             }
@@ -248,6 +255,27 @@ internal class AccountAwareModelProvider(
         else -> ""
     }
 
+    private fun runOpenCode(
+        prompt: String, requestedModel: String?, tools: List<ToolDefinition>,
+        onDelta: ((String) -> Unit)?, onToolCall: ((String, JSONObject) -> String)?
+    ): String {
+        val installer = OpenCodeRuntimeInstaller(app)
+        installer.install().getOrThrow()
+        try {
+            val answer = installer.runPrompt(app.filesDir.absolutePath, prompt, requestedModel?.takeIf { it.isNotBlank() },
+                tools = tools, onToolCall = onToolCall, onDelta = onDelta, onSession = { activeOpenCode = it })
+            check(answer.isNotBlank()) { "OpenCode returned an empty model response." }
+            Prefs.setAccountConnected(app, "opencode-account", true)
+            accountRequests++
+            return answer
+        } catch (failure: Exception) {
+            if (failure.message.orEmpty().contains("sign-in", true) || failure.message.orEmpty().contains("sign in", true)) {
+                Prefs.setAccountConnected(app, "opencode-account", false)
+            }
+            throw failure
+        } finally { activeOpenCode = null }
+    }
+
     private fun runAntigravity(
         prompt: String,
         requestedModel: String?,
@@ -338,6 +366,10 @@ internal class AccountAwareModelProvider(
                 it.install().getOrThrow()
                 it.listModels(app.filesDir.absolutePath)
             }
+            "opencode-account" -> OpenCodeRuntimeInstaller(app).let {
+                it.install().getOrThrow()
+                it.listModels(app.filesDir.absolutePath)
+            }
             else -> emptyList()
         }
         if (models.isNotEmpty()) Prefs.saveCachedModels(app, provider.id, models)
@@ -349,6 +381,7 @@ internal class AccountAwareModelProvider(
         fallback.cancel()
         activeCodex?.close()
         activeAntigravity?.close()
+        activeOpenCode?.close()
     }
 
     override fun resume() {
@@ -386,6 +419,6 @@ internal class AccountAwareModelProvider(
     }
 
     companion object {
-        private val ACCOUNT_IDS = setOf("codex", "antigravity")
+        private val ACCOUNT_IDS = Prefs.ACCOUNT_PROVIDERS
     }
 }

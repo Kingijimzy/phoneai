@@ -27,7 +27,7 @@ internal object OrionRuntimeCapabilityExecutor {
         OrionCapabilityAdapters.Backend.TRADING_DESK -> OrionTradingDeskCapabilityExecutor.supports(tool)
         OrionCapabilityAdapters.Backend.GAMING -> OrionGamingCapabilityExecutor.supports(tool)
         OrionCapabilityAdapters.Backend.PYTHON -> OrionPythonCapabilityExecutor.supports(tool)
-        OrionCapabilityAdapters.Backend.SHELL -> tool in setOf("shell", "termux_command", "execute_system_op", "open_page", "devspace", "studio", "spawn_worker", "worker_list", "worker_result", "worker_cancel", "platform_selftest", "orion_look")
+        OrionCapabilityAdapters.Backend.SHELL -> tool in setOf("shell", "termux_command", "execute_system_op", "open_page", "devspace", "studio", "spawn_worker", "worker_list", "worker_result", "worker_cancel", "platform_selftest", "orion_look", "bg_job")
         OrionCapabilityAdapters.Backend.FILES -> tool in setOf("find_files", "open_file", "save_file", "workspace_write", "workspace_read", "workspace_delete", "workspace_move", "backup_list", "backup_restore", "trash_list", "trash_restore", "trash_empty", "project_create", "project_list", "project_inspect", "project_plan", "project_verify", "document_extract", "image_read", "image_generate")
         OrionCapabilityAdapters.Backend.BROWSER -> tool in setOf(
             "open_url", "browser_snapshot", "browser_find", "browser_extract", "browser_verify",
@@ -35,7 +35,7 @@ internal object OrionRuntimeCapabilityExecutor {
             "browser_navigate", "browser_back", "browser_handoff", "browser_wait",
             "browser_tabs", "browser_upload", "browser_close"
         )
-        OrionCapabilityAdapters.Backend.RUNTIME_STATE -> tool in setOf("model_decision_log", "model_decision_search", "model_status", "model_offline_mode", "soul_state", "capability_search", "capability_load")
+        OrionCapabilityAdapters.Backend.RUNTIME_STATE -> tool in setOf("model_decision_log", "model_decision_search", "model_status", "model_offline_mode", "soul_state", "capability_search", "capability_load", "capability_run")
         OrionCapabilityAdapters.Backend.DEV -> tool in setOf("dev_understand", "dev_read", "dev_write", "dev_python", "dev_shell", "dev_plan", "dev_summary", "macro_save", "macro_run", "macro_list", "macro_delete")
     }
 
@@ -87,6 +87,7 @@ internal object OrionRuntimeCapabilityExecutor {
             "studio" -> OrionStudio.run(service, args)
             "spawn_worker" -> if (args.optString("objectives").isNotBlank()) OrionWorkers.spawnMany(service, args.optString("objectives"))
                 else OrionWorkers.spawn(service, args.optString("objective").ifBlank { args.optString("task") }, args.optString("label"))
+            "bg_job" -> LinuxJobs.run(service, args.optString("op", "list"), args.optString("id"), args.optString("command"), args.optInt("lines", 40))
             "worker_list" -> OrionWorkers.list(service)
             "worker_result" -> OrionWorkers.result(service, args.optString("id"), args.optInt("wait_seconds", 0))
             "worker_cancel" -> OrionWorkers.cancel(args.optString("id"))
@@ -99,6 +100,7 @@ internal object OrionRuntimeCapabilityExecutor {
         OrionCapabilityAdapters.Backend.FILES, OrionCapabilityAdapters.Backend.RUNTIME_STATE -> when (tool) {
             "capability_search" -> ToolRegistry.searchCapabilities(args.optString("query"), args.optInt("limit", 8), args.optInt("offset", 0))
             "capability_load" -> capabilityLoad(args.optString("tool_name"))
+            "capability_run" -> "error: capability_run is unwrapped before dispatch; name the tool you want in tool_name."
 
             "find_files" -> tools.findFiles(args.optString("query"))
             "open_file" -> tools.openFile(args.optString("id"))

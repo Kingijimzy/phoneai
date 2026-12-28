@@ -54,7 +54,7 @@ internal class OrionDeviceHealthWorker(context: Context, params: WorkerParameter
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val builder = if (Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(context, channel)
             else android.app.Notification.Builder(context)
-        manager.notify(7319, builder.setSmallIcon(android.R.drawable.ic_dialog_info)
+        OrionInbox.notify(manager, 7319, builder.setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Orion device health").setContentText(message)
             .setStyle(android.app.Notification.BigTextStyle().bigText(message))
             .setContentIntent(open).setAutoCancel(true).build())

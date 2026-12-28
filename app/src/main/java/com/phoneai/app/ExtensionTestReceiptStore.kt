@@ -23,6 +23,9 @@ internal class ExtensionTestReceiptStore(context: Context) {
             .put("id", id)
             .put("hash", report.testedSourceSha256)
             .put("summary", report.summary.take(500))
+            // Persisted, not recomputed: a receipt read back after a restart must not silently regain the
+            // strength it never had, or the activation gate would only hold until the next launch.
+            .put("provesTransform", report.provesTransform)
             .put("output", report.output.take(SelfExtendingExtensionPolicy.MAX_OUTPUT_CHARS))
             .put("recordedAt", System.currentTimeMillis())
         persistLocked(rows)
@@ -37,7 +40,9 @@ internal class ExtensionTestReceiptStore(context: Context) {
             passed = true,
             testedSourceSha256 = row.optString("hash"),
             summary = row.optString("summary"),
-            output = row.optString("output")
+            output = row.optString("output"),
+            // Absent means the receipt predates the distinction; those keep their old meaning.
+            provesTransform = if (row.has("provesTransform")) row.optBoolean("provesTransform") else true
         )
     }
 

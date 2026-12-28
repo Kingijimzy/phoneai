@@ -9,7 +9,7 @@ import android.net.NetworkCapabilities
  * the second instead of burning retries and blaming the wrong thing.
  */
 internal object OrionNetworkWait {
-    const val MAX_WAIT_MS = 5L * 60_000L
+    const val MAX_WAIT_MS = 30L * 60_000L
     const val POLL_MS = 3_000L
 
     fun isOnline(c: Context): Boolean = runCatching {

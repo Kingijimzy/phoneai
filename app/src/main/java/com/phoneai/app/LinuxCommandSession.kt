@@ -35,6 +35,13 @@ internal class LinuxCommandSession private constructor(
         }
     }
 
+    /** Writes exactly these characters, no newline added: for terminal keys such as Enter (carriage return). */
+    fun writeRaw(value: String) {
+        check(!closed.get() && process.isAlive) { "Linux command session is not running" }
+        require(value.isNotEmpty() && value.length <= 64 && !value.contains('\u0000'))
+        synchronized(stdin) { stdin.write(value); stdin.flush() }
+    }
+
     /** Returns the next stdout line, or null when the timeout expires/process exits. */
     fun readLine(timeoutMs: Long = 30_000L): String? {
         require(timeoutMs >= 0)
@@ -68,9 +75,16 @@ internal class LinuxCommandSession private constructor(
     }
 
     companion object {
+        /**
+         * One argument may be as long as the Linux kernel allows (MAX_ARG_STRLEN is 131072 bytes including the terminator).
+         * It was 16 KB while the shell tool accepted commands up to LinuxRuntimePolicy.MAX_COMMAND, so any command between
+         * the two crashed with "Invalid guest command argument" before it ran.
+         */
+        const val MAX_ARGUMENT_BYTES = 131_000
+
         fun start(config: LinuxTerminalLaunchConfig, argv: List<String>, extraEnvironment: Map<String, String> = emptyMap()): LinuxCommandSession {
             require(argv.isNotEmpty() && argv.size <= 64) { "Invalid guest command arguments" }
-            require(argv.all { it.isNotEmpty() && it.length <= 16_384 && !it.contains('\u0000') }) {
+            require(argv.all { it.isNotEmpty() && it.toByteArray(Charsets.UTF_8).size <= MAX_ARGUMENT_BYTES && !it.contains('\u0000') }) {
                 "Invalid guest command argument"
             }
             val builder = ProcessBuilder(*normalizedLaunchArguments(config.executable, config.arguments))

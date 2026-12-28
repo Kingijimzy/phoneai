@@ -149,6 +149,7 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -165,6 +166,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // The build that gets installed here runs without the debuggable penalty (no JIT-only mode, no debug checks);
+            // it keeps the same debug signing, so it still installs over the existing app.
+            isDebuggable = false
+        }
         release {
             isMinifyEnabled = false
         }
@@ -200,8 +206,11 @@ dependencies {
     implementation("com.termux.termux-app:terminal-view:0.118.0")
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.github.mwiede:jsch:0.2.20")
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))
     implementation("androidx.activity:activity-compose:1.9.1")
+    // Lets the AndroidX libraries (Compose included) install their precompiled startup profiles on a sideloaded app.
+    implementation("androidx.profileinstaller:profileinstaller:1.3.1")
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("com.google.mlkit:text-recognition:16.0.1")
@@ -213,6 +222,9 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
     testImplementation("org.json:json:20240303")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.work:work-testing:2.9.1")

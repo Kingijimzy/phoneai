@@ -211,6 +211,62 @@ internal object OrionMediaTools {
     /** Text-to-image through the chat provider's OpenAI-style /images/generations endpoint. */
     fun generateImage(c: Context, prompt: String, model: String, size: String): String {
         if (prompt.isBlank()) return "error: image_generate needs a prompt"
+        // The owner's saved Hugging Face key is used for images whichever chat model is active.
+        var hfNote = ""
+        for ((pid, routes) in listOf("nvidia" to OrionHfImage.nvidiaAttempts, "huggingface" to OrionHfImage.attempts)) {
+            val key = runCatching { Prefs.key(c, pid) }.getOrDefault("")
+            if (key.isBlank()) continue
+            val r = generateViaRoutes(c, key, routes, prompt, size)
+            if (!r.startsWith("error:")) return r
+            hfNote += r.removePrefix("error: ") + " "
+        }
+        if (hfNote.isNotBlank()) hfNote += "Fell back to another image route."
+        val fallback = generateImageFallback(c, prompt, model, size)
+        return if (hfNote.isNotBlank() && !fallback.startsWith("error:")) "$fallback ($hfNote)" else if (hfNote.isNotBlank()) "$fallback | $hfNote" else fallback
+    }
+
+    /** Tries each Hugging Face route in turn; the result names the exact route that produced the file. */
+    private fun generateViaRoutes(c: Context, key: String, routes: List<OrionHfImage.Attempt>, prompt: String, size: String): String {
+        val (w, h) = OrionHfImage.dims(size.ifBlank { "1024x1024" })
+        val failures = ArrayList<String>()
+        for (attempt in routes) {
+            try {
+                val conn = (URL(attempt.url).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"; doOutput = true; connectTimeout = 20000; readTimeout = 120000
+                    setRequestProperty("Authorization", "Bearer $key")
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("Accept", "image/*,application/json")
+                }
+                conn.outputStream.use { it.write(attempt.body(prompt.take(1500), w, h).toByteArray()) }
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    val err = conn.errorStream?.bufferedReader()?.readText().orEmpty().replace(Regex("\\s+"), " ").take(90)
+                    failures.add(attempt.label + " HTTP $code" + (if (code == 401 || code == 403) " (the key was rejected; check it on the Capability board)" else "") + if (err.isNotBlank()) " ($err)" else "")
+                    continue
+                }
+                val type = conn.contentType.orEmpty().lowercase()
+                val bytes = conn.inputStream.use { it.readBytes() }
+                val png = if (type.startsWith("image/")) bytes else {
+                    val where = OrionHfImage.locate(String(bytes, Charsets.UTF_8))
+                    when {
+                        where == null -> { failures.add(attempt.label.substringAfterLast("/ ") + " returned no image"); continue }
+                        where.startsWith("base64:") -> Base64.decode(where.removePrefix("base64:"), Base64.DEFAULT)
+                        where.startsWith("data:") -> Base64.decode(where.substringAfter("base64,"), Base64.DEFAULT)
+                        where.startsWith("https://") -> URL(where).openStream().use { it.readBytes() }
+                        else -> { failures.add(attempt.label.substringAfterLast("/ ") + " returned an unusable link"); continue }
+                    }
+                }
+                val saved = saveGenerated(c, png, attempt.label)
+                if (!saved.startsWith("error:")) return saved
+                failures.add(attempt.label.substringAfterLast("/ ") + ": " + saved.removePrefix("error: ").take(60))
+            } catch (e: Exception) {
+                failures.add(attempt.label.substringAfterLast("/ ") + " " + e.javaClass.simpleName)
+            }
+        }
+        return "error: image routes failed: " + failures.joinToString("; ").take(300)
+    }
+
+    private fun generateImageFallback(c: Context, prompt: String, model: String, size: String): String {
         val p = Prefs.provider(c, false)
         val key = Prefs.key(c, p.id)
         // Providers without an image endpoint (Gemini/Anthropic-style) use the keyless Pollinations service.

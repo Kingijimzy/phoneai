@@ -63,9 +63,9 @@ class OrionOneStudioTest {
 
 class OrionThinkingPhraseTest {
     @Test fun phraseFollowsTheRealStage() {
-        assertEquals("Reading the situation", OrionStreamText.thinkingPhrase(emptySet(), "Thinking"))
-        assertEquals("Working it out", OrionStreamText.thinkingPhrase(setOf(OrionEntityLoop.Stage.OBSERVE, OrionEntityLoop.Stage.RECALL, OrionEntityLoop.Stage.REASON), "Working..."))
-        assertEquals("Checking the result", OrionStreamText.thinkingPhrase(setOf(OrionEntityLoop.Stage.OBSERVE, OrionEntityLoop.Stage.VERIFY), ""))
+        assertEquals("Listening", OrionStreamText.thinkingPhrase(emptySet(), "Thinking"))
+        assertEquals("Thinking it through", OrionStreamText.thinkingPhrase(setOf(OrionEntityLoop.Stage.OBSERVE, OrionEntityLoop.Stage.RECALL, OrionEntityLoop.Stage.REASON), "Working..."))
+        assertEquals("Making sure it worked", OrionStreamText.thinkingPhrase(setOf(OrionEntityLoop.Stage.OBSERVE, OrionEntityLoop.Stage.VERIFY), ""))
     }
     @Test fun aSpecificStatusBeatsTheGenericPhrase() {
         assertEquals("Reading the calendar", OrionStreamText.thinkingPhrase(setOf(OrionEntityLoop.Stage.REASON), "Reading the calendar…"))

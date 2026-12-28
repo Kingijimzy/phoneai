@@ -29,6 +29,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -279,15 +280,34 @@ class SelfExtensionLabActivity : ComponentActivity() {
                 Text(status, color = muted, fontSize = 12.sp, lineHeight = 17.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = onRefresh) { Text("Refresh") }
-                    Text("Python sandbox only · no filesystem, network, or shell access", color = muted, fontSize = 10.sp, modifier = Modifier.weight(1f).padding(top = 12.dp))
+                    Text(
+                        if (extensions.any { it.runtime == "python_full" }) "python runs in the sandbox · python_full runs with the full Python profile from your Owner dials"
+                        else "python runs in the sandbox · no filesystem, network or shell",
+                        color = muted, fontSize = 10.sp, modifier = Modifier.weight(1f).padding(top = 12.dp)
+                    )
                 }
             }
             if (extensions.isEmpty()) {
                 PanelCard { Text("No saved extensions yet. Create a small data-processing skill above, save it as a draft, and run its tests before enabling it.", color = muted, fontSize = 12.sp, lineHeight = 18.sp) }
             }
-            extensions.forEach { ext ->
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val installedSkills = remember(extensions) { OrionInstalledSkills.list(ctx) }
+            if (installedSkills.isNotEmpty()) PanelCard {
+                Text("INSTALLED SKILLS · ${installedSkills.size}", color = white, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                installedSkills.forEach { sk ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(sk.name + (if (sk.enabled) "" else "  · off"), color = white, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(sk.source + (if (sk.description.isNotBlank()) " · " + sk.description else ""), color = muted, fontSize = 11.sp, lineHeight = 16.sp, maxLines = 3)
+                    }
+                }
+            }
+            // The same source saved under two ids is one extension: show the live or newest one and say how many copies exist.
+            val shown = extensions.groupBy { it.sourceSha256 }.values.map { group ->
+                group.sortedWith(compareByDescending<GeneratedExtension> { it.enabled && it.verified }.thenByDescending { it.createdAtMillis }).first() to group.size
+            }.sortedWith(compareByDescending<Pair<GeneratedExtension, Int>> { it.first.enabled && it.first.verified }.thenByDescending { it.first.createdAtMillis })
+            shown.forEach { (ext, copies) ->
                 PanelCard {
-                    Text(ext.displayName, color = white, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(ext.displayName + if (copies > 1) "  ×$copies same source" else "", color = white, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text("${ext.id} · ${ext.runtime} · ${if (ext.enabled && ext.verified) "ENABLED / VERIFIED" else "DRAFT / DISABLED"}", color = if (ext.enabled && ext.verified) silver else muted, fontSize = 10.sp)
                     Text(ext.description.ifBlank { "No description provided." }, color = muted, fontSize = 12.sp, lineHeight = 17.sp)
                     Text("Source hash: ${ext.sourceSha256.take(12)}", color = muted, fontSize = 10.sp)

@@ -20,6 +20,27 @@ internal object OrionChatFlood {
 
     private val receipts = listOf("LOCAL VERIFY", "OBJECTIVE EVIDENCE RECEIPT", "EVIDENCE RECEIPT", "VERIFY PASS", "VERIFY FAIL")
 
+    /** Collapses the same finished answer arriving as two consecutive cards (streamed draft + final, or a reprint). */
+    fun mergeDuplicates(lines: List<OrionChatLine>): List<OrionChatLine> {
+        if (lines.size < 2) return lines
+        val out = ArrayList<OrionChatLine>(lines.size)
+        var turnStart = 0 // index in out of the first line after the latest message from Kingi
+        for (line in lines) {
+            if (line.kind == "me") { out += line; turnStart = out.size; continue }
+            var twinAt = -1
+            if (line.kind == "ai" && line.text.length > 40) {
+                for (i in out.indices.reversed()) {
+                    if (i < turnStart) break
+                    val prev = out[i]
+                    if (prev.kind == "ai" && prev.text.length > 40 && OrionChatDedup.sameAnswer(prev.text, line.text)) { twinAt = i; break }
+                }
+            }
+            if (twinAt >= 0) { if (line.text.length >= out[twinAt].text.length) out[twinAt] = line }
+            else out += line
+        }
+        return out
+    }
+
     /** Drops verification receipts and ids that only the agent needs. */
     fun cleanResult(text: String): String =
         text.lineSequence().filterNot { l -> receipts.any { l.trim().startsWith(it, ignoreCase = true) } }
@@ -27,12 +48,12 @@ internal object OrionChatFlood {
 
     /** True for failures a retry or another route will usually cure: timeouts, 408/429/5xx, dropped connections. */
     /** Mid-task connection loss deserves more patience than a fresh chat: finished work is at stake. */
-    fun retryBudget(toolRoundsDone: Int): Int = if (toolRoundsDone > 0) 6 else 3
+    fun retryBudget(toolRoundsDone: Int): Int = if (toolRoundsDone > 0) 12 else 8
 
     fun isTransient(message: String?): Boolean {
         val m = message.orEmpty().lowercase()
         if (Regex("\\b(408|425|429|500|502|503|504)\\b").containsMatchIn(m)) return true
-        return listOf("timed out", "timeout", "too slowly", "unable to resolve", "connection reset", "unexpected end of stream", "failed to connect", "connection abort", "rate limit", "overloaded", "cannot connect", "eofexception", "interrupted after partial text", "unexpected end").any { it in m }
+        return listOf("timed out", "timeout", "too slowly", "unable to resolve", "connection reset", "unexpected end of stream", "failed to connect", "connection abort", "rate limit", "overloaded", "cannot connect", "could not be resolved", "unknownhost", "eofexception", "interrupted after partial text", "unexpected end").any { it in m }
     }
 
     /** A provider's HTML error page becomes one short sentence; long bodies are trimmed. */

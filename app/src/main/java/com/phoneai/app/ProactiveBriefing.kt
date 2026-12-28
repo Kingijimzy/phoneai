@@ -101,7 +101,7 @@ object ProactiveBriefing {
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        manager.notify(84017, notification)
+        OrionInbox.notify(manager, 84017, notification)
         AgentPolicy.log(context, "proactive_briefing", "notification", true, "daily brief delivered (public weather/score/price data + local tasks; no AI request)")
     }
 }

@@ -16,6 +16,10 @@ internal object OrionGoalUnderstanding {
         DEVICE_ACTION,
         STANDING_ORDER,
         RESEARCH,
+        /** He asked to be told something (how, which, why, compare): the telling is the deliverable. */
+        QUESTION,
+        /** He asked for work AND to be told something about it: the telling comes first, the work after. */
+        TELL_THEN_DO,
         GENERAL_TASK,
         AMBIGUOUS
     }
@@ -64,6 +68,8 @@ internal object OrionGoalUnderstanding {
         "(?i)^\\s*connect my account[!.?\\s]*$"
     )
 
+    private val doingVerbs = Regex("(?i)\\b(build|create|make|install|generate|fix|run|push|send|delete|download|write|set ?up|deploy|implement|port|compile|train|draw)\\b")
+
     fun understand(request: String): Goal {
         val q = request.trim()
         if (q.isEmpty()) return Goal(
@@ -99,6 +105,8 @@ internal object OrionGoalUnderstanding {
             codingWords.containsMatchIn(q) -> Kind.CODING
             urlInspection.containsMatchIn(q) && urlActionWords.containsMatchIn(q) -> Kind.RESEARCH
             namedSiteFactQuestion.containsMatchIn(q) || (namedSitePhrase.containsMatchIn(q) && Regex("(?i)\\b(what|which|how|tell me|find|check|look up|compare|show)\\b").containsMatchIn(q)) -> Kind.RESEARCH
+            OrionRoundPacer.asksToBeTold(q) && doingVerbs.containsMatchIn(q) -> Kind.TELL_THEN_DO
+            OrionRoundPacer.asksToBeTold(q) -> Kind.QUESTION
             researchWords.containsMatchIn(q) -> Kind.RESEARCH
             deviceWords.containsMatchIn(q) -> Kind.DEVICE_ACTION
             vague.matches(q) -> Kind.AMBIGUOUS
@@ -114,6 +122,8 @@ internal object OrionGoalUnderstanding {
             Kind.DEVICE_ACTION -> "perform the requested Android action and inspect its result"
             Kind.STANDING_ORDER -> "create or inspect the requested monitored task and verify its saved state"
             Kind.RESEARCH -> "answer using relevant evidence and identify the source of current facts"
+            Kind.QUESTION -> "answer the question he asked, plainly and first; use tools only to get the facts the answer needs"
+            Kind.TELL_THEN_DO -> "first tell him, in plain words, what he asked to be told (how you would do it, which option fits); then do the work he also asked for"
             Kind.GENERAL_TASK -> when {
                 Regex("(?i)(do it|go ahead|continue|fix it|run it|try again)[!.?]*").matches(q) -> "continue the active task from the recent conversation context"
                 else -> "complete the user's stated outcome using the best supported path"
@@ -129,6 +139,8 @@ internal object OrionGoalUnderstanding {
             Kind.DEVICE_ACTION -> "inspect the resulting screen or system state; do not infer success from a dispatched action alone"
             Kind.STANDING_ORDER -> "read back the persisted order and its schedule before confirming it was saved"
             Kind.RESEARCH -> "check that evidence supports the answer and disclose unavailable or stale sources"
+            Kind.QUESTION -> "the first line answers what he asked; facts come from sources or tool output, not memory alone"
+            Kind.TELL_THEN_DO -> "the telling is written before the work starts and the finished work is checked against it"
             Kind.GENERAL_TASK -> "use observable output or state as proof and state any remaining blocker"
             Kind.AMBIGUOUS -> "ask one focused clarification question"
             Kind.CONVERSATION -> "a normal conversational reply is sufficient; do not invoke tools"

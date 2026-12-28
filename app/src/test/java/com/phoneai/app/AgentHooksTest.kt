@@ -39,7 +39,8 @@ class AgentHooksTest {
  }
  @Test fun onlyDestructiveDataOperationsRequireConfirmation(){
   assertFalse(AgentHooks.requiresConfirmation("computer_settings",JSONObject().put("action","restart")))
-  assertTrue(AgentHooks.requiresConfirmation("task_delete",JSONObject().put("id","task-1")))
+  assertFalse("his own task list is his",AgentHooks.requiresConfirmation("task_delete",JSONObject().put("id","task-1")))
+  assertTrue(AgentHooks.requiresConfirmation("delete_file",JSONObject().put("path","/sdcard/a.txt")))
   assertFalse("journaled delete acts first, undo after",AgentHooks.requiresConfirmation("workspace_delete",JSONObject().put("path","Downloads/report.txt")))
   assertTrue(AgentHooks.requiresConfirmation("shell",JSONObject().put("command","rm -rf /sdcard/old")))
  }

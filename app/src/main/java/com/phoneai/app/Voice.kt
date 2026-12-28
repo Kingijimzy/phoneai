@@ -205,6 +205,11 @@ class Voice(private val ctx: Context) {
     private fun splitForSpeech(text: String, limit: Int = 420): List<String> =
         SpeechChunker.split(text, limit)
 
+    /** The neural voice is used only when it is set up and has not just proven slower than speech on this phone. */
+    private fun neuralUsable(): Boolean =
+        Prefs.neuralVoice(ctx) && Locale.getDefault().language == "en" && NeuralVoiceInstaller.isInstalled(ctx) &&
+            (Prefs.keepNeuralVoice(ctx) || SystemClock.elapsedRealtime() >= NeuralSpeed.slowUntil)
+
     /** Loads Kokoro and runs one silent-length generation so the first real sentence starts without model-load delay. */
     fun warmUp() {
         if (!Prefs.neuralVoice(ctx) || Locale.getDefault().language != "en" || !NeuralVoiceInstaller.isInstalled(ctx)) return
@@ -218,6 +223,9 @@ class Voice(private val ctx: Context) {
 
     fun isSpeaking(): Boolean = pending.get() > 0 || tts?.isSpeaking == true
 
+    /** How many spoken chunks are still queued. Used to keep speech from falling behind the work. */
+    fun backlog(): Int = pending.get()
+
     fun speak(text: String, onDone: (() -> Unit)? = null) {
         val cleaned = clean(text)
         if (cleaned.isEmpty()) {
@@ -229,6 +237,7 @@ class Voice(private val ctx: Context) {
             onDone?.invoke()
             return
         }
+        runCatching { OrionCharacterBus.feel(cleaned); OrionCharacterBus.said(cleaned) }
 
         if (OrionGeminiVoice.available(ctx)) {
             speakGemini(chunks, onDone)
@@ -237,10 +246,7 @@ class Voice(private val ctx: Context) {
 
         // The installed Kokoro voice is British English. Other phone languages
         // retain Android TTS rather than being read with an inappropriate English model.
-        if (Prefs.neuralVoice(ctx) &&
-            Locale.getDefault().language == "en" &&
-            NeuralVoiceInstaller.isInstalled(ctx)
-        ) {
+        if (neuralUsable()) {
             speakNeural(chunks, onDone)
             return
         }
@@ -266,7 +272,7 @@ class Voice(private val ctx: Context) {
         val chunks = OrionSpokenLine.plan(line, Prefs.rate(ctx).coerceIn(0.85f, 1.15f))
             .map { it.copy(text = clean(it.text)) }.filter { it.text.isNotEmpty() }
         if (chunks.isEmpty()) { onDone?.invoke(); return }
-        if (Prefs.neuralVoice(ctx) && Locale.getDefault().language == "en" && NeuralVoiceInstaller.isInstalled(ctx)) {
+        if (neuralUsable()) {
             speakNeural(chunks.map { it.text }, onDone, chunks.map { it.speed }, chunks.map { it.pauseAfterMs })
             return
         }
@@ -365,12 +371,15 @@ class Voice(private val ctx: Context) {
                 track = obtainNeuralTrack(engine.sampleRate())
                 val generationStartedAtMs = SystemClock.elapsedRealtime()
                 val framesBeforeGeneration = neuralFramesWritten
+                var slowStreak = 0
+                var lastUnderruns = runCatching { track?.underrunCount ?: 0 }.getOrDefault(0)
                 for (index in chunks.indices) {
                     if (token != playbackGeneration.get()) return@execute
                     fallbackStart = index
+                    val chunkStartedAtMs = SystemClock.elapsedRealtime()
                     val generation = GenerationConfig(
                         sid = Prefs.kokoroSpeakerId(ctx),
-                        speed = (speeds?.getOrNull(index) ?: Prefs.rate(ctx)).coerceIn(0.85f, 1.15f)
+                        speed = (speeds?.getOrNull(index) ?: Prefs.rate(ctx)).coerceIn(0.75f, 1.25f)
                     )
                     var callbackFrames = 0
                     val generatedAudio = engine.generateWithConfigAndCallback(
@@ -429,6 +438,20 @@ class Voice(private val ctx: Context) {
                         }
                     }
                     fallbackStart = index + 1
+                    // Synthesis slower than speech makes the voice stop and start after every sentence, so a long reply takes
+                    // many times its own length. Two slow sentences in a row hand the rest to the fast system voice.
+                    run {
+                        val under = runCatching { track?.underrunCount ?: 0 }.getOrDefault(0)
+                        val audioMs = generatedAudio.samples.size * 1000L / engine.sampleRate().coerceAtLeast(1)
+                        val wallMs = SystemClock.elapsedRealtime() - chunkStartedAtMs
+                        slowStreak = if (under > lastUnderruns && wallMs > audioMs) slowStreak + 1 else 0
+                        lastUnderruns = under
+                        if (slowStreak >= 2 && index < chunks.lastIndex && !Prefs.keepNeuralVoice(ctx)) {
+                            if (index < chunks.lastIndex) { finished(ids[index]); completedBeforeFallback++ }
+                            NeuralSpeed.slowUntil = SystemClock.elapsedRealtime() + NeuralSpeed.PAUSE_MS
+                            throw NeuralTooSlow()
+                        }
+                    }
                     if (index < chunks.lastIndex) {
                         val gapMs = pausesMs?.getOrNull(index) ?: 0
                         val gapTrack = track
@@ -475,7 +498,7 @@ class Voice(private val ctx: Context) {
                 finished(ids.last())
             } catch (error: Throwable) {
                 // Never fail silently: say why the neural voice did not speak.
-                main.post { onProblem?.invoke("Neural voice failed (" + error.javaClass.simpleName + (error.message?.let { ": " + it.take(120) } ?: "") + "). Try Reinstall / repair neural voice in Settings.") }
+                if (error !is NeuralTooSlow) main.post { onProblem?.invoke("Neural voice failed (" + error.javaClass.simpleName + (error.message?.let { ": " + it.take(120) } ?: "") + "). Try Reinstall / repair neural voice in Settings.") }
                 if (!kokoroMetricsRecorded) {
                     setKokoroPerformance("Kokoro synthesis: failed (${error.javaClass.simpleName}); Android TTS fallback may be used. No successful Kokoro speed measurement was recorded.")
                 }
@@ -520,13 +543,18 @@ class Voice(private val ctx: Context) {
             var next = 0
             try {
                 requestNeuralAudioFocus()
-                for (index in chunks.indices) {
+                // A few requests, not one per sentence, and the next group is fetched while the current one plays.
+                val groups = OrionGeminiVoice.group(chunks)
+                fun fetch(i: Int) = java.util.concurrent.FutureTask { OrionGeminiVoice.synthesize(ctx, groups[i].text) }.also { Thread(it, "gemini-voice").start() }
+                var upcoming: java.util.concurrent.FutureTask<FloatArray?>? = if (groups.isNotEmpty()) fetch(0) else null
+                for (g in groups.indices) {
                     if (token != playbackGeneration.get()) return@execute
-                    val samples = OrionGeminiVoice.synthesize(ctx, chunks[index]) ?: break
+                    val samples = upcoming?.get() ?: break
+                    upcoming = if (g < groups.lastIndex) fetch(g + 1) else null
                     val out = track ?: obtainNeuralTrack(OrionGeminiVoice.SAMPLE_RATE).also { track = it }
                     if (!writeNeuralSamples(out, samples, token)) return@execute
-                    next = index + 1
-                    if (index < chunks.lastIndex) finished(ids[index])
+                    next = groups[g].end + 1
+                    for (index in groups[g].start..groups[g].end) if (index < chunks.lastIndex) finished(ids[index])
                 }
                 val active = track
                 if (active != null) awaitNeuralPlayback(active, neuralFramesWritten, token)
@@ -535,7 +563,7 @@ class Voice(private val ctx: Context) {
                 // Gemini stopped answering partway: the local voice finishes the reply, so Orion is never silent.
                 val completion = callbacks.remove(ids.last())
                 val rest = chunks.subList(next, chunks.size)
-                if (Prefs.neuralVoice(ctx) && Locale.getDefault().language == "en" && NeuralVoiceInstaller.isInstalled(ctx)) speakNeural(rest, completion) else speakWithAndroidTts(rest, completion)
+                if (neuralUsable()) speakNeural(rest, completion) else speakWithAndroidTts(rest, completion)
                 for (index in next until chunks.size) finished(ids[index])
             } catch (error: Throwable) {
                 if (token != playbackGeneration.get()) return@execute
@@ -625,7 +653,7 @@ class Voice(private val ctx: Context) {
             dictDir = "",
             ruleFsts = "",
             ruleFars = "",
-            numThreads = 3
+            numThreads = 4
         )
         // The installed kokoro-en-v0_19 model is single-language English.
         // Its British accent is selected by the verified speaker ID (7/8);
@@ -834,13 +862,14 @@ class Voice(private val ctx: Context) {
                 val t = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                 cleanup()
                 onLevel?.invoke(0f)
+                if (!t.isNullOrBlank()) runCatching { OrionCharacterBus.heard(t) }
                 onText(t)
             }
 
             override fun onPartialResults(partialResults: Bundle?) {
                 if (my != gen) return
                 val t = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (t != null) onPartial(t)
+                if (t != null) { runCatching { OrionCharacterBus.hearing() }; onPartial(t) }
             }
         })
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
@@ -911,4 +940,13 @@ class Voice(private val ctx: Context) {
         tts?.shutdown()
         tts = null
     }
+}
+
+/** Not a failure: the neural voice fell behind the speech, so the rest of the reply goes to the fast voice without an error notice. */
+private class NeuralTooSlow : IllegalStateException("Neural voice is slower than speech on this phone.")
+
+/** After a slow hand-off, the fast voice speaks from the first word for a while instead of stop-start neural speech. */
+private object NeuralSpeed {
+    const val PAUSE_MS = 20 * 60_000L
+    @Volatile var slowUntil = 0L
 }

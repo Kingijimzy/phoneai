@@ -69,6 +69,8 @@ data class OrionMessageContent(
                         return OrionMessageContent(blocks = listOf(OrionMessageBlock.Image(raw)))
                     raw.startsWith("[CHART]") ->
                         return OrionMessageContent(blocks = listOf(parseChartLegacy(raw)))
+                    raw.startsWith("[UI]") ->
+                        return OrionMessageContent(blocks = listOf(OrionMessageBlock.Ui(raw.removePrefix("[UI]").trim())))
                 }
                 return OrionMessageContent(blocks = listOf(OrionMessageBlock.Text(raw)))
             }
@@ -97,6 +99,7 @@ data class OrionMessageContent(
             "research" -> OrionMessageBlock.Research(json.optString("summary"), json.optJSONArray("sources").toStringList())
             "image" -> OrionMessageBlock.Image(json.optString("legacyPayload"))
             "preview" -> OrionMessageBlock.Preview(json.optString("legacyPayload"))
+            "ui" -> OrionMessageBlock.Ui(json.optString("spec"))
             "chart" -> OrionMessageBlock.Chart(
                 json.optString("title"), json.optString("kind", "bar"),
                 json.optJSONArray("labels").toStringList(),
@@ -146,6 +149,8 @@ sealed interface OrionMessageBlock {
     data class Preview(val legacyPayload: String) : OrionMessageBlock
     /** A small chart Orion chose to show instead of just describing numbers in prose. */
     data class Chart(val title: String, val kind: String, val labels: List<String>, val values: List<Double>, val unit: String = "") : OrionMessageBlock
+    /** An interface Orion composed from JSON blocks (OrionGenUi). Payload: the {title, blocks} JSON. */
+    data class Ui(val spec: String) : OrionMessageBlock
 }
 
 private fun OrionMessageBlock.toJsonObject(): JSONObject = JSONObject().apply {
@@ -172,6 +177,7 @@ private fun OrionMessageBlock.toJsonObject(): JSONObject = JSONObject().apply {
         is OrionMessageBlock.Research -> put("type", "research").put("summary", summary).put("sources", JSONArray(sources))
         is OrionMessageBlock.Image -> put("type", "image").put("legacyPayload", legacyPayload)
         is OrionMessageBlock.Preview -> put("type", "preview").put("legacyPayload", legacyPayload)
+        is OrionMessageBlock.Ui -> put("type", "ui").put("spec", spec)
         is OrionMessageBlock.Chart -> put("type", "chart").put("title", title).put("kind", kind)
             .put("labels", JSONArray(labels)).put("values", JSONArray(values)).put("unit", unit)
     }

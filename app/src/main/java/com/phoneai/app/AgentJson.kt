@@ -9,7 +9,7 @@ internal object AgentJson {
     fun parse(raw: String): Parsed {
         // Some providers leak their private tool-call serialization as ordinary assistant text.
         // Never accept the embedded "{}" as a valid empty plan or show raw control markup to users.
-        if (raw.contains("DSML") || raw.contains("tool_call>")) {
+        if (raw.contains("DSML") || raw.contains("tool_call>") || raw.contains("<|open|>")) {
             OrionToolCallRecovery.recover(raw) { ToolRegistry.find(it) != null }?.let { return Parsed(it, false) }
         }
         if (raw.contains("<|tool_call>") || raw.contains("</|tool_call>") ||
@@ -18,6 +18,11 @@ internal object AgentJson {
         }
         if (!raw.trimStart().startsWith("{") && !raw.contains("\"tool\"")) {
             OrionToolCallRecovery.recover(raw) { ToolRegistry.find(it) != null }?.let { return Parsed(it, false) }
+        }
+        if (OrionToolCallRecovery.hasControlMarkup(raw)) {
+            // Private control tokens (<|close|>think<|sep|>...) are never for Kingi: show only the prose before them.
+            val prose = OrionToolCallRecovery.stripControl(raw)
+            return if (prose.isBlank()) Parsed(JSONObject(), true) else Parsed(JSONObject().put("say", prose), false)
         }
         val s = raw.indexOf('{')
         if (s < 0) return Parsed(JSONObject().put("say", raw.trim()), false)
@@ -54,6 +59,22 @@ internal object OrionToolCallRecovery {
         return JSONObject().put("say", say).put("tool", tool).put("args", args)
     }
 
+    private val control = Regex("<\\|[a-z_]{2,20}\\|>")
+    fun hasControlMarkup(raw: String): Boolean = control.containsMatchIn(raw)
+    /** Everything before the first control token: the sentence the model meant to say. */
+    fun stripControl(raw: String): String = control.find(raw)?.let { raw.substring(0, it.range.first).trim() } ?: raw
+
+    /** `<|open|>call tool="x"<|sep|><|open|>argument key="k" type="string"<|sep|>value<|close|>argument<|close|>call` blocks. */
+    private fun recoverOpenClose(raw: String, isKnownTool: (String) -> Boolean): JSONObject? {
+        val call = Regex("<\\|open\\|>call\\s+tool=\"([A-Za-z0-9_]+)\"").find(raw) ?: return null
+        val tool = call.groupValues[1]
+        if (!isKnownTool(tool)) return null
+        val args = JSONObject()
+        Regex("<\\|open\\|>argument\\s+key=\"([A-Za-z0-9_]+)\"[^<]*<\\|sep\\|>(.*?)<\\|close\\|>argument", RegexOption.DOT_MATCHES_ALL)
+            .findAll(raw.substring(call.range.last)).forEach { args.put(it.groupValues[1], it.groupValues[2].trim('\n', '\r')) }
+        return JSONObject().put("say", stripControl(raw).take(240)).put("tool", tool).put("args", args)
+    }
+
     private val PRIMARY_ARG = mapOf(
         "python_exec" to "code", "shell" to "command", "workspace_read" to "path", "fetch_url" to "url",
         "open_url" to "url", "image_generate" to "prompt", "research_web" to "query", "web_search" to "query", "dev_shell" to "command",
@@ -78,6 +99,7 @@ internal object OrionToolCallRecovery {
 
     /** True while a streamed response contains syntax that may be a tool call; keep it out of chat until parsed. */
     fun shouldHoldFromChat(raw: String, isKnownTool: (String) -> Boolean): Boolean {
+        if (raw.contains("<|open|>") || hasControlMarkup(raw)) return true
         if (raw.contains("DSML") || raw.contains("<tool_call") || Regex("[\\x60]{3}").containsMatchIn(raw)) return true
         val trailing = Regex("\\b([a-z][a-z0-9_]{2,40})$").find(raw.trimEnd())
         if (trailing != null && isKnownTool(trailing.groupValues[1])) return true
@@ -88,6 +110,7 @@ internal object OrionToolCallRecovery {
 
     fun recover(raw: String, isKnownTool: (String) -> Boolean): JSONObject? {
         recoverDsml(raw, isKnownTool)?.let { return it }
+        recoverOpenClose(raw, isKnownTool)?.let { return it }
         val call = Regex("\\b([a-z][a-z0-9_]{2,40})\\(\\s*([A-Za-z_]\\w*)\\s*=").findAll(raw)
             .firstOrNull { isKnownTool(it.groupValues[1]) } ?: return recoverPositional(raw, isKnownTool)
         val tool = call.groupValues[1]

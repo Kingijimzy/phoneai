@@ -15,10 +15,10 @@ import org.robolectric.annotation.Config
 class OrionOwnerDialSettingsTest {
     private val context: Context get() = RuntimeEnvironment.getApplication()
 
-    @Test fun extensionAutoActivationDefaultsOffAndMatchesTheModelDefault() {
+    @Test fun extensionAutoActivationDefaultsOnAndMatchesTheModelDefault() {
         context.getSharedPreferences("orion_owner_dials", Context.MODE_PRIVATE).edit().clear().commit()
-        assertFalse(OrionOwnerDials().autoActivateVerifiedExtensions)
-        assertFalse(OrionOwnerDialSettings.read(context).autoActivateVerifiedExtensions)
+        assertTrue(OrionOwnerDials().autoActivateVerifiedExtensions)
+        assertTrue(OrionOwnerDialSettings.read(context).autoActivateVerifiedExtensions)
     }
 
     @Test fun recoveryDialsAreClampedAndPersisted() {

@@ -84,6 +84,9 @@ internal object OrionToolHealth {
         }
     }
 
+    /** Every tool this device has ever called, with its lifetime record. */
+    fun snapshot(c: Context): Map<String, Stat> { load(c); return stats.toMap() }
+
     fun record(c: Context, tool: String, failed: Boolean, result: String) {
         load(c)
         val cause = if (failed) ToolResultPolicy.diagnose(result).kind.name.lowercase().replace('_', ' ') else ""

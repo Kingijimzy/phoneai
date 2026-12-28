@@ -52,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -164,6 +165,8 @@ internal fun SoulEngineComposeScreen(
                     )
                 }
 
+                SecondBrainPanel()
+
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(EnginePanel)
                         .border(1.dp, EngineLine, RoundedCornerShape(18.dp)).padding(14.dp),
@@ -232,6 +235,20 @@ internal fun SoulEngineComposeScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         EngineButton("Refresh status", Icons.Rounded.Refresh, Modifier.weight(1f), onRefresh)
                         EngineButton("Run self-test", Icons.Rounded.CheckCircle, Modifier.weight(1f), onSelfTest)
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionTitle("WHAT ORION DID ON HIS OWN", "Between your chats · real events, newest first")
+                    val ctx = LocalContext.current
+                    val own = remember(status, metrics) { OrionOwnLog.recent(ctx, 12) }
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(EnginePanel)
+                            .border(1.dp, EngineLine, RoundedCornerShape(18.dp)).padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        if (own.isEmpty()) Text("Nothing yet. When Orion speaks first, keeps a memory, learns a skill or corrects himself, it shows here.", color = EngineMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                        else own.forEach { Text(it, color = EngineWhite, fontSize = 12.sp, lineHeight = 17.sp) }
                     }
                 }
 
@@ -313,12 +330,12 @@ internal fun SoulEngineComposeScreen(
                 ) {
                     SectionTitle("WHAT THE SOUL ENGINE CAN DO", "Available local workflows, surfaced in one place")
                     Text(
-                        "• Audit registered tools, enabled capability packs and current blockers\\n" +
-                            "• Check accessibility and active-window screen-perception readiness\\n" +
-                            "• Review evidence-backed learning proposals before accepting or rejecting them\\n" +
-                            "• Review or pause memory suggestions; saved memories remain under your control\\n" +
-                            "• Manage read-only schedules and inspect their last outcomes and failures\\n" +
-                            "• Run dry-run probes, inspect composition drafts and coordinate bounded local subagents\\n" +
+                        "• Audit registered tools, enabled capability packs and current blockers\n" +
+                            "• Check accessibility and active-window screen-perception readiness\n" +
+                            "• Review evidence-backed learning proposals before accepting or rejecting them\n" +
+                            "• Review or pause memory suggestions; saved memories remain under your control\n" +
+                            "• Manage read-only schedules and inspect their last outcomes and failures\n" +
+                            "• Run dry-run probes, inspect composition drafts and coordinate bounded local subagents\n" +
                             "• Open the capability report to see setup requirements and limitations",
                         color = EngineSilver, fontSize = 11.sp, lineHeight = 17.sp
                     )
@@ -464,5 +481,52 @@ private fun EngineMiniWorkspace(title: String, icon: androidx.compose.ui.graphic
     ) {
         Icon(icon, null, tint = EngineSilver, modifier = Modifier.size(21.dp))
         Text(title, color = EngineWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+
+@Composable
+private fun SecondBrainPanel() {
+    val ctx = LocalContext.current
+    var tick by remember { mutableStateOf(0) }
+    var brainOn by remember { mutableStateOf(Prefs.watcherBrain(ctx)) }
+    var job by remember { mutableStateOf("") }
+    var reply by remember { mutableStateOf("") }
+    val waiting = remember(tick) { runCatching { OrionSecondBrain.listing(ctx) }.getOrDefault("could not read") }
+    val score = remember(tick) { runCatching { OrionWatcherScore.summary(ctx) }.getOrDefault("") }
+    val notes = remember(tick) { runCatching { OrionWatcherMemory.all(ctx).takeLast(4).reversed() }.getOrDefault(emptyList()) }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(EnginePanel)
+            .border(1.dp, EngineLine, RoundedCornerShape(18.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        SectionTitle("SECOND BRAIN · SOUL WATCHER", "What it sees waiting, what it did, and whether it worked")
+        Text("WAITING NOW", color = EngineMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text(waiting, color = EngineWhite, fontSize = 12.sp, lineHeight = 17.sp)
+        Text("SCORECARD", color = EngineMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text(score, color = EngineWhite, fontSize = 12.sp)
+        Text("WHAT IT REMEMBERS", color = EngineMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        if (notes.isEmpty()) Text("Nothing yet. It writes here after it looks into something.", color = EngineMuted, fontSize = 11.sp)
+        notes.forEach { Text(it.kind + " · " + it.text.take(140), color = EngineWhite, fontSize = 11.sp, lineHeight = 15.sp) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Thinks and acts on its own", color = EngineWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Starts a real worker on CI failures, faults and a periodic sweep", color = EngineMuted, fontSize = 10.sp)
+            }
+            Switch(checked = brainOn, onCheckedChange = { brainOn = it; Prefs.setWatcherBrain(ctx, it) })
+        }
+        OutlinedTextField(
+            value = job, onValueChange = { job = it.take(240) }, modifier = Modifier.fillMaxWidth(),
+            label = { Text("Give the watcher a job") }, minLines = 2,
+            textStyle = androidx.compose.ui.text.TextStyle(color = EngineWhite, fontSize = 12.sp)
+        )
+        EngineButton("Assign to watcher", Icons.Rounded.Bolt, Modifier.fillMaxWidth()) {
+            reply = OrionWatcherBrain.assign(ctx, job); if (!reply.startsWith("an assignment")) job = ""; tick++
+        }
+        if (reply.isNotBlank()) Text(reply, color = EngineMuted, fontSize = 11.sp)
+        EngineButton("Open Library · what Orion built", Icons.Rounded.Memory, Modifier.fillMaxWidth()) {
+            ctx.startActivity(android.content.Intent(ctx, OrionLibraryActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        EngineButton("Refresh", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) { tick++ }
     }
 }

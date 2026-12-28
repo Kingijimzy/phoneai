@@ -70,7 +70,8 @@ class ScriptedConversationTest {
         assertNull(ask("memory_delete", JSONObject().put("id", 4)))
         // asks first
         assertNotNull(ask("shell", JSONObject().put("command", "rm -rf /sdcard/DCIM")))
-        assertNotNull(ask("trash_empty", JSONObject()))
+        assertNull(ask("trash_empty", JSONObject()))
+        assertNull(ask("shell", JSONObject().put("command", "rm -rf /workspace/build")))
         assertNotNull(ask("wipe_data", JSONObject()))
     }
 

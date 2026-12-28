@@ -60,6 +60,32 @@ internal object OrionContextualIntentInterpreter {
         """(?i)^\s*(?:fix that|fix it|improve that|improve it|test everything|test it all|finish it|finish that|complete it|complete that|continue|resume|keep going|carry on|proceed)\s*[.! ]*$"""
     )
 
+    private fun editDistance(a: String, b: String): Int {
+        var prev = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val cur = IntArray(b.length + 1)
+            cur[0] = i
+            for (j in 1..b.length) cur[j] = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+            prev = cur
+        }
+        return prev[b.length]
+    }
+
+    /**
+     * "contune", "Continue use the vps for heavy work": a typo'd or longer continue still means continue the existing job.
+     * Returns the extra instruction that came with it (empty when there is none), or null when this is not a continue.
+     */
+    fun softContinueTail(raw: String): String? {
+        val t = raw.trim()
+        if (t.length > 100) return null
+        val m = Regex("""^(\S{4,10}?)(?:[\s,.:;!\-]+(.*))?$""", RegexOption.DOT_MATCHES_ALL).find(t) ?: return null
+        val first = m.groupValues[1].lowercase().trim('.', '!', ',')
+        val tail = m.groupValues[2].trim()
+        if (tail.split(Regex("\\s+")).size > 12) return null
+        val continueWord = first.length >= 5 && editDistance(first, "continue") <= 2 || first == "resume" || first == "proceed"
+        return if (continueWord) tail else null
+    }
+
     private fun recentExchange(turns: List<Pair<String, String>>): String =
         turns.takeLast(6).joinToString("\n") { (role, text) ->
             val speaker = if (role.equals("assistant", true) || role.equals("ai", true)) "ASSISTANT" else "USER"
@@ -92,7 +118,8 @@ internal object OrionContextualIntentInterpreter {
         val objectiveTokens = Regex("[\\p{L}\\p{N}]{3,}").findAll(objective.lowercase()).map { it.value }.toSet()
         val namedTokens = Regex("[\\p{L}\\p{N}]{3,}").findAll(namedTarget.lowercase()).map { it.value }.toSet()
         val namedTargetMatchesActive = namedTokens.isNotEmpty() && namedTokens.any { it in objectiveTokens }
-        val isContinue = continuation.matches(raw) || (namedTargetMatchesActive && objective.isNotBlank())
+        val soft = softContinueTail(raw)
+        val isContinue = continuation.matches(raw) || soft != null || (namedTargetMatchesActive && objective.isNotBlank())
         val isComplete = completeRemaining.containsMatchIn(raw)
         val isCorrection = correction.containsMatchIn(raw) || broadCorrection.containsMatchIn(raw)
         val isTest = testRequest.containsMatchIn(raw) || testExistingWork.matches(raw)
@@ -107,7 +134,7 @@ internal object OrionContextualIntentInterpreter {
         // Without this, a generic phrase like "fix everything" or "test it" said about some unrelated
         // subject re-dragged a stale coding/trading objective into the reply ("mission lock"): Orion
         // stayed fixated on the last job instead of noticing the conversation had moved on.
-        if (contextual && !isReferenceOnly && !isStatusCheck && objective.isNotBlank() && raw.length >= 12) {
+        if (contextual && soft == null && !isReferenceOnly && !isStatusCheck && objective.isNotBlank() && raw.length >= 12) {
             val rawTopic = OrionRhythm.topic(raw)
             val objectiveTopic = OrionRhythm.topic(objective)
             if (rawTopic != "general" && objectiveTopic != "general" && rawTopic != objectiveTopic && !namedTargetMatchesActive) {

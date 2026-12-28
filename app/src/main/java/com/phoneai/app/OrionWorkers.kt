@@ -53,10 +53,14 @@ internal object OrionWorkers {
 
     fun runningCount(): Int = jobs.values.count { it.state == State.RUNNING }
 
+    /** How many may run now: one when the phone is hot, so splitting work never cooks it. */
+    fun capacity(c: Context): Int = OrionForeman.capacityFor(OrionThermal.read(c) != null)
+
     fun spawn(svc: PhoneAiService, objective: String, label: String = ""): String {
         val goal = objective.trim()
         if (goal.length < 8) return "error: spawn_worker needs a concrete objective."
-        if (runningCount() >= MAX_PARALLEL) return "error: $MAX_PARALLEL workers are already running; wait for one (worker_list) or cancel one (worker_cancel)."
+        val cap = capacity(svc)
+        if (runningCount() >= cap) return "error: $cap worker" + (if (cap == 1) " is" else "s are") + " already running" + (if (cap < MAX_PARALLEL) " (the phone is warm, so fewer run at once)" else "") + "; wait for one (worker_list) or cancel one (worker_cancel)."
         val id = "w" + UUID.randomUUID().toString().take(6)
         val name = label.trim().ifBlank { goal.take(40) }
         jobs[id] = Job(id, name, goal, State.RUNNING, System.currentTimeMillis())
@@ -82,6 +86,7 @@ internal object OrionWorkers {
             persist(svc)
             runCatching { OrionNodes.recordNode("chat", state == State.FAILED) }
             OrionReports.report(svc, "worker $name (${state.name.lowercase()})", result)
+            runCatching { OrionForeman.onFinished(svc, jobs[id] ?: prev) }
         }, "orion-worker-$id").apply { isDaemon = true }.start()
         return "Worker $id \"$name\" started in the background (running ${runningCount()}/$MAX_PARALLEL). Keep going; read it with worker_result {id:\"$id\"}. It reports to Telegram when done."
     }
@@ -101,8 +106,9 @@ internal object OrionWorkers {
     fun liveSummary(): String {
         val running = jobs.values.filter { it.state == State.RUNNING }
         val done = jobs.values.count { it.state == State.DONE }
-        if (running.isEmpty() && done == 0) return ""
-        return "WORKERS: ${running.size}/$MAX_PARALLEL running" + (if (running.isNotEmpty()) " (" + running.joinToString("; ") { "${it.id} ${it.label.take(30)} ${it.steps} steps" } + ")" else "") + ", $done finished. Collect with worker_result."
+        val queued = OrionForeman.queued()
+        if (running.isEmpty() && done == 0 && queued == 0) return ""
+        return "WORKERS: ${running.size}/$MAX_PARALLEL running" + (if (queued > 0) ", $queued queued" else "") + (if (running.isNotEmpty()) " (" + running.joinToString("; ") { "${it.id} ${it.label.take(30)} ${it.steps} steps" } + ")" else "") + ", $done finished. Collect with worker_result."
     }
 
     fun list(c: Context): String {

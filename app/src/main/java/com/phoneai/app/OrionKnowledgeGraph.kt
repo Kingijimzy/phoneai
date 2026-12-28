@@ -216,8 +216,23 @@ internal object OrionKnowledgeGraph {
         return result
     }
 
+    /** Drops edges left behind by memories that are no longer approved or active (the screen showed 11 indexed of 4 approved). */
+    fun reconcile(context: Context): Boolean {
+        val app = context.applicationContext
+        val eligible = MemoryStore.all(app).filter {
+            MemoryGovernancePolicy.canUseInPrompt(it.reviewStatus, it.sensitivity) && OrionMemoryLifecycle.isActive(app, it.id)
+        }.map { it.id }.toSet()
+        val indexed = graphHelper(app).readableDatabase.rawQuery("SELECT DISTINCT memory_id FROM edges", null).use { cur ->
+            val ids = HashSet<Int>(); while (cur.moveToNext()) ids.add(cur.getInt(0)); ids
+        }
+        if (indexed.all { it in eligible }) return false
+        rebuild(app)
+        return true
+    }
+
     fun snapshot(context: Context): Snapshot {
         ensureIndexed(context)
+        runCatching { reconcile(context) }
         val db = graphHelper(context.applicationContext).readableDatabase
         fun count(sql: String): Int = db.rawQuery(sql, null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
         val indexed = count("SELECT COUNT(DISTINCT memory_id) FROM edges")

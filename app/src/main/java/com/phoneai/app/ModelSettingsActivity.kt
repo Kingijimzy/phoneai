@@ -29,6 +29,7 @@ class ModelSettingsActivity : Activity() {
     private lateinit var chatModel: TextView
     private lateinit var visionModel: TextView
     private lateinit var chatStatus: TextView
+    private lateinit var effortLine: TextView
     private lateinit var visionStatus: TextView
     private lateinit var commandProvider: TextView
     private lateinit var autoSwitch: Switch
@@ -198,6 +199,13 @@ class ModelSettingsActivity : Activity() {
             addView(label("When off, providers marked paid or metered are blocked before a request is sent. Enabling this accepts that usage may incur charges.", 11f, Theme.MUTED))
         }
 
+        card(root, "REASONING EFFORT") {
+            addView(label("How hard the model is asked to think, per provider and model. Auto lets Orion choose from the task.", 11f, Theme.MUTED))
+            effortLine = label("", 12f, Theme.TEXT).also { addView(it) }
+            rowButton(this, "Set effort for the chat model", "Auto, or a level this model actually accepts.") { chooseEffort(false) }
+            rowButton(this, "Set effort for the command model", "Applies to the model that runs tools and device commands.") { chooseEffort(true) }
+        }
+
         card(root, "PROVIDER MANAGEMENT") {
             rowButton(this, "Connect Codex or Antigravity", "Complete official account sign-in and verify the real model session.") {
                 startActivity(Intent(this@ModelSettingsActivity, AccountConnectionsActivity::class.java))
@@ -235,17 +243,17 @@ class ModelSettingsActivity : Activity() {
 
     private fun providerStatus(provider: Provider): String {
         val configured = when (provider.id) {
-            "codex", "antigravity" -> Prefs.accountConnected(this, provider.id)
+            "codex", "antigravity", "opencode-account" -> Prefs.accountConnected(this, provider.id)
             "local" -> Prefs.hasKey(this, provider.id)
             else -> provider.noKey || Prefs.hasKey(this, provider.id)
         }
         val paidBlocked = provider.requiresPaidOptIn && !Prefs.allowPaidProviders(this)
         return when {
-            provider.id in setOf("codex", "antigravity") && !configured -> "ACCOUNT NOT CONNECTED"
+            provider.id in Prefs.ACCOUNT_PROVIDERS && !configured -> "ACCOUNT NOT CONNECTED"
             provider.id == "local" && !configured -> "LOCAL ENDPOINT NOT ENABLED"
             !configured -> "API KEY REQUIRED"
             paidBlocked -> "CONNECTED · PAID/METERED USE BLOCKED"
-            provider.id in setOf("codex", "antigravity") -> "ACCOUNT SESSION VERIFIED"
+            provider.id in Prefs.ACCOUNT_PROVIDERS -> "ACCOUNT SESSION VERIFIED"
             provider.id == "local" -> "LOCAL ENDPOINT ENABLED · NOT LIVE-TESTED"
             provider.noKey -> "NO-KEY ENDPOINT · NOT LIVE-TESTED"
             else -> "API KEY SAVED · ELIGIBLE TO TRY"
@@ -264,6 +272,40 @@ class ModelSettingsActivity : Activity() {
         visionProvider.text = vision.label
         visionModel.text = "Model: " + Prefs.model(this, vision, true)
         visionStatus.text = providerStatus(vision)
+        refreshEffort()
+    }
+
+    /** Shows capability, the owner's choice, and the level the provider actually accepted. */
+    private fun refreshEffort() {
+        if (!::effortLine.isInitialized) return
+        val chat = Prefs.provider(this, false)
+        val command = Prefs.commandProviderId(this)?.let { Providers.find(it) } ?: chat
+        val commandModel = Prefs.commandModelId(this) ?: command.textModel
+        effortLine.text = OrionEffortPreference.describe(this, chat.id, Prefs.model(this, chat, false)) +
+            "\n" + OrionEffortPreference.describe(this, command.id, commandModel)
+    }
+
+    private fun chooseEffort(command: Boolean) {
+        val provider = if (command) Prefs.commandProviderId(this)?.let { Providers.find(it) } ?: Prefs.provider(this, false)
+            else Prefs.provider(this, false)
+        val model = if (command) Prefs.commandModelId(this) ?: provider.textModel else Prefs.model(this, provider, false)
+        val levels = OrionEffortPreference.options(this, provider.id, model)
+        if (levels.size <= 1 && levels.firstOrNull() == null) {
+            Toast.makeText(this, "${provider.label} / $model does not expose a reasoning effort setting.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val current = OrionEffortPreference.forced(this, provider.id, model)
+        val labels = levels.map { level -> if (level == null) "Auto — Orion decides" else level.wire + (if (level == current) "  (current)" else "") }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Effort · ${provider.label} / $model")
+            .setItems(labels) { _, index ->
+                val level = levels[index]
+                val saved = OrionEffortPreference.set(this, provider.id, model, level)
+                if (!saved) Toast.makeText(this, "This model does not accept that level; nothing was saved.", Toast.LENGTH_LONG).show()
+                refresh()
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun chooseCommandProvider() {
@@ -274,9 +316,9 @@ class ModelSettingsActivity : Activity() {
             if (selected == null) { Prefs.clearCommandProvider(this); refresh() }
             else {
                 val configured = selected.noKey || Prefs.hasKey(this, selected.id) ||
-                    (selected.id == "codex" || selected.id == "antigravity") && Prefs.accountConnected(this, selected.id)
+                    (selected.id in Prefs.ACCOUNT_PROVIDERS) && Prefs.accountConnected(this, selected.id)
                 if (!configured) {
-                    if (selected.id == "codex" || selected.id == "antigravity") startActivity(Intent(this, AccountConnectionsActivity::class.java))
+                    if (selected.id in Prefs.ACCOUNT_PROVIDERS) startActivity(Intent(this, AccountConnectionsActivity::class.java))
                     else editApiKey(selected, false)
                     return@setItems
                 }
@@ -291,10 +333,10 @@ class ModelSettingsActivity : Activity() {
 
     private fun chooseCommandModel() {
         val provider = Prefs.commandProviderId(this)?.let { Providers.find(it) } ?: Prefs.provider(this, false)
-        if ((provider.id == "codex" || provider.id == "antigravity") && !Prefs.accountConnected(this, provider.id)) {
+        if ((provider.id in Prefs.ACCOUNT_PROVIDERS) && !Prefs.accountConnected(this, provider.id)) {
             startActivity(Intent(this, AccountConnectionsActivity::class.java)); return
         }
-        if (!provider.noKey && provider.id != "codex" && provider.id != "antigravity" && !Prefs.hasKey(this, provider.id)) {
+        if (!provider.noKey && provider.id !in Prefs.ACCOUNT_PROVIDERS && !Prefs.hasKey(this, provider.id)) {
             editApiKey(provider, false); return
         }
         val cached = Prefs.cachedModels(this, provider.id)
@@ -336,7 +378,7 @@ class ModelSettingsActivity : Activity() {
             localProviderDialog(provider)
             return
         }
-        if (provider.id == "codex" || provider.id == "antigravity") {
+        if (provider.id in Prefs.ACCOUNT_PROVIDERS) {
             if (!Prefs.accountConnected(this, provider.id)) {
                 Toast.makeText(this, "Connect the account first.", Toast.LENGTH_LONG).show()
                 startActivity(Intent(this, AccountConnectionsActivity::class.java))
@@ -352,7 +394,7 @@ class ModelSettingsActivity : Activity() {
 
     private fun manageCredentials(vision: Boolean) {
         val provider = Prefs.provider(this, vision)
-        if (provider.id == "codex" || provider.id == "antigravity") {
+        if (provider.id in Prefs.ACCOUNT_PROVIDERS) {
             startActivity(Intent(this, AccountConnectionsActivity::class.java))
         } else if (provider.id == "local") {
             localProviderDialog(provider)
@@ -407,6 +449,26 @@ class ModelSettingsActivity : Activity() {
             setPadding(dp(20), dp(8), dp(20), 0)
             addView(label("Stored encrypted with Android Keystore. The key is never inserted into the model prompt.", 12f, Theme.MUTED))
             addView(input, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+            addView(Button(this@ModelSettingsActivity).apply {
+                text = "Paste key from clipboard"
+                isAllCaps = false
+                setOnClickListener {
+                    val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                    val clip = cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this@ModelSettingsActivity)?.toString()
+                    if (ProviderSignIn.looksLikeKey(clip)) input.setText(clip!!.trim())
+                    else Toast.makeText(this@ModelSettingsActivity, "Nothing that looks like a key on the clipboard. Copy it from the provider's page first.", Toast.LENGTH_LONG).show()
+                }
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            ProviderSignIn.page(provider.id)?.let { page ->
+                addView(Button(this@ModelSettingsActivity).apply {
+                    text = "Sign in at " + provider.label + " and copy a key"
+                    isAllCaps = false
+                    setOnClickListener {
+                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(page))) }
+                            .onFailure { Toast.makeText(this@ModelSettingsActivity, "Open $page in your browser.", Toast.LENGTH_LONG).show() }
+                    }
+                }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            }
         }
         AlertDialog.Builder(this)
             .setTitle("Connect " + provider.label)
@@ -433,7 +495,7 @@ class ModelSettingsActivity : Activity() {
             localProviderDialog(provider)
             return
         }
-        if (provider.id == "codex" || provider.id == "antigravity") {
+        if (provider.id in Prefs.ACCOUNT_PROVIDERS) {
             if (!Prefs.accountConnected(this, provider.id)) {
                 startActivity(Intent(this, AccountConnectionsActivity::class.java))
                 return

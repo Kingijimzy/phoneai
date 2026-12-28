@@ -86,7 +86,7 @@ internal fun OrionModelSheet(onDismiss: () -> Unit, onNeedKey: () -> Unit, onCha
                             .border(1.dp, if (selected) Color(0xFFBBBBBB) else Color.Transparent, RoundedCornerShape(30.dp))
                             .clickable {
                                 if (ready) { Prefs.setProvider(c, false, p.id); tick++; onChanged(); onDismiss() }
-                                else if (p.id == "codex" || p.id == "antigravity") {
+                                else if (p.id in Prefs.ACCOUNT_PROVIDERS) {
                                     onDismiss()
                                     c.startActivity(Intent(c, AccountConnectionsActivity::class.java))
                                 } else { onDismiss(); onNeedKey() }
@@ -97,7 +97,7 @@ internal fun OrionModelSheet(onDismiss: () -> Unit, onNeedKey: () -> Unit, onCha
                             Text(p.label.take(1).uppercase(), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
                         Text(p.label, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        Text(if (selected) "IN USE" else if (ready) "READY" else if (p.id == "codex" || p.id == "antigravity") "CONNECT" else "ADD KEY", fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                        Text(if (selected) "IN USE" else if (ready) "READY" else if (p.id in Prefs.ACCOUNT_PROVIDERS) "CONNECT" else "ADD KEY", fontSize = 10.sp, fontWeight = FontWeight.Bold,
                             color = if (ready) Color.White else Color(0xFFE2A16F),
                             modifier = Modifier.clip(RoundedCornerShape(12.dp))
                                 .background(if (ready) Brush.horizontalGradient(listOf(Color(0xFF4A4A50), Color(0xFF4A4A50))) else Brush.horizontalGradient(listOf(Color(0xFF3A3A3C), Color(0xFF3A3A3C))))

@@ -6,6 +6,10 @@ import android.app.Application
 class OrionApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        // First thing: a mind that was lost with the app's data comes back from its backup before anything reads it.
+        runCatching { OrionMindBackup.restoreIfEmpty(this) }
+        runCatching { OrionJankWatch.start(this) }
+        runCatching { OrionVisibility.install(this) }
         runCatching { Prefs.loadCustomProviders(this) }
         // Initialize Shizuku binder listeners early; the optional UserService binds only after permission.
         runCatching { OrionShizukuBridge.initialize(this) }
@@ -15,6 +19,7 @@ class OrionApp : Application() {
         if (OrionMasterControl.isEnabled(this)) {
             runCatching { OrionProactiveWork.ensureScheduled(this) }
             runCatching { OrionDeviceHealthWork.ensureScheduled(this) }
+            runCatching { Thread { OrionServiceRevival.ensure(this) }.apply { isDaemon = true }.start() }
             runCatching { OrionRuntime(this).pendingItems().takeIf { it.isNotEmpty() }?.let { OrionRecoveryWork.schedule(this) } }
         }
         // The managed website API server is a child of Orion's PRoot runtime. Reattach it

@@ -1,5 +1,8 @@
 package com.phoneai.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+
 /**
  * Keeps chat clean: code, files and local previews inside a reply become tappable cards that open the right
  * space (Code Studio editor, file, Orion browser) instead of dumping text into the conversation.
@@ -41,7 +44,16 @@ internal object OrionArtifactCards {
     }
 
     /** Opens the space a card belongs to. */
-    fun open(c: android.content.Context, card: Card) {
+    fun open(c: android.content.Context, card: Card, popup: Boolean = true) {
+        if (popup && OrionPopup.enabled) {
+            val shown = when (card.kind) {
+                Kind.PREVIEW -> OrionPopup.Content(card.title.removePrefix("Preview · "), url = card.target)
+                Kind.SITE -> runCatching { OrionSiteServer.urlFor(java.io.File(card.target)) }.getOrNull()?.let { OrionPopup.Content(card.title.removePrefix("Open site · "), url = it) }
+                Kind.CODE -> OrionPopup.Content(card.title, text = card.target)
+                Kind.FILE -> OrionPopup.forFile(c, card.target)?.let { it.copy(fullOpen = { open(c, card, popup = false) }) }
+            }
+            if (shown != null) { OrionPopup.show(shown); return }
+        }
         val intent = when (card.kind) {
             Kind.CODE -> android.content.Intent(c, CodeSpaceActivity::class.java).putExtra("snippet", card.target).putExtra("lang", card.extra)
             Kind.FILE -> android.content.Intent(c, CodeSpaceActivity::class.java).putExtra("file", card.target)
