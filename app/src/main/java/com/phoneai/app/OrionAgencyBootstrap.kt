@@ -54,6 +54,12 @@ internal object OrionAgencyBootstrap {
             appendLine("- On failure, switch method (web search, browser, different app). Do not stop after the first miss.")
             appendLine("- Do not replace the user mission with soul-watch, startup recovery, or trading context.")
             if (intent.contextBlock.isNotBlank()) appendLine(intent.contextBlock)
+            if (isContinue) {
+                val tail = OrionContextualIntentInterpreter.softContinueTail(raw).orEmpty()
+                if (tail.isNotBlank()) appendLine("- The owner added this to the continue: \"$tail\". Apply it to the job you are resuming; it overrides the earlier plan where they conflict.")
+                val left = runCatching { OrionWhereWeLeftOff.build(context, recentTurns, goal) }.getOrDefault("")
+                if (left.isNotBlank()) appendLine(left)
+            }
         }.trim()
 
         return Turn(effectiveGoal = goal.ifBlank { raw }, systemExtra = extra, isContinue = isContinue)

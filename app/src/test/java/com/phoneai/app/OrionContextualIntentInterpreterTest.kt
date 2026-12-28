@@ -181,3 +181,26 @@ class OrionContextualIntentInterpreterTest {
         assertEquals("What is the weather in Lagos today?", result.resolvedObjective)
     }
 }
+
+class OrionSoftContinueTest {
+    @Test fun typoedAndLongerContinuesStillContinue() {
+        assertEquals("", OrionContextualIntentInterpreter.softContinueTail("Contune"))
+        assertEquals("Use vps heavy work", OrionContextualIntentInterpreter.softContinueTail("Contune Use vps heavy work"))
+        assertEquals("the build", OrionContextualIntentInterpreter.softContinueTail("continue, the build"))
+        assertNull(OrionContextualIntentInterpreter.softContinueTail("Build me a weather page"))
+        assertNull(OrionContextualIntentInterpreter.softContinueTail("contents of the folder please list them now and then some more words here to be long"))
+    }
+    @Test fun softContinueResolvesToTheActiveObjective() {
+        val r = OrionContextualIntentInterpreter.resolve("Contune Use vps heavy work", listOf("user" to "Fix the Witcher port freeze"), "Fix the Witcher port freeze")
+        assertEquals(OrionContextualIntentInterpreter.Kind.CONTINUE_OBJECTIVE, r.kind)
+        assertEquals("Fix the Witcher port freeze", r.resolvedObjective)
+    }
+    @Test fun whereWeLeftOffNamesJobStepsAndLastWords() {
+        val step = OrionRunLog.Step(1, "shell", "Searched dex strings", "", null, 0L, 5L, OrionRunLog.Status.DONE, "found LARECOMP_VK_TL_HOST")
+        val text = OrionWhereWeLeftOff.format("Fix the Witcher port freeze", listOf(step), "Checking the APK for env overrides.", "", listOf("older job" to "done"))
+        assertTrue(text.contains("Fix the Witcher port freeze"))
+        assertTrue(text.contains("LARECOMP_VK_TL_HOST"))
+        assertTrue(text.contains("Checking the APK"))
+        assertTrue(text.length <= OrionWhereWeLeftOff.MAX_CHARS)
+    }
+}
