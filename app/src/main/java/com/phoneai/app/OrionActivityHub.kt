@@ -200,6 +200,21 @@ internal object OrionActivityHistory {
     fun settle(entries: List<Entry>, liveId: Long?): List<Entry> =
         entries.map { if (it.status == "running" && it.id != liveId) it.copy(status = "interrupted") else it }
 
+    private val pendingRun = java.util.concurrent.atomic.AtomicReference<List<OrionRunLog.Step>?>(null)
+    private val queued = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val writer = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "orion-history").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
+
+    /**
+     * Every tool step used to decode and rewrite the whole saved history (up to 60 runs) on the thread running the tool, which made every
+     * tap and command wait. Now the newest snapshot is written once, a moment later, off that thread.
+     */
+    fun saveSoon(run: List<OrionRunLog.Step>) {
+        pendingRun.set(run)
+        if (queued.compareAndSet(false, true)) {
+            writer.schedule({ queued.set(false); pendingRun.getAndSet(null)?.let { runCatching { save(it) } } }, 800L, java.util.concurrent.TimeUnit.MILLISECONDS)
+        }
+    }
+
     @Synchronized fun save(run: List<OrionRunLog.Step>) {
         val c = appContext ?: return
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

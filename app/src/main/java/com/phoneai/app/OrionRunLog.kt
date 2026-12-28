@@ -29,14 +29,14 @@ internal object OrionRunLog {
         val id = ids.getAndIncrement()
         val s = Step(id, tool, title(tool, args), detail(args), OrionNodes.nodeFor(tool, args), now, args = args?.toString()?.take(800).orEmpty())
         steps = (steps + s).takeLast(KEEP)
-        runCatching { OrionActivityHistory.save(currentRun()) }
+        runCatching { OrionActivityHistory.saveSoon(currentRun()) }
         return id
     }
 
     fun finish(id: Long, output: String, failed: Boolean, now: Long = System.currentTimeMillis()) {
         steps = steps.map { if (it.id == id) it.copy(endedAt = now, status = if (failed) Status.FAILED else Status.DONE, output = output.take(20_000)) else it }
         steps.firstOrNull { it.id == id }?.let { OrionNodes.recordNode(it.node, failed, now) }
-        runCatching { OrionActivityHistory.save(currentRun()) }
+        runCatching { OrionActivityHistory.saveSoon(currentRun()) }
     }
 
     /** Live output for a running step (install progress, command lines). */
