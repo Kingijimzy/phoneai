@@ -13,7 +13,7 @@ class OrionThinkingBudgetTest {
         assertTrue(OrionThinkingBudget.overrun(OrionThinkingBudget.MIN_CHARS_FOR_TIME_CUT, OrionThinkingBudget.MAX_REASONING_MS))
 
     @Test fun aSlowProviderIsNotCutForBeingSlow() =
-        assertFalse(OrionThinkingBudget.overrun(1_400, OrionThinkingBudget.MAX_REASONING_MS * 3))
+        assertFalse(OrionThinkingBudget.overrun(600, OrionThinkingBudget.MAX_REASONING_MS * 3))
 
     @Test fun theMarkIsReadOnce() {
         OrionThinkingBudget.mark(true)

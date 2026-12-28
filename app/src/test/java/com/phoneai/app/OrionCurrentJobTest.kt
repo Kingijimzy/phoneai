@@ -49,4 +49,12 @@ class OrionCurrentJobTest {
         val rec = OrionCurrentJob.Record("job", "stopped", "s", "", true, "", 0L)
         assertTrue(OrionCurrentJob.format(rec, "", 1000L, p).contains("Proof already collected"))
     }
+
+    @Test fun complaintsAndQuestionsDoNotReplaceTheJob() {
+        val st = listOf(OrionRunLog.Step(1, "shell", "Run", "", null, 1L, 2L, OrionRunLog.Status.DONE, "ok"))
+        val job = OrionCurrentJob.after(null, "It still freezes after playing, fix the APK so it stops freezing", st, false, null, null, 1L)!!
+        val after = OrionCurrentJob.after(job, "What going on i am getting tired where fix you too much time thinking without action fix this now", st, true, null, null, 2L)!!
+        assertEquals(job.objective, after.objective)
+        assertNull(OrionCurrentJob.after(null, "What have report so far ?", st, false, null, null, 3L))
+    }
 }

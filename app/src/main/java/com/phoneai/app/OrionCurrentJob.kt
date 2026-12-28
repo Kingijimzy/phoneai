@@ -23,13 +23,23 @@ internal object OrionCurrentJob {
             Regex("(?i)^(keep going|carry on|go on|go ahead|pick up|start now|do it)\\b.{0,60}$").matches(t)
     }
 
+    private val FRUSTRATION = Regex("(?i)\\b(what'?s? (is )?going on|tired|too much time|waste|hurry|faster|stop (thinking|analy)|without action|how many times?|why (are|is|did|do))\\b")
+
+    /** Pure: a short message, a question or a complaint steers the current job; it does not start a new one. */
+    fun isSteering(input: String): Boolean {
+        val t = input.trim()
+        return t.length < 28 || t.endsWith("?") || FRUSTRATION.containsMatchIn(t)
+    }
+
     /** Pure: the record after a turn that ran tools. A continue keeps the old objective; anything else is a new job. */
     fun after(
         prev: Record?, input: String, steps: List<OrionRunLog.Step>, stopped: Boolean, unfinished: String?, nextStage: String?, now: Long
     ): Record? {
         if (steps.isEmpty()) return null
-        // A short follow-up ("fix that", "test it") belongs to the job in hand; it must never replace it.
-        val continued = prev != null && (isContinueText(input) || input.trim().length < 28)
+        // A follow-up, a question or a complaint ("what going on, too much thinking") belongs to the job in hand; it must never replace it.
+        val steer = isSteering(input)
+        if (prev == null && steer) return null
+        val continued = prev != null && (isContinueText(input) || steer)
         val last = steps.last()
         val failed = last.status == OrionRunLog.Status.FAILED
         val status = when { stopped -> "stopped"; unfinished != null -> "unfinished"; else -> "ended" }
