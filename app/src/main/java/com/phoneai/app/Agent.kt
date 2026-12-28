@@ -1612,6 +1612,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             val dispositionCap = runCatching { OrionDisposition.of(svc).roundCap }.getOrDefault(OrionDisposition.UNCAPPED)
             val mindCap = Int.MAX_VALUE // the strain stop is decided per round, from this run's own results (runStrained)
             OrionMindState.onRunStart(minOf(OrionNativeToolDispatcher.maxRoundsPerCommand, dispositionCap, mindCap))
+            var lastActionNudge = -10
             while (turn.toolCalls.isNotEmpty() && !stopped && toolRounds < minOf(OrionNativeToolDispatcher.maxRoundsPerCommand, dispositionCap, mindCap) && !OrionMindState.runStrained(toolRounds)) {
                 toolRounds++
                 OrionMindState.onRound(toolRounds)
@@ -1649,6 +1650,9 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     // A long run must not lose track of time: restate the real clock and elapsed time every few rounds.
                     val clock = java.text.SimpleDateFormat("EEE d MMM yyyy HH:mm", java.util.Locale.US).format(java.util.Date())
                     messages.put(msg("user", "[clock] It is now $clock (${java.util.TimeZone.getDefault().id}); this task has been running ${progress.elapsedMs() / 60_000} min. Use this real time, not an assumed date, for anything about today, yesterday or how long ago."))
+                }
+                if (toolRounds - lastActionNudge >= 6) runCatching {
+                    OrionActionBias.nudge(OrionRunLog.currentRun(), System.currentTimeMillis())?.let { messages.put(msg("user", it)); lastActionNudge = toolRounds }
                 }
                 if (verdict == OrionProgressTracker.Verdict.CHECKPOINT) {
                     // A stall is Orion's decision first: it gets the evidence and one extension, not a silent cut-off.
