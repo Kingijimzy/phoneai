@@ -26,9 +26,9 @@ internal object OrionCurrentJob {
     private val FRUSTRATION = Regex("(?i)\\b(what'?s? (is )?going on|tired|too much time|waste|hurry|faster|stop (thinking|analy)|without action|how many times?|why (are|is|did|do))\\b")
 
     /** Pure: a short message, a question or a complaint steers the current job; it does not start a new one. */
-    fun isSteering(input: String): Boolean {
+    fun isSteering(input: String, hasJob: Boolean = true): Boolean {
         val t = input.trim()
-        return t.length < 28 || t.endsWith("?") || FRUSTRATION.containsMatchIn(t)
+        return (hasJob && t.length < 28) || t.endsWith("?") || FRUSTRATION.containsMatchIn(t)
     }
 
     /** Pure: the record after a turn that ran tools. A continue keeps the old objective; anything else is a new job. */
@@ -37,7 +37,7 @@ internal object OrionCurrentJob {
     ): Record? {
         if (steps.isEmpty()) return null
         // A follow-up, a question or a complaint ("what going on, too much thinking") belongs to the job in hand; it must never replace it.
-        val steer = isSteering(input)
+        val steer = isSteering(input, prev != null)
         if (prev == null && steer) return null
         val continued = prev != null && (isContinueText(input) || steer)
         val last = steps.last()
@@ -115,8 +115,12 @@ internal object OrionCurrentJob {
     fun asFinding(text: String): String? {
         val t = text.trim().replace(Regex("\\s+"), " ")
         if (t.length < 40) return null
-        val sentence = t.split(Regex("(?<=[.!])\\s+")).filter { FINDING.containsMatchIn(it) && !it.startsWith("Now ", true) }.take(2).joinToString(" ")
-        return sentence.takeIf { it.length >= 30 }?.take(240)
+        val parts = t.split(Regex("(?<=[.!])\\s+"))
+        val at = parts.indexOfFirst { FINDING.containsMatchIn(it) && !it.startsWith("Now ", true) }
+        if (at < 0) return null
+        // The sentence that states the conclusion, plus the one that explains it, unless that one is only the next plan step.
+        val explain = parts.getOrNull(at + 1)?.takeIf { !Regex("(?i)^(now|checking|next|let me|then)\\b").containsMatchIn(it) }.orEmpty()
+        return (parts[at] + " " + explain).trim().takeIf { it.length >= 30 }?.take(240)
     }
 
     private fun words(s: String) = Regex("[a-z0-9_]{4,}").findAll(s.lowercase()).map { it.value }.toSet()
