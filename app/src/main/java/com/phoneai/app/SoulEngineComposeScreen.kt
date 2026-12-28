@@ -508,6 +508,15 @@ private fun SecondBrainPanel() {
         Text("WHAT IT REMEMBERS", color = EngineMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         if (notes.isEmpty()) Text("Nothing yet. It writes here after it looks into something.", color = EngineMuted, fontSize = 11.sp)
         notes.forEach { Text(it.kind + " · " + it.text.take(140), color = EngineWhite, fontSize = 11.sp, lineHeight = 15.sp) }
+        Text("WHAT ORION KNOWS ABOUT YOU, AND HIS OWN VIEWS", color = EngineMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        val portrait = remember(tick) { runCatching { OrionPortrait.all(ctx).reversed() }.getOrDefault(emptyList()) }
+        if (portrait.isEmpty()) Text("Nothing yet. It fills in as you talk.", color = EngineMuted, fontSize = 11.sp)
+        portrait.forEach { entry ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(entry.kind + " · " + entry.text, color = EngineWhite, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.weight(1f))
+                Text("Remove", color = EngineMuted, fontSize = 10.sp, modifier = Modifier.clickable { OrionPortrait.remove(ctx, entry.id); tick++ }.padding(8.dp))
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Thinks and acts on its own", color = EngineWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
