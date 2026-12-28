@@ -860,6 +860,28 @@ internal fun OrionComposeChatScreen(
         } else {
             OrionPresenceStrip(line = pillText, busy = busy, onOpenWorld = { showWorld = true }, mode = effectiveOrbMode)
             OrionLiveMetricsBar()
+            val jobCtx = androidx.compose.ui.platform.LocalContext.current
+            var jobCard by remember { mutableStateOf<OrionCurrentJob.Record?>(null) }
+            LaunchedEffect(busy, lines.size) {
+                jobCard = if (busy) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { OrionCurrentJob.resumeCard(jobCtx) }.getOrNull() }
+            }
+            AnimatedVisibility(visible = jobCard != null, enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(220)), exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(160))) {
+                val job = jobCard
+                if (job != null) Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(18.dp)).background(OrionUiPalette.raised)
+                        .border(1.dp, OrionUiPalette.border, RoundedCornerShape(18.dp)).padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("UNFINISHED  ·  " + job.status, color = OrionUiPalette.accent, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text(job.objective, color = ChatCopy, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("Stopped at: " + job.lastStep + if (job.lastOk) "" else " (failed)", color = ChatMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text("Resume", color = OrionUiPalette.background, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.pressScale(0.94f).clip(RoundedCornerShape(50)).background(OrionUiPalette.accent).clickable(role = Role.Button) { jobCard = null; onSend("continue") }.padding(horizontal = 14.dp, vertical = 8.dp))
+                    Icon(Icons.Rounded.Close, "Dismiss", tint = ChatMuted, modifier = Modifier.pressScale(0.85f).clip(CircleShape).clickable(role = Role.Button) { jobCard = null; Thread { OrionCurrentJob.close(jobCtx) }.start() }.padding(10.dp).size(18.dp))
+                }
+            }
             Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),

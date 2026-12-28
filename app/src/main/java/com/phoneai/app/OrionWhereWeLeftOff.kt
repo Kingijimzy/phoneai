@@ -41,6 +41,7 @@ internal object OrionWhereWeLeftOff {
         val lastReply = recentTurns.lastOrNull { it.first.equals("assistant", true) || it.first.equals("ai", true) }?.second.orEmpty()
         val spine = runCatching { OrionProjectSpine.promptBlock(c) }.getOrDefault("")
         val journal = runCatching { OrionJournal.recent(c, 2).map { it.goal to it.outcome } }.getOrDefault(emptyList())
-        return format(objective, steps, lastReply, spine, journal)
+        val job = runCatching { OrionCurrentJob.resumeCard(c)?.objective }.getOrNull().orEmpty()
+        return format(objective.ifBlank { job }, steps, lastReply, spine, journal)
     }
 }

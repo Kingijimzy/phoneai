@@ -1119,6 +1119,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         fun old(name: String, base: Int, f: () -> String) = if (hide) OrionMindBrief.Block(name, "", base) else b(name, base, f)
         val blocks = listOf(
             b("scope", OrionMindBrief.ALWAYS) { OrionProjectScope.block(scope, open) },
+            b("job", OrionMindBrief.ALWAYS) { OrionCurrentJob.block(svc) },
             b("entity", OrionMindBrief.ALWAYS) { OrionEntityEngine.promptBlock(svc) },
             b("method", OrionMindBrief.ALWAYS) { OrionWorkMethod.BLOCK },
             b("routes", 70) { OrionTargetRoutes.promptBlock(svc, q) },
@@ -1196,6 +1197,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         ceilingResumes = 0
         runCatching { OrionPolicy.applyRuntime(svc) }
         unfinishedTask = null
+        val turnStart = System.currentTimeMillis()
         runCatching { OrionRuntimeNotifier.workingStart(svc); OrionDecisions.onSay = { OrionRuntimeNotifier.workingUpdate(svc, it) } }
         try { runConversationBody(input) }
         finally {
@@ -1206,6 +1208,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
                         ui.note("I kept this as my own unfinished intent and will pick it up again by myself when you are idle.")
                 } else if (!stopped) OrionIntentStore.finishByTask(svc, input)
             }
+            runCatching { OrionCurrentJob.finish(svc, input, turnStart, stopped, unfinishedTask) }
             runCatching { OrionDecisions.onSay = null; OrionRuntimeNotifier.workingStop(svc) }
         }
     }
