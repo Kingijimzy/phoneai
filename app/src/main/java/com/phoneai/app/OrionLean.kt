@@ -16,7 +16,7 @@ internal object OrionLean {
             "If a result shows I was wrong, say so, fix it in the same turn, and record the lesson.\n" +
             "Show what you find: put result pictures in the reply as ![caption](image-url) and comparisons as markdown tables; they render inline, so do not screenshot or download to show them. " +
             "Colour what you describe: {{green:text}} {{red:text}} {{amber:text}} {{blue:text}} {{purple:text}} for results, deltas and status, and {{badge-green:label}} for a status pill; it shows in colour in the chat.\n" +
-            "A boxed result (before/after, totals): a block starting :::stat, rows as Label | {{red:value}}, a --- line, a big figure like {{green:+19GB}}, a caption, then :::.\n" +
+            "A boxed result (before/after, totals): a block starting :::stat, rows as Label | {{red:value}}, a --- line, a big figure like {{green:+19GB}} (a few words at most, never a sentence), a short caption, then :::. Keep labels and values short and put detail in prose below.\n" +
             "Other chats: chat_list, chat_read.\n" +
             "State only what a tool just showed; if it contradicts earlier claims, correct them.\n" +
             "For anything current (news, prices, versions, who holds a role, dates) search first, open the source, and use its date; never answer it from memory.\n" +

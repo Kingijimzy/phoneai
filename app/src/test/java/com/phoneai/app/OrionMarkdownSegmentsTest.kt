@@ -30,6 +30,13 @@ class OrionMarkdownSegmentsTest {
 }
 
 class OrionStatSegmentTest {
+    @Test fun aBoxWithoutDividerStillBecomesRowsNotAGiantHeadline() {
+        val stat = OrionMarkdownSegments.split(":::stat\nLength of continuous play | 78 min 51 s, single process, no restart\nfence failed stalls | 0\ncaption: 19:59 to 21:18\n:::")[0] as OrionMarkdownSegments.Seg.Stat
+        assertEquals(2, stat.rows.size)
+        assertEquals("", stat.big)
+        assertEquals("19:59 to 21:18", stat.caption)
+    }
+
     @Test fun statBlockBecomesOneBoxedSegment() {
         val segs = OrionMarkdownSegments.split(":::stat\nBefore | {{red:19GB occupied}}\nAfter | {{green:19GB recovered}}\n---\n{{green:+19GB}}\nRecovered storage.\n:::\n\nDone.")
         val stat = segs[0] as OrionMarkdownSegments.Seg.Stat

@@ -97,21 +97,29 @@ internal fun OrionTableView(table: OrionMarkdownSegments.Seg.Table) {
     }
 }
 
-/** The boxed stat: rows of label and coloured value, a hairline, then one large figure and its caption. */
+/** The boxed stat: an optional short headline figure, then one tidy line per label and value; long pairs stack. */
 @Composable
 internal fun OrionStatBox(stat: OrionMarkdownSegments.Seg.Stat) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).border(1.dp, OrionUiPalette.border, RoundedCornerShape(18.dp)).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(OrionUiPalette.panel)
+            .border(1.dp, OrionUiPalette.border, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
-        stat.rows.forEach { (label, value) ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text(remember(label) { formatOrionMarkdown(label) }, color = OrionUiPalette.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text(remember(value) { formatOrionMarkdown(value) }, color = OrionUiPalette.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        if (stat.big.isNotBlank()) Text(remember(stat.big) { formatOrionMarkdown(stat.big) }, color = OrionUiPalette.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, lineHeight = 32.sp)
+        if (stat.caption.isNotBlank()) Text(remember(stat.caption) { formatOrionMarkdown(stat.caption) }, color = OrionUiPalette.muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 2.dp))
+        stat.rows.forEachIndexed { index, (label, value) ->
+            val divided = index > 0 || stat.big.isNotBlank() || stat.caption.isNotBlank()
+            if (divided) Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(OrionUiPalette.border))
+            val shownLabel = remember(label) { formatOrionMarkdown(label) }
+            val shownValue = remember(value) { formatOrionMarkdown(value) }
+            if (shownLabel.length + shownValue.length <= 36) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(shownLabel, color = OrionUiPalette.muted, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(end = 10.dp))
+                    Text(shownValue, color = OrionUiPalette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                Text(shownLabel, color = OrionUiPalette.muted, fontSize = 12.sp)
+                Text(shownValue, color = OrionUiPalette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, modifier = Modifier.padding(top = 2.dp))
             }
         }
-        if (stat.rows.isNotEmpty() && stat.big.isNotBlank()) Box(Modifier.fillMaxWidth().height(1.dp).background(OrionUiPalette.border))
-        if (stat.big.isNotBlank()) Text(remember(stat.big) { formatOrionMarkdown(stat.big) }, color = OrionUiPalette.text, fontSize = 38.sp, fontWeight = FontWeight.Bold, lineHeight = 44.sp)
-        if (stat.caption.isNotBlank()) Text(remember(stat.caption) { formatOrionMarkdown(stat.caption) }, color = OrionUiPalette.muted, fontSize = 13.sp)
     }
 }

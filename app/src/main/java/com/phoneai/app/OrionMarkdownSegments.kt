@@ -23,6 +23,27 @@ internal object OrionMarkdownSegments {
     }
     private fun looksLikeRow(line: String) = line.count { it == '|' } >= 2
 
+    private const val MAX_BIG = 32
+
+    private fun visibleLength(text: String) = text.replace(Regex("""\{\{\w+:|\}\}|\*\*"""), "").length
+
+    /**
+     * Any "label | value" line is a row wherever it sits, so a box written without the divider still comes out organised.
+     * The large figure is only ever a short line; anything longer is ordinary caption text, never a giant headline.
+     */
+    private fun stat(raw: List<String>): Seg.Stat {
+        val rows = ArrayList<Pair<String, String>>()
+        val other = ArrayList<String>()
+        raw.map { it.trim() }.filter { it.isNotEmpty() && !it.matches(Regex("""^[|:\- ]+$""")) }.forEach { line ->
+            if (line.contains('|')) {
+                val inner = line.removePrefix("|").removeSuffix("|")
+                rows += inner.substringBefore('|').trim() to inner.substringAfter('|', "").trim()
+            } else other += line.replace(Regex("(?i)^caption:\\s*"), "")
+        }
+        val big = other.firstOrNull()?.takeIf { visibleLength(it) <= MAX_BIG }.orEmpty()
+        return Seg.Stat(rows, big, (if (big.isEmpty()) other else other.drop(1)).joinToString(" "))
+    }
+
     fun split(source: String): List<Seg> {
         val lines = source.replace("\r\n", "\n").replace('\r', '\n').split('\n')
         val out = ArrayList<Seg>()
@@ -42,15 +63,7 @@ internal object OrionMarkdownSegments {
                 val end = (i + 1 until lines.size).firstOrNull { lines[it].trim() == ":::" }
                 if (end != null) {
                     flush()
-                    val body = lines.subList(i + 1, end).map { it.trim() }.filter { it.isNotEmpty() }
-                    val divider = body.indexOf("---")
-                    val rowLines = if (divider >= 0) body.subList(0, divider) else emptyList()
-                    val rest = if (divider >= 0) body.subList(divider + 1, body.size) else body
-                    out += Seg.Stat(
-                        rows = rowLines.map { it.substringBefore('|').trim() to it.substringAfter('|', "").trim() },
-                        big = rest.firstOrNull().orEmpty(),
-                        caption = rest.drop(1).joinToString(" ")
-                    )
+                    out += stat(lines.subList(i + 1, end))
                     i = end + 1
                     continue
                 }
