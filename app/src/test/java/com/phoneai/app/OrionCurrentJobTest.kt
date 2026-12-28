@@ -34,4 +34,19 @@ class OrionCurrentJobTest {
         val t = OrionCurrentJob.format(r, "", 60_000L)
         assertTrue(t.contains("Fix freeze")); assertTrue(t.contains("FAILED")); assertTrue(t.contains("stage \"patch\"")); assertTrue(t.length <= 1100)
     }
+
+    @Test fun proofIsKeptAndGoesStaleWhenFilesChangeAfterIt() {
+        fun st(i: Long, tool: String, title: String, out: String) = OrionRunLog.Step(i, tool, title, "", null, i, i + 1, OrionRunLog.Status.DONE, out)
+        val steps = listOf(
+            st(1, "shell", "Run unit tests", "12 passed in 3s"),
+            st(2, "shell", "Gradle build", "BUILD FAILED in 40s"),
+            st(3, "write_file", "Write patch", "ok")
+        )
+        val p = OrionCurrentJob.proofs(steps)
+        assertEquals(2, p.size)
+        assertTrue(p[0].contains("passed") && p[0].contains("files changed since"))
+        assertTrue(p[1].contains("FAILED"))
+        val rec = OrionCurrentJob.Record("job", "stopped", "s", "", true, "", 0L)
+        assertTrue(OrionCurrentJob.format(rec, "", 1000L, p).contains("Proof already collected"))
+    }
 }

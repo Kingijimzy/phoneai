@@ -49,7 +49,36 @@ internal object OrionCurrentJob {
     fun resumable(r: Record?, specStageLeft: Boolean, now: Long): Boolean =
         r != null && r.status != "closed" && now - r.updatedAt < OPEN_MS && (r.status != "ended" || !r.lastOk || specStageLeft)
 
-    fun format(r: Record, spine: String, now: Long): String {
+    private val PASS = Regex("(?i)BUILD SUCCESSFUL|\\b\\d+ (?:tests? )?passed|\\ball tests passed\\b|\\b0 failed|\\bOK \\(\\d+ tests?\\)|HTTP/[\\d.]+ 200|exit[=: ]+0\\b|\\binstalled\\b|\\bsuccess\\b")
+    private val FAIL = Regex("(?i)BUILD FAILED|\\bFAILED\\b|\\bfailures?: [1-9]|exit[=: ]+[1-9]|\\bTraceback\\b|\\bno such file")
+    private val CHECKISH = Regex("(?i)test|build|gradle|assemble|curl|verify|check|lint|compile|install|run")
+    private fun writes(s: OrionRunLog.Step) = s.tool.contains("write") || s.tool.contains("edit") || s.tool.contains("patch")
+
+    /**
+     * Pure: the proof he has already collected in this job, kept as he works so confirming later is a look-up, not a re-run.
+     * A proof goes stale when a file was written after it.
+     */
+    fun proofs(steps: List<OrionRunLog.Step>): List<String> {
+        val out = ArrayList<String>()
+        steps.forEachIndexed { i, s ->
+            if (s.status == OrionRunLog.Status.RUNNING || writes(s)) return@forEachIndexed
+            val text = s.output
+            val failText = text.replace(Regex("(?i)\\b0 failed"), "")
+            val looksLikeCheck = CHECKISH.containsMatchIn(s.title + " " + s.detail + " " + s.tool)
+            val verdict = when {
+                FAIL.containsMatchIn(failText) || s.status == OrionRunLog.Status.FAILED -> "FAILED"
+                PASS.containsMatchIn(text) -> "passed"
+                else -> return@forEachIndexed
+            }
+            if (!looksLikeCheck && verdict != "passed") return@forEachIndexed
+            val stale = steps.drop(i + 1).any { writes(it) }
+            val hit = (FAIL.find(failText) ?: PASS.find(text))?.value.orEmpty()
+            out += s.title.take(60) + ": " + verdict + (if (hit.isNotBlank()) " (" + hit.take(40) + ")" else "") + (if (stale) " - files changed since, re-check only this" else "")
+        }
+        return out.takeLast(6)
+    }
+
+    fun format(r: Record, spine: String, now: Long, proofs: List<String> = emptyList()): String {
         val ago = ((now - r.updatedAt) / 60_000L).coerceAtLeast(0)
         val whenText = if (ago < 90) "$ago min ago" else "${ago / 60} h ago"
         return buildString {
@@ -61,7 +90,9 @@ internal object OrionCurrentJob {
             append('\n')
             if (r.next.isNotBlank()) append("- Next: ").append(r.next).append('\n')
             if (spine.isNotBlank()) append(spine.trim().take(500)).append('\n')
-        }.trim().take(1100)
+            if (proofs.isNotEmpty()) append("- Proof already collected (reuse it when confirming; re-check only what changed after it):\n").append(proofs.joinToString("\n") { "  * $it" }).append('\n')
+            append("- Defaults, your judgement still decides: build the whole thing, then test once at the end instead of patching and re-testing after every edit; when two ways work, pick one and go.")
+        }.trim().take(1500)
     }
 
     private fun load(c: Context): Record? = runCatching {
@@ -90,7 +121,9 @@ internal object OrionCurrentJob {
     fun block(c: Context, now: Long = System.currentTimeMillis()): String {
         val r = load(c) ?: return ""
         if (r.status == "closed" || now - r.updatedAt >= OPEN_MS) return ""
-        return format(r, runCatching { OrionProjectSpine.promptBlock(c) }.getOrDefault(""), now)
+        val live = OrionRunLog.currentRun()
+        val steps = live.ifEmpty { runCatching { OrionActivityHistory.load(live).firstOrNull()?.steps.orEmpty() }.getOrDefault(emptyList()) }
+        return format(r, runCatching { OrionProjectSpine.promptBlock(c) }.getOrDefault(""), now, proofs(steps))
     }
 
     fun resumeCard(c: Context, now: Long = System.currentTimeMillis()): Record? =
