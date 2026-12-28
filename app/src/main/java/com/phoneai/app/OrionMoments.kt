@@ -39,7 +39,7 @@ internal object OrionMoments {
 
     /** Pure: at most one moment worth bringing up now, or null. */
     fun pick(list: List<Moment>, message: String, now: Long): Moment? {
-        val rested = list.filter { now - it.at >= DAY && now - it.recalledAt >= REST }
+        val rested = list.filter { now - it.at >= DAY && (it.recalledAt == 0L || now - it.recalledAt >= REST) }
         val said = words(message)
         val touched = rested.map { it to words(it.text).intersect(said).size }.filter { it.second >= 2 }.maxByOrNull { it.second }?.first
         return touched ?: rested.lastOrNull { val age = (now - it.at) / DAY; age == 7L || age == 30L }
