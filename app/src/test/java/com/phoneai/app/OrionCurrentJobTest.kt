@@ -57,4 +57,18 @@ class OrionCurrentJobTest {
         assertEquals(job.objective, after.objective)
         assertNull(OrionCurrentJob.after(null, "What have report so far ?", st, false, null, null, 3L))
     }
+
+    @Test fun conclusionsAreKeptAndPlansAreNot() {
+        assertNull(OrionCurrentJob.asFinding("Now checking how the app reads LARECOMP_NATIVE_LIB_DIR before I patch code."))
+        val f = OrionCurrentJob.asFinding("Found the bug in the binary. The timeline thread waits on a fence with an infinite timeout and dies on any non-zero return. Checking the APK structure so I can patch.")
+        assertNotNull(f); assertTrue(f!!.contains("timeline thread"))
+    }
+
+    @Test fun theSameConclusionSaidAgainReplacesTheOldOne() {
+        var l = OrionCurrentJob.withFinding(emptyList(), "The timeline thread dies on a spurious fence timeout return of 2", 1L)
+        l = OrionCurrentJob.withFinding(l, "Found: the timeline thread dies on a spurious fence timeout (return 2)", 2L)
+        assertEquals(1, l.size); assertEquals(2L, l[0].at)
+        l = OrionCurrentJob.withFinding(l, "Extracted lib matches the installed APK exactly byte for byte", 3L)
+        assertEquals(2, l.size)
+    }
 }

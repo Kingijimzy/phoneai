@@ -1616,6 +1616,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             while (turn.toolCalls.isNotEmpty() && !stopped && toolRounds < minOf(OrionNativeToolDispatcher.maxRoundsPerCommand, dispositionCap, mindCap) && !OrionMindState.runStrained(toolRounds)) {
                 toolRounds++
                 OrionMindState.onRound(toolRounds)
+                runCatching { OrionCurrentJob.noteFinding(svc, turn.text) }
                 if (toolRounds % 6 == 0) runCatching {
                     // Every few rounds he tells you, from what actually ran, where he is: you should never have to guess what he is doing.
                     OrionMindState.digest(OrionObjectiveLedger.load(svc).objective, toolRounds).takeIf { it.isNotBlank() }?.let { ui.note(it) }
@@ -1651,6 +1652,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     val clock = java.text.SimpleDateFormat("EEE d MMM yyyy HH:mm", java.util.Locale.US).format(java.util.Date())
                     messages.put(msg("user", "[clock] It is now $clock (${java.util.TimeZone.getDefault().id}); this task has been running ${progress.elapsedMs() / 60_000} min. Use this real time, not an assumed date, for anything about today, yesterday or how long ago."))
                 }
+                if (toolRounds % 4 == 0) runCatching { OrionCurrentJob.findingsNote(svc)?.let { messages.put(msg("user", it)) } }
                 if (toolRounds - lastActionNudge >= 6) runCatching {
                     OrionActionBias.nudge(OrionRunLog.currentRun(), System.currentTimeMillis())?.let { messages.put(msg("user", it)); lastActionNudge = toolRounds }
                 }

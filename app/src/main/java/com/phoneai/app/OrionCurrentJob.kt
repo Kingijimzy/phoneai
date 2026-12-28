@@ -88,7 +88,7 @@ internal object OrionCurrentJob {
         return out.takeLast(6)
     }
 
-    fun format(r: Record, spine: String, now: Long, proofs: List<String> = emptyList()): String {
+    fun format(r: Record, spine: String, now: Long, proofs: List<String> = emptyList(), findings: List<String> = emptyList()): String {
         val ago = ((now - r.updatedAt) / 60_000L).coerceAtLeast(0)
         val whenText = if (ago < 90) "$ago min ago" else "${ago / 60} h ago"
         return buildString {
@@ -100,9 +100,60 @@ internal object OrionCurrentJob {
             append('\n')
             if (r.next.isNotBlank()) append("- Next: ").append(r.next).append('\n')
             if (spine.isNotBlank()) append(spine.trim().take(500)).append('\n')
+            if (findings.isNotEmpty()) append("- Already worked out (settled; build on it, do not investigate it again):\n").append(findings.joinToString("\n") { "  * $it" }).append('\n')
             if (proofs.isNotEmpty()) append("- Proof already collected (reuse it when confirming; re-check only what changed after it):\n").append(proofs.joinToString("\n") { "  * $it" }).append('\n')
             append("- Defaults, your judgement still decides: build the whole thing, then test once at the end instead of patching and re-testing after every edit; when two ways work, pick one and go.")
-        }.trim().take(1500)
+        }.trim().take(2100)
+    }
+
+    // ---- findings: what he has already worked out, so folded context never makes him find it again ----
+    data class Finding(val text: String, val at: Long)
+
+    private val FINDING = Regex("(?i)\\b(found|confirmed|root cause|the (bug|cause|problem|issue|fix) is|pinned|matches|turns out|so the|this means)\\b")
+
+    /** Pure: a narration line that states a conclusion, not a plan ("Now checking…"). */
+    fun asFinding(text: String): String? {
+        val t = text.trim().replace(Regex("\\s+"), " ")
+        if (t.length < 40) return null
+        val sentence = t.split(Regex("(?<=[.!])\\s+")).filter { FINDING.containsMatchIn(it) && !it.startsWith("Now ", true) }.take(2).joinToString(" ")
+        return sentence.takeIf { it.length >= 30 }?.take(240)
+    }
+
+    private fun words(s: String) = Regex("[a-z0-9_]{4,}").findAll(s.lowercase()).map { it.value }.toSet()
+
+    /** Pure: add one, replacing a near-duplicate (the same conclusion said again), keep the newest six. */
+    fun withFinding(list: List<Finding>, text: String, now: Long): List<Finding> {
+        val w = words(text)
+        val kept = list.filterNot { old ->
+            val o = words(old.text)
+            val inter = w.intersect(o).size
+            val union = w.union(o).size
+            union > 0 && inter.toDouble() / union >= 0.5
+        }
+        return (kept + Finding(text, now)).takeLast(6)
+    }
+
+    private fun loadFindings(c: Context): List<Finding> = runCatching {
+        val a = org.json.JSONArray(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("findings", "[]"))
+        (0 until a.length()).map { Finding(a.getJSONObject(it).getString("t"), a.getJSONObject(it).getLong("at")) }
+    }.getOrDefault(emptyList())
+
+    private fun saveFindings(c: Context, list: List<Finding>) {
+        val a = org.json.JSONArray(); list.forEach { a.put(JSONObject().put("t", it.text).put("at", it.at)) }
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("findings", a.toString()).apply()
+    }
+
+    /** Called with each mid-job narration; keeps it only if it states a conclusion. */
+    @Synchronized fun noteFinding(c: Context, narration: String, now: Long = System.currentTimeMillis()) {
+        val f = asFinding(narration) ?: return
+        saveFindings(c, withFinding(loadFindings(c), f, now))
+    }
+
+    /** Re-stated inside a long run every few rounds, because the system prompt is built once per turn and folded context drops his own narration. */
+    fun findingsNote(c: Context, now: Long = System.currentTimeMillis()): String? {
+        val f = loadFindings(c).filter { now - it.at < OPEN_MS }
+        if (f.size < 2) return null
+        return "[settled] You already worked this out in this job; build on it and do not investigate it again:\n" + f.joinToString("\n") { "- " + it.text }
     }
 
     private fun load(c: Context): Record? = runCatching {
@@ -125,7 +176,11 @@ internal object OrionCurrentJob {
         val prev = load(c)
         val r = after(prev, input, steps, stopped, unfinished, nextStage, System.currentTimeMillis()) ?: return
         save(c, r)
-        if (r.objective != prev?.objective) runCatching { OrionMissionLock.setActive(c, r.objective) }
+        if (r.objective != prev?.objective) {
+            runCatching { OrionMissionLock.setActive(c, r.objective) }
+            // A different job starts with a clean findings list; what was worked out during this turn stays.
+            runCatching { synchronized(this) { saveFindings(c, loadFindings(c).filter { it.at >= turnStart }) } }
+        }
     }
 
     fun block(c: Context, now: Long = System.currentTimeMillis()): String {
@@ -133,7 +188,7 @@ internal object OrionCurrentJob {
         if (r.status == "closed" || now - r.updatedAt >= OPEN_MS) return ""
         val live = OrionRunLog.currentRun()
         val steps = live.ifEmpty { runCatching { OrionActivityHistory.load(live).firstOrNull()?.steps.orEmpty() }.getOrDefault(emptyList()) }
-        return format(r, runCatching { OrionProjectSpine.promptBlock(c) }.getOrDefault(""), now, proofs(steps))
+        return format(r, runCatching { OrionProjectSpine.promptBlock(c) }.getOrDefault(""), now, proofs(steps), loadFindings(c).filter { now - it.at < OPEN_MS }.map { it.text })
     }
 
     fun resumeCard(c: Context, now: Long = System.currentTimeMillis()): Record? =
