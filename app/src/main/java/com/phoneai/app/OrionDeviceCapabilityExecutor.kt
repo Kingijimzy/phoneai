@@ -79,7 +79,7 @@ internal object OrionDeviceCapabilityExecutor {
             )
         }
         "wait_for" -> tools.waitFor(args.optString("text"), args.optDouble("seconds", 8.0))
-        "tap" -> expectedPackageError(args, service) ?: withCoordinates(args, "x", "y") { x, y -> service.tap(x, y) }
+        "tap" -> expectedPackageError(args, service) ?: withCoordinates(args, "x", "y") { x, y -> OrionTapSnap.tap(service, x, y) }
         "long_press" -> expectedPackageError(args, service) ?: withCoordinates(args, "x", "y") { x, y -> service.longPress(x, y) }
         "swipe" -> {
             val mismatch = expectedPackageError(args, service)
