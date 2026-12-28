@@ -791,7 +791,7 @@ internal fun OrionComposeChatScreen(
             ) { Icon(Icons.Rounded.ArrowBack, null, tint = ChatCopy, modifier = Modifier.size(19.dp)) }
             Spacer(Modifier.width(6.dp))
             Column(Modifier.weight(1f)) {
-                Text("Orion", color = ChatCopy, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(chatTitle.ifBlank { "Orion" }, color = ChatCopy, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(OrionNodes.headline(linked), color = ChatMuted, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(
