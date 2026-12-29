@@ -34,14 +34,16 @@ internal object OrionMarkdownSegments {
     private fun stat(raw: List<String>): Seg.Stat {
         val rows = ArrayList<Pair<String, String>>()
         val other = ArrayList<String>()
+        val captions = ArrayList<String>()
         raw.map { it.trim() }.filter { it.isNotEmpty() && !it.matches(Regex("""^[|:\- ]+$""")) }.forEach { line ->
             if (line.contains('|')) {
                 val inner = line.removePrefix("|").removeSuffix("|")
                 rows += inner.substringBefore('|').trim() to inner.substringAfter('|', "").trim()
-            } else other += line.replace(Regex("(?i)^caption:\\s*"), "")
+            } else if (line.startsWith("caption:", ignoreCase = true)) captions += line.substring(8).trim()
+            else other += line
         }
         val big = other.firstOrNull()?.takeIf { visibleLength(it) <= MAX_BIG }.orEmpty()
-        return Seg.Stat(rows, big, (if (big.isEmpty()) other else other.drop(1)).joinToString(" "))
+        return Seg.Stat(rows, big, ((if (big.isEmpty()) other else other.drop(1)) + captions).joinToString(" "))
     }
 
     fun split(source: String): List<Seg> {
