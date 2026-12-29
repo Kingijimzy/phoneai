@@ -1078,7 +1078,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
         val fullPrime = OrionPrimeDirective.contextBlock()
         val lean = OrionLean.enabled(svc)
         val identity = OrionPromptComposer.identity(
-            prime = if (lean) OrionLean.PRIME + "\n" + OrionLean.VOICE + "\n\n" + OrionApprovalMatrix.promptBlock() else fullPrime,
+            prime = if (lean) OrionLean.PRIME + "\n" + OrionLean.VOICE + "\n\n" + OrionLean.BUILDING + "\n\n" + OrionApprovalMatrix.promptBlock() else fullPrime,
             core = if (lean) "" else OrionPersona.CORE,
             character = if (lean) OrionLean.character(svc, OrionMindStore.character(svc)) else OrionMindStore.character(svc),
             ownerRules = OrionMindStore.rulesBlock(svc),
@@ -1617,6 +1617,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             val mindCap = Int.MAX_VALUE // the strain stop is decided per round, from this run's own results (runStrained)
             OrionMindState.onRunStart(minOf(OrionNativeToolDispatcher.maxRoundsPerCommand, dispositionCap, mindCap))
             var lastActionNudge = -10
+            var planNudged = false
             while (turn.toolCalls.isNotEmpty() && !stopped && toolRounds < minOf(OrionNativeToolDispatcher.maxRoundsPerCommand, dispositionCap, mindCap) && !OrionMindState.runStrained(toolRounds)) {
                 toolRounds++
                 OrionMindState.onRound(toolRounds)
@@ -1657,6 +1658,10 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                     messages.put(msg("user", "[clock] It is now $clock (${java.util.TimeZone.getDefault().id}); this task has been running ${progress.elapsedMs() / 60_000} min. Use this real time, not an assumed date, for anything about today, yesterday or how long ago."))
                 }
                 if (toolRounds % 4 == 0) runCatching { OrionCurrentJob.findingsNote(svc)?.let { messages.put(msg("user", it)) } }
+                if (!planNudged) runCatching {
+                    OrionProjectSpine.missingPlanNudge(OrionRunLog.currentRun(), OrionProjectSpine.promptBlock(svc).isNotBlank())
+                        ?.let { messages.put(msg("user", it)); planNudged = true }
+                }
                 if (toolRounds - lastActionNudge >= 6) runCatching {
                     OrionActionBias.nudge(OrionRunLog.currentRun(), System.currentTimeMillis())?.let { messages.put(msg("user", it)); lastActionNudge = toolRounds }
                 }

@@ -860,6 +860,7 @@ internal fun OrionComposeChatScreen(
         } else {
             OrionPresenceStrip(line = pillText, busy = busy, onOpenWorld = { showWorld = true }, mode = effectiveOrbMode)
             OrionLiveMetricsBar()
+            OrionProjectBar(busy, lines.size)
             val jobCtx = androidx.compose.ui.platform.LocalContext.current
             var jobCard by remember { mutableStateOf<OrionCurrentJob.Record?>(null) }
             LaunchedEffect(busy, lines.size) {

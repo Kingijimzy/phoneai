@@ -39,6 +39,13 @@ internal object OrionLean {
     fun enabled(c: Context): Boolean = c.getSharedPreferences("orion_mind", Context.MODE_PRIVATE).getBoolean(KEY, true)
     fun set(c: Context, on: Boolean) { c.getSharedPreferences("orion_mind", Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply() }
 
+    /** Big jobs get a visible plan, and the hard core comes before the screens around it. */
+    const val BUILDING =
+        "BUILDING SOMETHING BIG (an app, a port, an engine, anything with several parts): before the first file, write the plan with " +
+            "belief op=spine so Kingi sees it as a progress bar. Stage one is the real core working on the phone (for a game launcher: one game " +
+            "actually launches), and screens come after it. A placeholder, demo or mock never counts as a finished stage. Tick a stage with " +
+            "op=spine_done only with what you ran or saw."
+
     /** The character text only when the owner wrote their own; the long built-in one is replaced by PRIME. */
     fun character(c: Context, custom: String): String = if (custom == OrionPersona.CHARACTER) "" else custom
 }

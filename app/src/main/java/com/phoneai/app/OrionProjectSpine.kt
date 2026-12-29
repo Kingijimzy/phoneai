@@ -91,6 +91,28 @@ internal object OrionProjectSpine {
         p.edit().putString("history", keep.toString()).commit()
     }
 
+    private const val SHOW_OPEN_MS = 7L * 24 * 3_600_000L
+    private const val SHOW_DONE_MS = 6L * 3_600_000L
+    private const val BUILD_STEPS = 5
+    private val BUILD_TOOL = Regex("(?i)write|patch|edit|build|compile|create_file|dev_python")
+
+    fun key(s: Spine): String = s.title + "|" + s.stages.joinToString(",") { it.name }
+
+    /** Pure: whether the chat shows the bar. An open project stays a week, a finished one a few hours, a dismissed one until its plan changes. */
+    fun visible(s: Spine, now: Long, hidden: String): Boolean =
+        s.stages.isNotEmpty() && hidden != key(s) && now - s.at <= if (s.stages.all { it.done }) SHOW_DONE_MS else SHOW_OPEN_MS
+
+    fun forChat(c: Context, now: Long = System.currentTimeMillis()): Spine? =
+        load(c)?.takeIf { visible(it, now, c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("hidden", "").orEmpty()) }
+
+    fun hide(c: Context, s: Spine) { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("hidden", key(s)).apply() }
+
+    /** Pure: he is building something with several files and has written no plan, so there is nothing for Kingi to follow. */
+    fun missingPlanNudge(steps: List<OrionRunLog.Step>, hasPlan: Boolean): String? =
+        if (hasPlan || steps.count { BUILD_TOOL.containsMatchIn(it.tool) } < BUILD_STEPS) null
+        else "[plan] This is a build and Kingi cannot see where it stands. Write it now with belief op=spine (title, folder, stages one per line), " +
+            "the first unfinished stage being the real core working on the phone, then tick each finished stage with op=spine_done and its check."
+
     fun promptBlock(c: Context, now: Long = System.currentTimeMillis()): String {
         val s = load(c) ?: return ""
         return if (now - s.at > STALE_MS || s.stages.all { it.done }) "" else render(s)
