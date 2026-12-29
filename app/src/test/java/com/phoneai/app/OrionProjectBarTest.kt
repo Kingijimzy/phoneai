@@ -26,7 +26,7 @@ class OrionProjectBarTest {
     }
 
     @Test fun aLongBuildWithoutAPlanIsAskedForOne() {
-        val writes = (1..5).map { OrionRunLog.Step(it.toLong(), "dev_write", "", "", OrionRunLog.Status.DONE, 0L, 1L) }
+        val writes = (1..5).map { OrionRunLog.Step(it.toLong(), "dev_write", "", "", null, 0L, 1L, OrionRunLog.Status.DONE) }
         assertNotNull(OrionProjectSpine.missingPlanNudge(writes, false))
         assertNull(OrionProjectSpine.missingPlanNudge(writes, true))
         assertNull(OrionProjectSpine.missingPlanNudge(writes.take(4), false))
