@@ -1,5 +1,8 @@
 package com.phoneai.app
 
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
@@ -48,23 +51,36 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** The terminal mark used wherever Orion is working: its colour says what kind of work, the cursor blinks while it runs. */
+/** The one terminal mark: while Orion works, colour spins round it and the cursor blinks; at rest it takes the colour of the work. */
 @Composable
 internal fun OrionTerminalTile(tint: Color, active: Boolean, modifier: Modifier = Modifier) {
     val color by animateColorAsState(tint, tween(400), label = "tile-tint")
-    val blink = if (active) {
-        val v by rememberInfiniteTransition(label = "cursor").animateFloat(0f, 1f, infiniteRepeatable(tween(620), RepeatMode.Reverse), label = "cursor-alpha")
-        v
-    } else 1f
-    Row(
-        modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(color.copy(alpha = .14f))
-            .border(0.7.dp, color.copy(alpha = if (active) .55f else .22f), RoundedCornerShape(9.dp)),
-        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(">", color = color, fontSize = 13.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
-        Text("_", color = color.copy(alpha = if (blink > .5f) 1f else .15f), fontSize = 13.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+    var turn = 0f
+    var blink = 1f
+    if (active) {
+        val motion = rememberInfiniteTransition(label = "tile")
+        val angle by motion.animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart), label = "spin")
+        val cursor by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(620), RepeatMode.Reverse), label = "cursor-alpha")
+        turn = angle
+        blink = cursor
+    }
+    val shape = RoundedCornerShape(9.dp)
+    Box(modifier.size(30.dp).clip(shape).background(color.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
+        if (active) {
+            // The colour wheel turns under a dark centre, so only a ring of it shows.
+            Box(Modifier.matchParentSize().drawBehind {
+                rotate(turn) { drawCircle(Brush.sweepGradient(SPIN), radius = size.maxDimension) }
+            })
+            Box(Modifier.matchParentSize().padding(2.dp).clip(RoundedCornerShape(7.dp)).background(OrionUiPalette.background))
+        } else Box(Modifier.matchParentSize().border(0.7.dp, color.copy(alpha = .22f), shape))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(">", color = color, fontSize = 13.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+            Text("_", color = color.copy(alpha = if (blink > .5f) 1f else .15f), fontSize = 13.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+        }
     }
 }
+
+private val SPIN = listOf(Color(0xFF6FD6E8), Color(0xFF7FB2FF), Color(0xFFB69CFF), Color(0xFFFF8F7A), Color(0xFFFFB454), Color(0xFF8CE6A0), Color(0xFF6FD6E8))
 
 internal object OrionTrailText {
     fun header(total: Int, done: Int, running: Int): String {
@@ -80,7 +96,7 @@ internal object OrionTrailText {
 
 /** The run as a folding list: a heading with the count, a guide line, one line per command and a dot for how it went. */
 @Composable
-internal fun OrionRunTrail(steps: List<OrionRunLog.Step>, busy: Boolean, onOpen: () -> Unit) {
+internal fun OrionRunTrail(steps: List<OrionRunLog.Step>, busy: Boolean, phrase: String, phraseTint: Color, elapsed: Long, onOpen: () -> Unit) {
     if (steps.isEmpty()) return
     var chosen by remember(steps.first().id) { mutableStateOf<Boolean?>(null) }
     val open = chosen ?: busy
@@ -93,8 +109,12 @@ internal fun OrionRunTrail(steps: List<OrionRunLog.Step>, busy: Boolean, onOpen:
             Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).clickable { chosen = !open },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            OrionTerminalTile(tint, running > 0)
-            Text(OrionTrailText.header(steps.size, steps.size - running, running), color = OrionUiPalette.secondaryText, fontSize = 14.sp)
+            OrionTerminalTile(tint, busy || running > 0)
+            val count = OrionTrailText.header(steps.size, steps.size - running, running)
+            if (busy) Column {
+                OrionThinkingText(phrase, phraseTint, icon = false)
+                Text("$count · ${OrionTrailText.used(elapsed)}", color = OrionUiPalette.muted, fontSize = 11.sp, maxLines = 1)
+            } else Text(count, color = OrionUiPalette.secondaryText, fontSize = 14.sp)
             Icon(Icons.Rounded.ExpandMore, if (open) "Hide commands" else "Show commands", tint = OrionUiPalette.muted, modifier = Modifier.size(18.dp).rotate(turn))
         }
         AnimatedVisibility(open, enter = expandVertically(tween(240)) + fadeIn(tween(240)), exit = shrinkVertically(tween(180)) + fadeOut(tween(120))) {

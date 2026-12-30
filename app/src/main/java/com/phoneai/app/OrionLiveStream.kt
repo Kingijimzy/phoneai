@@ -120,7 +120,7 @@ internal fun OrionWaveBars(tint: Color, modifier: Modifier = Modifier) {
 
 /** Thinking line: moving bars, a gently bobbing shimmering phrase that slides when the stage changes. */
 @Composable
-internal fun OrionThinkingText(text: String, tint: Color, modifier: Modifier = Modifier) {
+internal fun OrionThinkingText(text: String, tint: Color, modifier: Modifier = Modifier, icon: Boolean = true) {
     val infinite = rememberInfiniteTransition(label = "shimmer")
     val sweep by infinite.animateFloat(-200f, 600f, infiniteRepeatable(tween(1700, easing = LinearEasing)), label = "x")
     val bob by infinite.animateFloat(0f, 1f, infiniteRepeatable(tween(1500, easing = LinearEasing)), label = "bob")
@@ -129,7 +129,7 @@ internal fun OrionThinkingText(text: String, tint: Color, modifier: Modifier = M
         start = Offset(sweep - 160f, 0f), end = Offset(sweep + 160f, 0f))
     val lift = kotlin.math.sin(bob * 2f * Math.PI.toFloat()) * 2.5f
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OrionTerminalTile(tint, true)
+        if (icon) OrionTerminalTile(tint, true)
         Crossfade(text, animationSpec = tween(350), label = "think") { shown ->
             Text(shown, modifier = Modifier.graphicsLayer { translationY = lift }, style = androidx.compose.ui.text.TextStyle(brush = brush, fontSize = 14.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -171,13 +171,12 @@ internal fun OrionLiveStream(status: String, mode: OrbView.Mode, modifier: Modif
     if (!busy && running == null && confidence == null && steps.isEmpty() && OrionThoughts.text.isBlank()) { OrionEnvironmentSheet(hud, false) { hud = false }; return }
     Column(modifier.fillMaxWidth().animateContentSize(tween(240)).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         OrionThoughtsPanel(busy)
-        OrionRunTrail(steps, busy) { sheet = true }
-        Row(Modifier.fillMaxWidth().clickable { hud = true }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (busy) {
-                OrionThinkingText(OrionStreamText.thinkingPhrase(reached, status), orionStageColor(reached.lastOrNull() ?: OrionEntityLoop.Stage.OBSERVE), Modifier.weight(1f, fill = false))
-                steps.firstOrNull()?.let { Text("(${OrionTrailText.used(now - it.startedAt)})", color = OrionUiPalette.muted, fontSize = 12.sp, maxLines = 1) }
-            } else confidence?.let { Text(it, color = OrionUiPalette.muted, fontSize = 10.sp) }
-        }
+        val phrase = OrionStreamText.thinkingPhrase(reached, status)
+        val phraseTint = orionStageColor(reached.lastOrNull() ?: OrionEntityLoop.Stage.OBSERVE)
+        OrionRunTrail(steps, busy, phrase, phraseTint, now - (steps.firstOrNull()?.startedAt ?: now)) { sheet = true }
+        // Before the first command there is no list yet, so the line carries the mark itself.
+        if (busy && steps.isEmpty()) Row(Modifier.fillMaxWidth().clickable { hud = true }) { OrionThinkingText(phrase, phraseTint) }
+        if (!busy) confidence?.let { Text(it, color = OrionUiPalette.muted, fontSize = 10.sp) }
     }
     if (sheet) OrionRunSheet { sheet = false }
     OrionEnvironmentSheet(hud, busy) { hud = false }
