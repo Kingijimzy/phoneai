@@ -68,7 +68,7 @@ import androidx.compose.ui.unit.sp
 private val EngineInk = Color(0xFF080808)
 private val EnginePanel = Color(0xFF151515)
 private val EngineRaised = Color(0xFF202020)
-private val EngineLine = Color(0xFF333333)
+private val EngineLine = Color(0x10FFFFFF)
 private val EngineWhite = Color(0xFFF4F5F6)
 private val EngineSilver = Color(0xFFBFC5CC)
 private val EngineMuted = Color(0xFF9A9DA1)

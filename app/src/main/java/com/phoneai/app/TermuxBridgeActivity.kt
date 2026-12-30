@@ -90,7 +90,7 @@ class TermuxBridgeActivity : Activity() {
             background = GradientDrawable().apply {
                 setColor(0xFF171717.toInt())
                 cornerRadius = dp(10).toFloat()
-                setStroke(dp(1), 0xFF3A3A3A.toInt())
+
             }
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }

@@ -121,7 +121,7 @@ class AgentChatActivity : Activity() {
         background = GradientDrawable().apply {
             setColor(Theme.PANEL2)
             cornerRadius = dp(Console.CORNER_DP).toFloat()
-            setStroke(Console.HAIRLINE_PX, Theme.LINE)
+
         }
         setOnClickListener { click() }
         Motion.pressFeedback(this)
@@ -391,7 +391,7 @@ class AgentChatActivity : Activity() {
         background = GradientDrawable().apply {
             cornerRadius = dp(Console.CORNER_DP).toFloat()
             setStroke(Console.HAIRLINE_PX, if (accent) Theme.SILVER else Theme.LINE)
-            if (accent) setColor(Theme.SILVER) else { setColor(Theme.PANEL); setStroke(dp(1), Theme.LINE) }
+            if (accent) setColor(Theme.SILVER) else { setColor(Theme.PANEL); }
         }
         setPadding(dp(14), 0, dp(14), 0)
         setOnClickListener { click(this) }
@@ -516,7 +516,7 @@ class AgentChatActivity : Activity() {
                 background = GradientDrawable().apply {
                     setColor(Theme.PANEL)
                     cornerRadius = dp(Console.CORNER_DP).toFloat()
-                    setStroke(Console.HAIRLINE_PX, Theme.LINE)
+
                 }
                 clipToOutline = true
             }
@@ -573,7 +573,7 @@ class AgentChatActivity : Activity() {
             background = GradientDrawable().apply {
                 setColor(Theme.PANEL2)
                 cornerRadius = dp(Console.CORNER_DP).toFloat()
-                setStroke(Console.HAIRLINE_PX, Theme.LINE)
+
             }
         }
         root.addView(attachLabel, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(14), dp(4), dp(14), 0) })
@@ -661,7 +661,7 @@ class AgentChatActivity : Activity() {
         background = GradientDrawable().apply {
             setColor(Theme.PANEL2)
             cornerRadius = dp(Console.CORNER_DP).toFloat()
-            setStroke(Console.HAIRLINE_PX, Theme.LINE)
+
         }
         setPadding(dp(14), 0, dp(14), 0)
         setOnClickListener { click() }
@@ -837,7 +837,7 @@ class AgentChatActivity : Activity() {
             background = GradientDrawable().apply {
                 setColor(Theme.PANEL)
                 cornerRadius = dp(Console.CORNER_DP).toFloat()
-                setStroke(Console.HAIRLINE_PX, Theme.LINE)
+
             }
         }
         card.addView(RuleRow.heading(this, "TRADE PROPOSAL · " + Bybit.modeText(this@AgentChatActivity), Theme.SILVER, Console.MARK_TOOL))
@@ -890,7 +890,7 @@ class AgentChatActivity : Activity() {
             background = GradientDrawable().apply {
                 setColor(Theme.PANEL)
                 cornerRadius = dp(Console.CORNER_DP).toFloat()
-                setStroke(Console.HAIRLINE_PX, Theme.LINE)
+
             }
         }
         card.addView(RuleRow.heading(this, title, Theme.SILVER, Console.MARK_TOOL))

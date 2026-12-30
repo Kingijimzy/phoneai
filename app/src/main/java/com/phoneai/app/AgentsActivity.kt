@@ -19,7 +19,7 @@ class AgentsActivity : Activity() {
         GradientDrawable().apply {
             setColor(color)
             cornerRadius = dp(radius).toFloat()
-            setStroke(dp(1), Theme.LINE)
+
         }
 
     private fun label(value: String, size: Float, color: Int, bold: Boolean = false): TextView =

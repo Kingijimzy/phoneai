@@ -40,7 +40,7 @@ class McpSettingsActivity : Activity() {
     private fun panel() = GradientDrawable().apply {
         setColor(Theme.PANEL)
         cornerRadius = dp(Theme.CORNER_MEDIUM_DP).toFloat()
-        setStroke(dp(1), Theme.LINE)
+
     }
 
     private fun button(title: String, action: () -> Unit) = Button(this).apply {

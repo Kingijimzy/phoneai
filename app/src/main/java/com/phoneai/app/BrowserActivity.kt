@@ -76,7 +76,7 @@ class BrowserActivity : Activity(), PhoneAiService.MainChatListener {
         intArrayOf(fill, 0xE8131313.toInt())
     ).apply {
         cornerRadius = dp(11).toFloat()
-        setStroke(dp(1), 0x555F5F5F)
+
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -223,7 +223,7 @@ class BrowserActivity : Activity(), PhoneAiService.MainChatListener {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(9), dp(6), dp(9), dp(6))
             background = GradientDrawable().apply {
-                setColor(Theme.PANEL); cornerRadius = dp(16).toFloat(); setStroke(dp(1), Theme.LINE)
+                setColor(Theme.PANEL); cornerRadius = dp(16).toFloat();
             }
         }
         agentPanel.addView(TextView(this).apply {
@@ -292,7 +292,7 @@ class BrowserActivity : Activity(), PhoneAiService.MainChatListener {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Theme.CYAN)
-                setStroke(dp(2), Theme.LINE_STRONG)
+
             }
             elevation = dp(8).toFloat()
             contentDescription = "Orion browser tools"

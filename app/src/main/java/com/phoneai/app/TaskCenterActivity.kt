@@ -33,7 +33,7 @@ class TaskCenterActivity : Activity() {
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(12), dp(18), dp(12))
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xF2212121.toInt(), 0xF00F0F0F.toInt())).apply { cornerRadius = dp(22).toFloat(); setStroke(dp(1), 0x555F5F5F) }
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xF2212121.toInt(), 0xF00F0F0F.toInt())).apply { cornerRadius = dp(22).toFloat(); }
         }
         body.addView(label("TASKS", 10f, Theme.MUTED, true))
         body.addView(label(titleText, 21f, Theme.TEXT, true).apply { setPadding(0, dp(5), 0, 0) })
@@ -47,7 +47,7 @@ class TaskCenterActivity : Activity() {
                 background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                     intArrayOf(0xE6222222.toInt(), 0xE8131313.toInt())).apply {
                     cornerRadius = dp(13).toFloat()
-                    setStroke(dp(1), 0x445F5F5F)
+
                 }
                 isClickable = true; isFocusable = true; contentDescription = option
             }
@@ -80,7 +80,7 @@ class TaskCenterActivity : Activity() {
         intArrayOf(fill, 0xE8131313.toInt())
     ).apply {
         cornerRadius = dp(18).toFloat()
-        setStroke(dp(1), 0x445F5F5F)
+
     }
     private fun button(caption: String, primary: Boolean = false, click: () -> Unit) =
         Button(this).apply {

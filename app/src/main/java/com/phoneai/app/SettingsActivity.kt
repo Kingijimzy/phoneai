@@ -155,7 +155,7 @@ class SettingsActivity : Activity() {
         val outer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(12), dp(18), dp(12))
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xF21E1E1E.toInt(), 0xF0101010.toInt())).apply { cornerRadius = dp(18).toFloat(); setStroke(dp(1), 0x55464646) }
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xF21E1E1E.toInt(), 0xF0101010.toInt())).apply { cornerRadius = dp(18).toFloat(); }
         }
         outer.addView(text("ORION  /  SELECT", 10f, Theme.TEXT, true).apply { letterSpacing = .12f; setPadding(0, 0, 0, dp(6)) })
         outer.addView(text(title, 21f, Theme.TEXT, true))
@@ -169,7 +169,7 @@ class SettingsActivity : Activity() {
                 background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                     intArrayOf(0xEA1B1B1B.toInt(), 0xEA101010.toInt())).apply {
                     cornerRadius = dp(10).toFloat()
-                    setStroke(dp(1), 0x333A3A3A)
+
                 }
                 isClickable = true; isFocusable = true; contentDescription = label
             }
@@ -349,7 +349,7 @@ class SettingsActivity : Activity() {
             background = GradientDrawable().apply {
                 setColor(0xFF181818.toInt())
                 cornerRadius = dp(11).toFloat()
-                setStroke(dp(1), 0x55484848)
+
             }
             isClickable = true
             isFocusable = true
@@ -400,7 +400,7 @@ class SettingsActivity : Activity() {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(0xFF242424.toInt(), 0xFF141414.toInt(), 0xFF121212.toInt())).apply {
                 cornerRadius = dp(25).toFloat()
-                setStroke(dp(1), 0x66464646)
+
             }
         }
         val headerTop = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -408,7 +408,7 @@ class SettingsActivity : Activity() {
             gravity = Gravity.CENTER
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(0xFF454545.toInt(), 0xFF252525.toInt())).apply {
-                cornerRadius = dp(15).toFloat(); setStroke(dp(1), 0x666B6B6B)
+                cornerRadius = dp(15).toFloat();
             }
             addView(OrionIconView(this@SettingsActivity).apply {
                 icon = "spark"; tint = Theme.TEXT; contentDescription = null
@@ -1351,7 +1351,7 @@ class SettingsActivity : Activity() {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(0xF21E1E1E.toInt(), 0xF0101010.toInt())).apply {
                 cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), 0x55484848)
+
             }
         }
         outer.addView(text("ORION  /  AI CONNECTIONS", 10f, Theme.TEXT, true).apply {
@@ -1469,7 +1469,7 @@ class SettingsActivity : Activity() {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(0xF21E1E1E.toInt(), 0xF0101010.toInt())).apply {
                 cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), 0x55484848)
+
             }
             addView(text("ORION  /  PROVIDER SECURITY", 10f, Theme.TEXT, true).apply {
                 letterSpacing = .1f; setPadding(0, 0, 0, dp(7))

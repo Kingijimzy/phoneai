@@ -157,7 +157,7 @@ class CursorCloudAgentActivity : Activity() {
         background = GradientDrawable().apply {
             setColor(0xFF171717.toInt())
             cornerRadius = dp(12).toFloat()
-            setStroke(dp(1), 0xFF343434.toInt())
+
         }
         inputType = if (secret) {
             android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD

@@ -31,7 +31,7 @@ class SettingsFeatureActivity : Activity() {
         }
     private fun surface() = GradientDrawable().apply {
         setColor(Theme.PANEL); cornerRadius = dp(Theme.CORNER_MEDIUM_DP).toFloat()
-        setStroke(dp(1), Theme.LINE)
+
     }
     private fun card(title: String, detail: String, actionLabel: String, action: () -> Unit) {
         val block = LinearLayout(this).apply {

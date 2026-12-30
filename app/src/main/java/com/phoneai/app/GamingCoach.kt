@@ -293,7 +293,7 @@ class GamingCoachActivity : Activity() {
     private fun edit(hintText: String) = EditText(this).apply {
         hint = hintText
         setTextColor(Theme.TEXT); setHintTextColor(Theme.MUTED)
-        background = GradientDrawable().apply { setColor(0xFF171717.toInt()); cornerRadius = dp(10).toFloat(); setStroke(dp(1), 0xFF3A3A3A.toInt()) }
+        background = GradientDrawable().apply { setColor(0xFF171717.toInt()); cornerRadius = dp(10).toFloat(); }
         setPadding(dp(12), dp(10), dp(12), dp(10))
     }
     private fun fieldParams() = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) }

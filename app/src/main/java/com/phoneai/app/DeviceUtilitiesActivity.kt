@@ -58,7 +58,7 @@ class DeviceUtilitiesActivity : Activity() {
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 intArrayOf(0xFF161616.toInt(), 0xFF1D1D1D.toInt())).apply {
                 cornerRadius = dp(19).toFloat()
-                setStroke(dp(1), 0xFF484848.toInt())
+
             }
             elevation = dp(2).toFloat()
         }
