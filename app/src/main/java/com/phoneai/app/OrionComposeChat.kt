@@ -912,7 +912,8 @@ internal fun OrionComposeChatScreen(
                 // Pictures come back after you leave and return: the stored copies are shown unless this session already shows them inline.
                 val storedPictures = attachments.filter { OrionChatAttachmentPolicy.isImage(it) }.distinctBy { it.sha256.ifBlank { it.id } }
                 val unseen = OrionPicturePlacement.notInline(lines.filter { it.imageUri != null }.map { it.id }, storedPictures.map { it.createdAt })
-                val pictures = storedPictures.filterIndexed { i, _ -> unseen[i] }
+                val withShown = OrionPicturePlacement.sentWithShown(visibleLines.filter { it.kind == "me" }.map { it.id }, storedPictures.map { it.createdAt })
+                val pictures = storedPictures.filterIndexed { i, _ -> unseen[i] && withShown[i] }
                 val pictureAnchors = OrionPicturePlacement.anchors(visibleLines.map { it.id }, visibleLines.map { it.kind == "me" }, pictures.map { it.createdAt })
                 val picturesByLine = pictures.indices.groupBy({ pictureAnchors[it] }, { pictures[it] })
                 val inlineArtifactIds = lines.flatMap { line ->

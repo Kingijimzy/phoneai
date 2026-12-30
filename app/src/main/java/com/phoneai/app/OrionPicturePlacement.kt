@@ -28,6 +28,15 @@ internal object OrionPicturePlacement {
         }
     }
 
+    /**
+     * A stored picture shows only beside the message it was sent with. Without this, every picture from earlier in a long
+     * chat was pinned to whichever message was still on screen, and seemed to follow the conversation around.
+     */
+    fun sentWithShown(ownerIds: List<Long>, createdAt: List<Long>): List<Boolean> {
+        val timed = ownerIds.filter { it in EPOCH_MS_MIN..EPOCH_MS_MAX }
+        return createdAt.map { at -> timed.isEmpty() || timed.any { kotlin.math.abs(it - at) <= OLDER_THAN_TIMED_MS } }
+    }
+
     /** Stored pictures that no inline image bubble in this session already shows (same moment, within a minute). */
     fun notInline(inlineLineIds: List<Long>, createdAt: List<Long>): List<Boolean> =
         createdAt.map { at -> inlineLineIds.none { kotlin.math.abs(it - at) <= 60_000L } }
