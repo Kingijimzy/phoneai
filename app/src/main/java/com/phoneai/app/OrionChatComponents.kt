@@ -723,15 +723,12 @@ private fun ShellActivityCard(raw: String) {
     val mono = androidx.compose.ui.text.font.FontFamily.Monospace
     val outputPreview = if (expanded) output.takeLast(8000) else output.takeLast(900)
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).animateContentSize(animationSpec = OrionMotion.resize())
-            .background(OrionUiPalette.panel)
-            .border(1.dp, if (failed) OrionUiPalette.danger else OrionUiPalette.borderStrong, RoundedCornerShape(12.dp))
-            .padding(11.dp),
+        Modifier.fillMaxWidth().animateContentSize(animationSpec = OrionMotion.resize()).padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(Modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(stateColor))
-            Text(title, color = ChatCopy, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { open = !open }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OrionTerminalTile(stateColor, running)
+            Text(title, color = ChatCopy, fontSize = 14.sp)
             Spacer(Modifier.weight(1f))
             Text(stateLabel, color = stateColor, fontSize = 11.sp)
             Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = ChatMuted, modifier = Modifier.size(16.dp))
@@ -1005,27 +1002,12 @@ internal fun orionStatusLabel(status: String, mode: OrbView.Mode, busy: Boolean)
 @Composable
 fun ThinkingIndicator(status: String = "Thinking", mode: OrbView.Mode = OrbView.Mode.THINKING) {
     val phrase = remember(status) { orionWorkingPhrase(status) }
-    val transition = rememberInfiniteTransition(label = "thinking-dots")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(OrionMotion.SHIMMER_PERIOD_MS), RepeatMode.Restart),
-        label = "thinking-phase"
-    )
     Row(
         Modifier.fillMaxWidth().padding(start = 1.dp, top = 3.dp, bottom = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        if (!OrionAppearance.character) OrionOrb(Modifier.size(44.dp), busy = true, mode = mode)
-        OrionThinkingText(phrase, ChatMint)
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-            repeat(3) { index ->
-                val distance = kotlin.math.abs(((phase * 3f + index) % 3f) - 1.5f) / 1.5f
-                Box(Modifier.size(4.dp).scale(0.7f + (1f - distance) * .55f)
-                    .clip(CircleShape).background(ChatMint.copy(alpha = .35f + (1f - distance) * .65f)))
-            }
-        }
+        // The line draws the terminal mark itself, in the colour of his state.
+        OrionThinkingText(phrase, orionMoodLight(mode, true))
     }
 }
 
