@@ -255,13 +255,8 @@ class SettingsActivity : Activity() {
     private fun card(parent: LinearLayout, title: String, note: String? = null): LinearLayout {
         val c = LinearLayout(this)
         c.orientation = LinearLayout.VERTICAL
-        val g = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0xF0202020.toInt(), 0xF0141414.toInt(), 0xF0101010.toInt()))
-        g.cornerRadius = dp(20).toFloat()
-        g.setStroke(dp(1), 0x55464646)
-        c.background = g
-        c.setPadding(dp(16), dp(15), dp(16), dp(16))
-        c.elevation = dp(1).toFloat()
+        c.background = OrionBlend.section(this)
+        c.setPadding(dp(2), dp(15), dp(2), dp(16))
         Motion.enter(c, parent.childCount)
         val heading = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -269,11 +264,6 @@ class SettingsActivity : Activity() {
         }
         heading.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0xFF303030.toInt(), 0xFF141414.toInt())).apply {
-                cornerRadius = dp(9).toFloat()
-                setStroke(dp(1), 0x55484848)
-            }
             addView(OrionIconView(this@SettingsActivity).apply {
                 icon = settingsIcon(title)
                 tint = Theme.TEXT

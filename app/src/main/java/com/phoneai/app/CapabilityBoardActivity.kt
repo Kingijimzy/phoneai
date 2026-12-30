@@ -31,8 +31,8 @@ class CapabilityBoardActivity : Activity() {
         isClickable = true; setOnClickListener { action() }
     }
     private fun card() = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12))
-        background = GradientDrawable().apply { setColor(Theme.PANEL); cornerRadius = dp(14).toFloat(); setStroke(dp(1), Theme.LINE) }
+        orientation = LinearLayout.VERTICAL; setPadding(dp(2), dp(14), dp(2), dp(14))
+        background = OrionBlend.section(context)
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
     }
 

@@ -31,7 +31,7 @@ class MemoryActivity : Activity() {
     private fun text(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
         text = value; textSize = size; setTextColor(color); if (bold) typeface = Typeface.DEFAULT_BOLD
     }
-    private fun panel() = GradientDrawable().apply { setColor(Theme.PANEL); cornerRadius = dp(16).toFloat(); setStroke(dp(1), Theme.LINE) }
+    private fun panel() = OrionBlend.section(this)
     private fun button(caption: String, action: () -> Unit) = TextView(this).apply {
         text = caption; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Theme.TEXT); gravity = Gravity.CENTER
         setPadding(dp(12), dp(10), dp(12), dp(10))

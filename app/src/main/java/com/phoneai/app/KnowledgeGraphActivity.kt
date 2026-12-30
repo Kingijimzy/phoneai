@@ -29,11 +29,8 @@ class KnowledgeGraphActivity : Activity() {
         }
     private fun panel() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(14), dp(12), dp(14), dp(12))
-        background = GradientDrawable().apply {
-            setColor(Theme.PANEL); cornerRadius = dp(15).toFloat()
-            setStroke(dp(1), Theme.LINE)
-        }
+        setPadding(dp(2), dp(14), dp(2), dp(14))
+        background = OrionBlend.section(context)
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) }
     }
     private fun button(caption: String, action: () -> Unit) = TextView(this).apply {

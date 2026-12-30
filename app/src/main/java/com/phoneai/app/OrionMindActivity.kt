@@ -30,9 +30,7 @@ class OrionMindActivity : Activity() {
         setPadding(0, dp(2), 0, dp(2))
     }
 
-    private fun panel() = GradientDrawable().apply {
-        setColor(Theme.PANEL); cornerRadius = dp(Theme.CORNER_MEDIUM_DP).toFloat(); setStroke(dp(1), Theme.LINE)
-    }
+    private fun panel() = OrionBlend.section(this)
 
     private fun button(title: String, action: () -> Unit) = Button(this).apply {
         text = title; isAllCaps = false; textSize = 13f; typeface = Typeface.DEFAULT_BOLD
@@ -55,7 +53,7 @@ class OrionMindActivity : Activity() {
 
     private fun card(title: String, note: String, body: LinearLayout.() -> Unit) {
         val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; background = panel(); setPadding(dp(16), dp(14), dp(16), dp(16))
+            orientation = LinearLayout.VERTICAL; background = panel(); setPadding(dp(2), dp(16), dp(2), dp(18))
             addView(label(title, 15f, Theme.TEXT, true))
             if (note.isNotBlank()) addView(label(note, 12f, Theme.MUTED))
             body()

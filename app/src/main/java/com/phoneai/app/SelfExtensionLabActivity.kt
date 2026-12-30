@@ -1,5 +1,6 @@
 package com.phoneai.app
 
+import androidx.compose.ui.draw.drawBehind
 import android.os.Bundle
 import android.content.Intent
 import android.widget.Toast
@@ -355,8 +356,8 @@ class SelfExtensionLabActivity : ComponentActivity() {
     @Composable
     private fun PanelCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
         Column(
-            Modifier.fillMaxWidth().background(panel, RoundedCornerShape(18.dp))
-                .border(1.dp, line, RoundedCornerShape(18.dp)).padding(14.dp),
+            Modifier.fillMaxWidth().drawBehind { drawLine(line, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1.dp.toPx()) }
+                .padding(horizontal = 2.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp), content = content
         )
     }
