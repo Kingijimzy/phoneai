@@ -105,7 +105,7 @@ private fun statusTone(s: OrionRunLog.Status): Color = when (s) {
 
 @Composable
 private fun Chip(text: String, onClick: (() -> Unit)?, tint: Color = OrionUiPalette.text, icon: ImageVector? = null) {
-    Row(Modifier.clip(RoundedCornerShape(50)).background(OrionUiPalette.raised)
+    Row(Modifier.orionGlass(RoundedCornerShape(50))
         .let { if (onClick != null) it.clickable { onClick() } else it }.padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) { Icon(icon, null, tint = tint, modifier = Modifier.size(13.dp)); Spacer(Modifier.width(5.dp)) }
@@ -208,8 +208,7 @@ internal fun OrionActivityHubCard(
         sum?.status == "partial" -> OrionUiPalette.warning
         else -> Color(0xFFB8CDBD)
     }
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(OrionUiPalette.panel)
-        .border(1.dp, OrionUiPalette.border, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
+    Column(modifier.fillMaxWidth().orionGlass(RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
         Row(Modifier.fillMaxWidth().clickable { onOpenAll() }, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(tone))
             Spacer(Modifier.width(10.dp))
@@ -306,8 +305,7 @@ internal fun OrionRunSheet(
     LaunchedEffect(running) { while (running > 0) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(500) } }
     val history = remember(tab, live.size, live.count { it.status != OrionRunLog.Status.RUNNING }) { OrionActivityHistory.load(live) }
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).clip(RoundedCornerShape(18.dp)).background(OrionUiPalette.panel)
-            .border(1.dp, OrionUiPalette.border, RoundedCornerShape(18.dp)).padding(vertical = 8.dp)) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).orionGlass(RoundedCornerShape(18.dp)).padding(vertical = 8.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("NOW", "HISTORY").forEachIndexed { i, label ->
                     Text(label, color = if (tab == i) OrionUiPalette.text else OrionUiPalette.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
@@ -370,7 +368,7 @@ internal fun OrionRunSheet(
                     BasicTextField(query, { query = it }, singleLine = true, cursorBrush = SolidColor(OrionUiPalette.text),
                         textStyle = TextStyle(color = OrionUiPalette.text, fontSize = 13.sp),
                         decorationBox = { inner ->
-                            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.raised).padding(horizontal = 12.dp, vertical = 9.dp)) {
+                            Box(Modifier.fillMaxWidth().orionGlass(RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 9.dp)) {
                                 if (query.isEmpty()) Text("Search tasks, tools, files…", color = OrionUiPalette.muted, fontSize = 13.sp)
                                 inner()
                             }
@@ -393,7 +391,7 @@ internal fun OrionRunSheet(
                             if (openEntry == e.id) {
                                 e.steps.forEach { s -> StepRow(s, now, openStep == s.id) { openStep = if (openStep == s.id) null else s.id } }
                                 if (e.status != "done") Text("Resume this task", color = OrionUiPalette.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(50)).background(OrionUiPalette.raised)
+                                    modifier = Modifier.padding(top = 6.dp).orionGlass(RoundedCornerShape(50))
                                         .clickable { onResume(OrionActivityHistory.resumePrompt(e)); onDismiss() }.padding(horizontal = 14.dp, vertical = 8.dp))
                             }
                         }

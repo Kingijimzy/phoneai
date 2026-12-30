@@ -194,7 +194,7 @@ internal fun OrionTaskStrip(title: String, run: List<OrionRunLog.Step>, onOpen: 
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.raised), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(34.dp).orionGlass(RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
                 Text(OrionNodes.all.firstOrNull { it.id == run.last().node }?.glyph ?: "✦", color = OrionUiPalette.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.width(10.dp))
@@ -248,8 +248,7 @@ internal fun OrionReplyPanel(lines: List<OrionChatLine>, onOpenTranscript: () ->
         ) {
             cards.forEach { card ->
                 Box(
-                    Modifier.clip(RoundedCornerShape(12.dp)).background(OrionUiPalette.raised)
-                        .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(12.dp))
+                    Modifier.orionGlass(RoundedCornerShape(12.dp))
                         .clickable { OrionArtifactCards.open(ctx, card) }
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
@@ -269,7 +268,7 @@ internal fun OrionStatusPill(text: String, live: Boolean, onMic: () -> Unit, onE
     val breathe by rememberInfiniteTransition(label = "pill").animateFloat(.4f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "b")
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
         Row(
-            Modifier.clip(RoundedCornerShape(50)).background(OrionUiPalette.raised).border(1.dp, OrionUiPalette.border, RoundedCornerShape(50)).padding(start = 14.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+            Modifier.orionGlass(RoundedCornerShape(50)).padding(start = 14.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.size(7.dp).clip(CircleShape).background(Link.copy(alpha = if (live) breathe else .5f)))

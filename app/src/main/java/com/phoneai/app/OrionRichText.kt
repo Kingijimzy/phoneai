@@ -88,7 +88,7 @@ internal fun OrionTableView(table: OrionMarkdownSegments.Seg.Table) {
             }
         }
     }
-    Box(Modifier.fillMaxWidth().then(if (wide) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
+    Box(Modifier.fillMaxWidth().orionGlass(RoundedCornerShape(18.dp)).then(if (wide) Modifier.horizontalScroll(rememberScrollState()) else Modifier).padding(horizontal = 14.dp, vertical = 12.dp)) {
         Column(if (wide) Modifier else Modifier.fillMaxWidth()) {
             cells(table.header, true)
             Box((if (wide) Modifier.width(cellWidth * columns) else Modifier.fillMaxWidth()).height(1.dp).background(OrionUiPalette.border))
@@ -101,8 +101,7 @@ internal fun OrionTableView(table: OrionMarkdownSegments.Seg.Table) {
 @Composable
 internal fun OrionStatBox(stat: OrionMarkdownSegments.Seg.Stat) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(OrionUiPalette.panel)
-            .border(1.dp, OrionUiPalette.border, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 12.dp)
+        Modifier.fillMaxWidth().orionEnter(20f, "stat:" + stat.hashCode()).orionGlass(RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         if (stat.big.isNotBlank()) Text(remember(stat.big) { formatOrionMarkdown(stat.big) }, color = OrionUiPalette.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, lineHeight = 32.sp)
         if (stat.caption.isNotBlank()) Text(remember(stat.caption) { formatOrionMarkdown(stat.caption) }, color = OrionUiPalette.muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 2.dp))

@@ -129,7 +129,7 @@ internal fun OrionQuickBar(onEverything: () -> Unit, modifier: Modifier = Modifi
     Row(modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         (OrionQuickAccess.bar + OrionQuickAccess.Tile("all", "Everything", Icons.Rounded.Apps)).forEach { t ->
             Box(
-                Modifier.size(42.dp).orionGlass(CircleShape)
+                Modifier.pressScale(0.86f).size(42.dp).orionGlass(CircleShape)
                     .semantics { contentDescription = t.title; role = Role.Button }
                     .clickable(role = Role.Button) { if (t.page != null) OrionPages.open(c, t.page) else onEverything() },
                 contentAlignment = Alignment.Center
@@ -143,7 +143,7 @@ internal fun OrionQuickBar(onEverything: () -> Unit, modifier: Modifier = Modifi
 internal fun OrionEverythingSheet(onDismiss: () -> Unit, onAction: (String) -> Unit) {
     val c = LocalContext.current
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).clip(RoundedCornerShape(18.dp)).background(OrionUiPalette.panel)
+        Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).orionGlass(RoundedCornerShape(28.dp), 3)
             .verticalScroll(rememberScrollState()).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OrionQuickAccess.groups.forEach { g ->
@@ -152,7 +152,7 @@ internal fun OrionEverythingSheet(onDismiss: () -> Unit, onAction: (String) -> U
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         rowTiles.forEach { t ->
                             Column(
-                                Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(OrionUiPalette.raised)
+                                Modifier.weight(1f).pressScale(0.93f).orionGlass(RoundedCornerShape(16.dp))
                                     .semantics { contentDescription = t.title; role = Role.Button }
                                     .clickable(role = Role.Button) {
                                         onDismiss()

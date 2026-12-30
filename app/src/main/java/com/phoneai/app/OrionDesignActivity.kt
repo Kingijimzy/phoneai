@@ -67,7 +67,7 @@ class OrionDesignActivity : ComponentActivity() {
             settings.builtInZoomControls = true
             settings.displayZoomControls = false
             webViewClient = WebViewClient()
-            loadUrl(url)
+            loadUrl(this@OrionDesignActivity.url)
         }
         setContent { Screen() }
     }

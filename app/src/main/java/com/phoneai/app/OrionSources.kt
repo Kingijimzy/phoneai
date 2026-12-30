@@ -55,8 +55,7 @@ internal fun OrionSourcesRow(text: String, onOpen: (String) -> Unit) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             sources.forEachIndexed { i, s ->
                 Row(
-                    Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).background(OrionUiPalette.panel)
-                        .border(1.dp, OrionUiPalette.border, RoundedCornerShape(20.dp))
+                    Modifier.heightIn(min = 40.dp).orionGlass(RoundedCornerShape(20.dp))
                         .clickable(role = Role.Button) { onOpen(s.url) }
                         .semantics { contentDescription = "Open source ${i + 1}: ${s.domain}"; role = Role.Button }
                         .padding(horizontal = 10.dp),

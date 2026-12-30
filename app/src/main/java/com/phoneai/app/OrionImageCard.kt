@@ -129,7 +129,7 @@ internal fun OrionImageCard(
     else (maxWidth.value * 0.8f) to (maxWidth.value * 0.6f)
     val shape = RoundedCornerShape(16.dp)
     Box(
-        modifier.size(w.dp, h.dp).clip(shape).background(OrionUiPalette.raised).border(1.dp, OrionUiPalette.border, shape).softEdge(shape)
+        modifier.size(w.dp, h.dp).orionGlass(shape)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = "Open image") { onClick() } else Modifier),
         contentAlignment = Alignment.Center
     ) {
@@ -196,7 +196,7 @@ internal fun OrionImageTile(uri: Uri, width: Dp, height: Dp, onClick: () -> Unit
     val img by produceState<OrionDecodedImage?>(null, uri) { value = withContext(Dispatchers.IO) { orionDecode(context, uri, 900) } }
     val shape = RoundedCornerShape(14.dp)
     Box(
-        Modifier.size(width, height).clip(shape).background(OrionUiPalette.raised).softEdge(shape)
+        Modifier.size(width, height).orionGlass(shape)
             .clickable(role = Role.Button, onClickLabel = "Open image") { onClick() },
         contentAlignment = Alignment.Center
     ) {

@@ -164,7 +164,7 @@ private fun LiveTicker() {
 @Composable
 private fun Vital(label: String, value: Int, suffix: String, tint: Color, modifier: Modifier = Modifier) {
     val shown by animateIntAsState(value, tween(700), label = label)
-    Column(modifier.clip(RoundedCornerShape(12.dp)).background(OrionUiPalette.raised).border(1.dp, tint.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 8.dp)) {
+    Column(modifier.orionGlass(RoundedCornerShape(12.dp)).border(1.dp, tint.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 8.dp)) {
         Text(label, color = tint, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
         Text("$shown$suffix", color = OrionUiPalette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
     }
@@ -183,7 +183,7 @@ internal fun OrionLiveHud(w: JSONObject?, busy: Boolean, onClose: () -> Unit, sy
     val batteryTint = when { pct in 0..19 && !charging -> OrionUiPalette.danger; pct in 20..39 && !charging -> OrionUiPalette.warning; else -> OrionUiPalette.success }
     AnimatedVisibility(shown, enter = fadeIn(tween(320)) + scaleIn(tween(360), initialScale = 0.92f)) {
         Column(
-            Modifier.clip(RoundedCornerShape(20.dp)).background(OrionUiPalette.panel)
+            Modifier.orionGlass(RoundedCornerShape(20.dp))
                 .border(1.dp, Color(0xFF6FD6E8).copy(alpha = glow), RoundedCornerShape(20.dp))
                 .heightIn(max = 680.dp).verticalScroll(rememberScrollState()).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)

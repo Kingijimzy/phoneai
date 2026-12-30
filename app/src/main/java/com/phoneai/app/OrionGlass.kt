@@ -10,20 +10,23 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 
 /**
  * The V2 surfaces: tinted glass with a hairline that catches light at the top edge, over a ground that glows with what Orion is doing.
- * [level] 1 is a card resting in the chat, 2 is floating chrome (header, composer, sheets). Colours follow the chosen theme.
+ * [level] 1 is a card resting in the chat, 2 is floating chrome (header, composer), 3 is a menu or sheet over text.
+ * The tint comes from the chosen theme's accent, so every theme keeps its own colour.
  */
 internal fun Modifier.orionGlass(shape: Shape, level: Int = 1): Modifier {
-    val tint = Color(0xFFFFE9CC)
-    val base = OrionUiPalette.raised
-    val top = tint.copy(alpha = if (level >= 2) .10f else .065f).compositeOver(base).copy(alpha = if (level >= 2) .80f else .58f)
-    val bottom = tint.copy(alpha = .03f).compositeOver(base).copy(alpha = if (level >= 2) .72f else .42f)
+    val tint = lerp(Color.White, OrionUiPalette.accent, .55f)
+    val base = if (level >= 3) OrionUiPalette.panel else OrionUiPalette.raised
+    val lift = when (level) { 1 -> .07f; 2 -> .10f; else -> .08f }
+    val top = tint.copy(alpha = lift).compositeOver(base).copy(alpha = when (level) { 1 -> .60f; 2 -> .82f; else -> .97f })
+    val bottom = tint.copy(alpha = .025f).compositeOver(base).copy(alpha = when (level) { 1 -> .44f; 2 -> .74f; else -> .95f })
     return this.clip(shape)
         .background(Brush.verticalGradient(listOf(top, bottom)), shape)
-        .border(0.6.dp, Brush.verticalGradient(listOf(tint.copy(alpha = if (level >= 2) .30f else .22f), tint.copy(alpha = .05f))), shape)
+        .border(0.7.dp, Brush.verticalGradient(listOf(tint.copy(alpha = if (level >= 2) .34f else .24f), tint.copy(alpha = .06f))), shape)
 }
 
 /** Two soft lights behind the glass: the upper one takes the colour of his state, the lower one stays cool. */
@@ -31,12 +34,16 @@ internal fun Modifier.orionAmbient(state: Color): Modifier = drawBehind {
     fun glow(color: Color, center: Offset, radius: Float) =
         drawCircle(Brush.radialGradient(listOf(color, Color.Transparent), center, radius), radius, center)
     glow(state.copy(alpha = .20f), Offset(size.width * .08f, size.height * .04f), size.width * .95f)
-    glow(Color(0xFF8496BE).copy(alpha = .13f), Offset(size.width * 1.05f, size.height * .80f), size.width * .90f)
+    glow(Color(0xFF9B91F2).copy(alpha = .11f), Offset(size.width * 1.05f, size.height * .80f), size.width * .90f)
 }
 
-/** The light for each state: warm when with him, blue while working, red when something needs him. */
-internal fun orionMoodLight(mode: OrbView.Mode, busy: Boolean): Color = when {
-    mode == OrbView.Mode.ERROR || mode == OrbView.Mode.WAITING_APPROVAL -> Color(0xFFE2918A)
-    busy || mode == OrbView.Mode.THINKING || mode == OrbView.Mode.ACTING -> Color(0xFF9DB0E6)
-    else -> Color(0xFFE8A96B)
+/** The light for each state, in the same colours as his orb and status dot. */
+internal fun orionMoodLight(mode: OrbView.Mode, busy: Boolean): Color = when (mode) {
+    OrbView.Mode.ERROR -> Color(0xFFFF7777)
+    OrbView.Mode.WAITING_APPROVAL -> Color(0xFFFFC857)
+    OrbView.Mode.ACTING -> Color(0xFFFFB86B)
+    OrbView.Mode.LISTENING -> Color(0xFF62CBE8)
+    OrbView.Mode.SPEAKING -> Color(0xFF62D6C5)
+    OrbView.Mode.THINKING -> Color(0xFF9B91F2)
+    OrbView.Mode.IDLE -> if (busy) Color(0xFF9B91F2) else OrionUiPalette.accent
 }

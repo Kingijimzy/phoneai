@@ -44,14 +44,13 @@ internal fun OrionModelSheet(onDismiss: () -> Unit, onNeedKey: () -> Unit, onCha
     var tick by remember { mutableIntStateOf(0) }
     val current = remember(tick) { Prefs.provider(c, false).id }
     val smart = remember(tick) { Prefs.modelRouting(c) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color(0xFF1C1C1E)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = OrionUiPalette.panel) {
         Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
             Text("Chat Model", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Text("Pick a model to chat with", color = Color(0xFF9AA0AD), fontSize = 12.sp)
             Spacer(Modifier.height(14.dp))
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xFF303034))
+                Modifier.fillMaxWidth().pressScale(0.97f).orionGlass(RoundedCornerShape(22.dp))
                     .clickable { c.startActivity(Intent(c, AccountConnectionsActivity::class.java)) }
                     .padding(horizontal = 14.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -62,8 +61,7 @@ internal fun OrionModelSheet(onDismiss: () -> Unit, onNeedKey: () -> Unit, onCha
             }
             Spacer(Modifier.height(10.dp))
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp))
-                    .background(Brush.horizontalGradient(listOf(Color(0xFF3A3A3F), Color(0xFF2C2C30))))
+                Modifier.fillMaxWidth().pressScale(0.97f).orionGlass(RoundedCornerShape(32.dp), 2)
                     .clickable { Prefs.setModelRouting(c, !smart); tick++; onChanged() }.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -82,7 +80,7 @@ internal fun OrionModelSheet(onDismiss: () -> Unit, onNeedKey: () -> Unit, onCha
                     val ready = p.noKey || Prefs.hasKey(c, p.id)
                     val selected = p.id == current
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Color(0xFF2C2C2E))
+                        Modifier.fillMaxWidth().orionGlass(RoundedCornerShape(30.dp))
                             .border(1.dp, if (selected) Color(0xFFBBBBBB) else Color.Transparent, RoundedCornerShape(30.dp))
                             .clickable {
                                 if (ready) { Prefs.setProvider(c, false, p.id); tick++; onChanged(); onDismiss() }

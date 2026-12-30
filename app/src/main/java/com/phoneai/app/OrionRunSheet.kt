@@ -101,7 +101,7 @@ internal fun OrionRunSheet(onClose: () -> Unit) {
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         AnimatedVisibility(shown, enter = slideInVertically(tween(340)) { it / 2 } + fadeIn(tween(300))) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.86f).clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(OrionUiPalette.panel)) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.86f).orionGlass(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), 3)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OrionOrb(Modifier.size(40.dp), busy = metrics.active)
                 Column(Modifier.weight(1f)) {
@@ -114,7 +114,7 @@ internal fun OrionRunSheet(onClose: () -> Unit) {
             if (chips.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 chips.forEach { chip ->
                     Text(chip, color = if (chip.endsWith("failed")) OrionUiPalette.danger else OrionUiPalette.text, fontSize = 11.sp, fontFamily = FontFamily.Monospace,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(OrionUiPalette.raised).border(1.dp, OrionUiPalette.border, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
+                        modifier = Modifier.orionGlass(RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
                 }
             }
             Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -152,7 +152,7 @@ internal fun OrionRunSheet(onClose: () -> Unit) {
                                     Text(s.title, color = OrionUiPalette.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(OrionRunSheetText.commandOf(s), color = OrionUiPalette.muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(OrionUiPalette.raised)) {
+                                        Box(Modifier.weight(1f).height(3.dp).orionGlass(RoundedCornerShape(2.dp))) {
                                             Box(Modifier.fillMaxHeight().fillMaxWidth(animateFloatAsState(OrionRunSheetText.share(s, steps, now), tween(500), label = "bar").value).background(tone.copy(alpha = 0.8f)))
                                         }
                                         Text("${lane.label.lowercase()} · ${OrionRunSheetText.seconds(s, now)}s", color = OrionUiPalette.muted, fontSize = 9.sp)

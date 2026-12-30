@@ -796,7 +796,7 @@ internal fun OrionComposeChatScreen(
                 Text(OrionNodes.headline(linked), color = ChatMuted, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(
-                Modifier.pressScale(0.94f).clip(RoundedCornerShape(50)).background(OrionUiPalette.raised).then(if (providerReady) Modifier else Modifier.border(1.dp, OrionUiPalette.warning, RoundedCornerShape(50)))
+                Modifier.pressScale(0.94f).orionGlass(RoundedCornerShape(50)).then(if (providerReady) Modifier else Modifier.border(1.dp, OrionUiPalette.warning, RoundedCornerShape(50)))
                     .clickable(role = Role.Button) { showModelSheet = true }
                     .semantics { contentDescription = "Choose model; $shownProvider $modelLabel"; role = Role.Button }
                     .padding(horizontal = 10.dp, vertical = 7.dp),
@@ -808,7 +808,7 @@ internal fun OrionComposeChatScreen(
             }
             Spacer(Modifier.width(8.dp))
             Text(if (showTranscript) "Stage" else "Chat", color = OrionUiPalette.secondaryText, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                modifier = Modifier.pressScale(0.94f).clip(RoundedCornerShape(50)).background(Color(0x0FFFFFFF))
+                modifier = Modifier.pressScale(0.94f).orionGlass(RoundedCornerShape(50))
                     .clickable(role = Role.Button) { showTranscript = !showTranscript }.padding(horizontal = 13.dp, vertical = 8.dp))
             Box {
                 Box(
@@ -994,8 +994,7 @@ internal fun OrionComposeChatScreen(
                 exit = OrionMotion.chipExit()
             ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(bottom = 7.dp).clip(RoundedCornerShape(9.dp))
-                        .background(OrionUiPalette.panel).softEdge(RoundedCornerShape(9.dp))
+                    Modifier.fillMaxWidth().padding(bottom = 7.dp).orionGlass(RoundedCornerShape(9.dp))
                         .padding(start = 11.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1053,10 +1052,10 @@ internal fun OrionComposeChatScreen(
                             }
                         }
                         pastedBlocks.forEachIndexed { index, block ->
-                            Box(Modifier.height(76.dp).widthIn(min = 112.dp, max = 160.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x1FFFFFFF))) {
+                            Box(Modifier.height(76.dp).widthIn(min = 112.dp, max = 160.dp).orionGlass(RoundedCornerShape(14.dp))) {
                                 Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text("TXT", color = ChatMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp,
-                                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0x1FFFFFFF)).padding(horizontal = 6.dp, vertical = 2.dp))
+                                        modifier = Modifier.orionGlass(RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
                                     Text("Pasted content", color = ChatCopy, fontSize = 12.sp, maxLines = 1)
                                     Text(OrionPaste.label(block), color = ChatMuted, fontSize = 10.sp, maxLines = 1)
                                 }
@@ -1093,13 +1092,13 @@ internal fun OrionComposeChatScreen(
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.size(40.dp).clip(CircleShape).background(Color(0x1FFFFFFF)).clickable(role = Role.Button, onClick = onPickImage)
+                        Modifier.pressScale(0.86f).size(40.dp).orionGlass(CircleShape).clickable(role = Role.Button, onClick = onPickImage)
                             .semantics { contentDescription = "Attach file or image"; role = Role.Button },
                         contentAlignment = Alignment.Center
                     ) { Icon(Icons.Rounded.Add, null, tint = ChatCopy, modifier = Modifier.size(21.dp)) }
                     Spacer(Modifier.width(8.dp))
                     Text(modelLabel, color = ChatCopy, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 170.dp).clip(RoundedCornerShape(50)).background(Color(0x1FFFFFFF))
+                        modifier = Modifier.pressScale(0.95f).widthIn(max = 170.dp).orionGlass(RoundedCornerShape(50))
                             .clickable(role = Role.Button) { showModelSheet = true }
                             .semantics { contentDescription = "Choose model; $shownProvider $modelLabel"; role = Role.Button }
                             .padding(horizontal = 12.dp, vertical = 9.dp))
@@ -1150,8 +1149,7 @@ private fun ChatInlineBrowserDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.fillMaxWidth(.94f).fillMaxHeight(.72f).clip(RoundedCornerShape(20.dp))
-                .background(OrionUiPalette.panel).softEdge(RoundedCornerShape(18.dp)).padding(10.dp)
+            Modifier.fillMaxWidth(.94f).fillMaxHeight(.72f).orionGlass(RoundedCornerShape(20.dp)).softEdge(RoundedCornerShape(18.dp)).padding(10.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("BROWSER", color = ChatCopy, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
@@ -1162,7 +1160,7 @@ private fun ChatInlineBrowserDialog(
                 Text("Done", color = ChatCopy, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clickable(onClick = onDismiss).padding(6.dp))
             }
             Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.panel).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().orionGlass(RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BasicTextField(value = address, onValueChange = { address = it }, modifier = Modifier.weight(1f), singleLine = true,
                     textStyle = TextStyle(color = ChatCopy, fontSize = 12.sp), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { safeWebUrl(address)?.let { currentUrl = it; webView?.loadUrl(it); loading = true } })
@@ -1329,9 +1327,7 @@ internal fun OrionArchivedConversationScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                    .background(OrionUiPalette.raised)
-                    .softEdge(RoundedCornerShape(12.dp))
+                Modifier.weight(1f).orionGlass(RoundedCornerShape(12.dp))
                     .clickable(onClick = onCopy).padding(vertical = 13.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -1392,8 +1388,7 @@ internal fun OrionChatHistoryScreen(
         Box(Modifier.fillMaxWidth().height(1.dp).background(OrionUiPalette.border))
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
-                .clip(RoundedCornerShape(12.dp)).background(OrionUiPalette.panel)
-                .softEdge(RoundedCornerShape(12.dp))
+                .orionGlass(RoundedCornerShape(12.dp))
                 .padding(horizontal = 13.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1433,9 +1428,7 @@ internal fun OrionChatHistoryScreen(
                 itemsIndexed(filtered, key = { _, chat -> chat.sessionId }) { _, chat ->
                     val preview = chat.messages.lastOrNull()?.second.orEmpty().replace('\n', ' ').trim()
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
-                            .background(OrionUiPalette.panel)
-                            .softEdge(RoundedCornerShape(13.dp))
+                        Modifier.fillMaxWidth().orionGlass(RoundedCornerShape(13.dp))
                             .clickable { onOpen(chat) }
                             .padding(horizontal = 14.dp, vertical = 13.dp),
                         verticalArrangement = Arrangement.spacedBy(7.dp)

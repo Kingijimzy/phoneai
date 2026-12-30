@@ -56,8 +56,7 @@ internal fun OrionSlashPalette(draft: String, onPick: () -> Unit, modifier: Modi
     AnimatedVisibility(active, enter = fadeIn(tween(120)) + expandVertically(tween(150)), exit = fadeOut(tween(100)) + shrinkVertically(tween(100))) {
         val hits = OrionPages.search(draft.drop(1)).filter { it.id != "chat" }.take(6)
         Column(
-            modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).clip(RoundedCornerShape(14.dp))
-                .background(OrionUiPalette.panel).border(1.dp, OrionUiPalette.border, RoundedCornerShape(14.dp)).padding(vertical = 4.dp)
+            modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).orionGlass(RoundedCornerShape(14.dp)).padding(vertical = 4.dp)
         ) {
             if (hits.isEmpty()) Text("No page matches", color = OrionUiPalette.muted, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
             hits.forEach { p ->

@@ -138,8 +138,7 @@ internal fun OrionGenUiView(spec: String, modifier: Modifier = Modifier) {
     var big by remember(spec) { mutableStateOf(false) }
     val scale = if (big) 1.8f else 1f
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(OrionUiPalette.panel)
-            .border(1.dp, OrionUiPalette.border, RoundedCornerShape(16.dp)).animateContentSize(tween(220)).padding(12.dp),
+        modifier.fillMaxWidth().orionGlass(RoundedCornerShape(16.dp)).animateContentSize(tween(220)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

@@ -72,8 +72,7 @@ internal fun OrionMenuCard(expanded: Boolean, onDismiss: () -> Unit, content: @C
             Column(
                 Modifier.width(272.dp).heightIn(max = 560.dp)
                     .shadow(20.dp, shape, ambientColor = OrionUiPalette.background, spotColor = OrionUiPalette.background)
-                    .clip(shape).background(OrionUiPalette.panel)
-                    .border(BorderStroke(1.dp, OrionUiPalette.border), shape)
+                    .orionGlass(shape, 3)
                     .verticalScroll(rememberScrollState())
                     .padding(vertical = 8.dp),
                 content = content
@@ -102,6 +101,7 @@ internal fun OrionMenuRow(label: String, icon: ImageVector, hint: String? = null
     val tint = if (danger) OrionUiPalette.danger else OrionUiPalette.accent
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+            .orionEnter(18f, OrionEnterSeen.ALWAYS)
             .pressScale(0.97f)
             .clip(RoundedCornerShape(14.dp))
             .clickable(role = Role.Button, onClick = onClick)

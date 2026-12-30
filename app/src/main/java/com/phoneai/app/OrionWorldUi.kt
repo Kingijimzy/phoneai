@@ -94,7 +94,7 @@ private fun HudGlyph(kind: String, tint: Color, pulse: Float, modifier: Modifier
 
 @Composable
 private fun HudPanel(title: String, kind: String, tint: Color, pulse: Float, line: String, modifier: Modifier = Modifier) {
-    Row(modifier.clip(RoundedCornerShape(12.dp)).background(OrionUiPalette.raised).border(1.dp, tint.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).padding(10.dp),
+    Row(modifier.orionGlass(RoundedCornerShape(12.dp)).border(1.dp, tint.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         HudGlyph(kind, tint, pulse)
         Column(Modifier.weight(1f)) {
@@ -121,7 +121,7 @@ private fun OrionHudSystems(w: org.json.JSONObject?) {
         Column(Modifier.fillMaxWidth().heightIn(max = 470.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Power and link
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(OrionUiPalette.raised).border(1.dp, batteryTint.copy(alpha = 0.4f), RoundedCornerShape(12.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.weight(1f).orionGlass(RoundedCornerShape(12.dp)).border(1.dp, batteryTint.copy(alpha = 0.4f), RoundedCornerShape(12.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(if (charging) "POWER · CHARGING" else "POWER", color = batteryTint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(4.dp)).border(1.dp, batteryTint, RoundedCornerShape(4.dp))) {
@@ -130,7 +130,7 @@ private fun OrionHudSystems(w: org.json.JSONObject?) {
                         Text(if (pct >= 0) "$pct%" else "?", color = OrionUiPalette.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(OrionUiPalette.raised).border(1.dp, netTint.copy(alpha = 0.4f), RoundedCornerShape(12.dp)).padding(10.dp),
+                Row(Modifier.weight(1f).orionGlass(RoundedCornerShape(12.dp)).border(1.dp, netTint.copy(alpha = 0.4f), RoundedCornerShape(12.dp)).padding(10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     HudGlyph("network", netTint, pulse)
                     Column { Text("LINK", color = netTint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp); Text(net.uppercase(), color = OrionUiPalette.text, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
@@ -166,7 +166,7 @@ private fun OrionSelfTestPanel() {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val pulse by rememberInfiniteTransition(label = "stp").animateFloat(0.4f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "p")
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(OrionUiPalette.raised).border(1.dp, HudCyan.copy(alpha = if (running) pulse else 0.45f), RoundedCornerShape(12.dp))
+        Row(Modifier.fillMaxWidth().orionGlass(RoundedCornerShape(12.dp)).border(1.dp, HudCyan.copy(alpha = if (running) pulse else 0.45f), RoundedCornerShape(12.dp))
             .clickable(enabled = !running) {
                 running = true; rows = null
                 scope.launch { rows = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { OrionQuickCheck.run(context) }.getOrDefault(emptyList()) }; running = false }

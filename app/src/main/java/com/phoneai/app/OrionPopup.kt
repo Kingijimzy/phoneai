@@ -63,7 +63,7 @@ internal fun OrionPopupWindow(onOpenFull: (String) -> Unit, modifier: Modifier =
     val shape = RoundedCornerShape(18.dp)
     Column(
         modifier.padding(horizontal = 10.dp, vertical = 12.dp).offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
-            .fillMaxWidth().fillMaxHeight(.7f).clip(shape).background(OrionUiPalette.panel).border(1.dp, OrionUiPalette.borderStrong, shape)
+            .fillMaxWidth().fillMaxHeight(.7f).orionGlass(shape)
             .animateContentSize().padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {

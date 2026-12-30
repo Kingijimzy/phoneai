@@ -88,8 +88,7 @@ internal fun OrionLiveRunCard(modifier: Modifier = Modifier) {
     }
     if (snap.empty) return
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(OrionUiPalette.panel)
-            .border(1.dp, OrionUiPalette.border, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier.fillMaxWidth().orionGlass(RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(if (snap.busy) "LIVE · ${snap.surface.uppercase()}" else "LAST RUN", color = OrionUiPalette.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
