@@ -90,6 +90,7 @@ internal object OrionQuickAccess {
             Tile("telegram", "Telegram", Icons.Rounded.Send, page = "telegram"),
             Tile("mcp", "MCP", Icons.Rounded.Cable, page = "mcp"),
             Tile("library", "Library", Icons.Rounded.Memory, page = "library"),
+            Tile("canvas", "Canvas", Icons.Rounded.AutoAwesome, page = "canvas"),
             Tile("inbox", "Inbox and new", Icons.Rounded.Notifications, page = "inbox"),
             Tile("extensions", "Extensions", Icons.Rounded.Extension, page = "extensions"),
             Tile("capabilities", "Tools", Icons.Rounded.Tune, page = "capabilities"),
@@ -129,7 +130,7 @@ internal fun OrionQuickBar(onEverything: () -> Unit, modifier: Modifier = Modifi
     Row(modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         (OrionQuickAccess.bar + OrionQuickAccess.Tile("all", "Everything", Icons.Rounded.Apps)).forEach { t ->
             Box(
-                Modifier.pressScale(0.86f).size(42.dp).orionGlass(CircleShape)
+                Modifier.pressScale(0.86f).size(42.dp).clip(CircleShape)
                     .semantics { contentDescription = t.title; role = Role.Button }
                     .clickable(role = Role.Button) { if (t.page != null) OrionPages.open(c, t.page) else onEverything() },
                 contentAlignment = Alignment.Center

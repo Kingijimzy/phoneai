@@ -189,8 +189,7 @@ internal fun OrionTaskStrip(title: String, run: List<OrionRunLog.Step>, onOpen: 
     val shimmer by rememberInfiniteTransition(label = "task").animateFloat(.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "s")
     val nodes = run.mapNotNull { it.node }.distinct().take(6)
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 14.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF0E0E10))
-            .border(1.dp, OrionUiPalette.border, RoundedCornerShape(16.dp)).clickable { onOpen() }.padding(12.dp),
+        modifier.fillMaxWidth().padding(horizontal = 14.dp).orionGlass(RoundedCornerShape(22.dp)).clickable { onOpen() }.padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

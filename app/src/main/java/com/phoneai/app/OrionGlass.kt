@@ -6,7 +6,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
@@ -20,14 +24,22 @@ import androidx.compose.ui.unit.dp
  */
 internal fun Modifier.orionGlass(shape: Shape, level: Int = 1): Modifier {
     val tint = lerp(Color.White, OrionUiPalette.accent, .55f)
+    // Resting content has no outline and barely any fill: it belongs to the page, not to a box on it.
+    if (level <= 1) return this.clip(shape).background(tint.copy(alpha = .045f), shape)
     val base = if (level >= 3) OrionUiPalette.panel else OrionUiPalette.raised
-    val lift = when (level) { 1 -> .07f; 2 -> .10f; else -> .08f }
-    val top = tint.copy(alpha = lift).compositeOver(base).copy(alpha = when (level) { 1 -> .60f; 2 -> .82f; else -> .97f })
-    val bottom = tint.copy(alpha = .025f).compositeOver(base).copy(alpha = when (level) { 1 -> .44f; 2 -> .74f; else -> .95f })
+    val top = tint.copy(alpha = .06f).compositeOver(base).copy(alpha = if (level >= 3) .97f else .62f)
+    val bottom = base.copy(alpha = if (level >= 3) .96f else .50f)
     return this.clip(shape)
         .background(Brush.verticalGradient(listOf(top, bottom)), shape)
-        .border(0.7.dp, Brush.verticalGradient(listOf(tint.copy(alpha = if (level >= 2) .34f else .24f), tint.copy(alpha = .06f))), shape)
+        .border(0.6.dp, Brush.verticalGradient(listOf(tint.copy(alpha = if (level >= 3) .18f else .10f), Color.Transparent)), shape)
 }
+
+/** Content dissolves under the header instead of being cut by it. */
+internal fun Modifier.orionTopFade(height: androidx.compose.ui.unit.Dp = 30.dp): Modifier =
+    this.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+        drawContent()
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), endY = height.toPx()), size = androidx.compose.ui.geometry.Size(size.width, height.toPx()), blendMode = BlendMode.DstIn)
+    }
 
 /** Two soft lights behind the glass: the upper one takes the colour of his state, the lower one stays cool. */
 internal fun Modifier.orionAmbient(state: Color): Modifier = drawBehind {

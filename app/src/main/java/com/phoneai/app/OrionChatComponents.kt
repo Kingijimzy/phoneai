@@ -1,5 +1,6 @@
 package com.phoneai.app
 
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.ui.draw.alpha
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbUp
@@ -319,7 +320,7 @@ private fun OrionCompactCodeCard(block: OrionMessageBlock.Code) {
     val clipboard = LocalClipboardManager.current
     val lines = remember(block.source) { block.source.lines() }
     val shape = RoundedCornerShape(14.dp)
-    Column(Modifier.fillMaxWidth().clip(shape).background(Color(0xFF0B0B0C)).border(0.7.dp, OrionUiPalette.accent.copy(alpha = .18f), shape).animateContentSize(OrionMotion.resize())) {
+    Column(Modifier.fillMaxWidth().clip(shape).background(Color(0xFF0B0B0C)).animateContentSize(OrionMotion.resize())) {
         Row(
             Modifier.fillMaxWidth().background(Color(0x14FFFFFF)).clickable { expanded = !expanded }.padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -412,6 +413,10 @@ internal fun ChatBubble(
     val bare = note && ((item.content.blocks.isNotEmpty() && item.content.blocks.all { it is OrionMessageBlock.Terminal }) || !needsAttention)
     val pictureOnly = mine && item.imageUri != null && item.text.isBlank()
     val boxed = framed && primaryBlock is OrionMessageBlock.Approval
+    val pasteOnly = remember(item.text) {
+        mine && item.imageUri == null && OrionPaste.extract(item.text).let { (rest, pasted) -> pasted.isNotEmpty() && OrionSentFiles.split(rest).let { it.first.isBlank() && it.second.isEmpty() } }
+    }
+    val unbubbled = pictureOnly || pasteOnly
     val collapsible = !mine && ((boxed) || (note && !bare && !item.text.startsWith("[")))
     AnimatedVisibility(
         visible = true,
@@ -424,7 +429,7 @@ internal fun ChatBubble(
             Column(
                 (if (mine) Modifier.widthIn(max = 320.dp) else Modifier.fillMaxWidth(if (note) 1f else .98f))
                     .then(
-                        if (pictureOnly) Modifier
+                        if (unbubbled) Modifier
                         else if (mine) Modifier.orionGlass(RoundedCornerShape(22.dp, 22.dp, 6.dp, 22.dp))
                         else if (note && !bare) Modifier
                         else if (boxed) Modifier
@@ -440,8 +445,8 @@ internal fun ChatBubble(
                         else Modifier
                     )
                     .padding(
-                        horizontal = if ((mine && !pictureOnly) || boxed) 15.dp else 0.dp,
-                        vertical = if ((mine && !pictureOnly) || boxed) 13.dp else if (note && !bare) 2.dp else 0.dp
+                        horizontal = if ((mine && !unbubbled) || boxed) 15.dp else 0.dp,
+                        vertical = if ((mine && !unbubbled) || boxed) 13.dp else if (note && !bare) 2.dp else 0.dp
                     )
             ) {
                 if ((note && !bare) || boxed) {
@@ -542,9 +547,9 @@ internal fun ChatBubble(
                                 val saved = attachments.firstOrNull { it.name == fileName }
                                 Spacer(Modifier.height(8.dp))
                                 Row(
-                                    Modifier.fillMaxWidth().heightIn(min = 52.dp).orionGlass(RoundedCornerShape(14.dp))
+                                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
                                         .clickable(enabled = saved != null, role = Role.Button) { saved?.let(onOpenAttachment) }
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        .padding(vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     Box(Modifier.size(36.dp).orionGlass(RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
@@ -595,7 +600,7 @@ internal fun ChatBubble(
                         rated = word
                         Thread { runCatching { OrionJournal.append(rateCtx, goal = "Reply: " + item.text.take(160), outcome = "Kingi marked it $word") } }.start()
                     }
-                    Row(Modifier.padding(top = 6.dp).alpha(if (rated.isBlank()) .45f else .7f), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(top = 2.dp).alpha(if (rated.isBlank()) .45f else .7f), horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
                         ChatActionIcon(Icons.Rounded.ContentCopy, "Copy reply", ChatCopy) { clipboard.setText(AnnotatedString(OrionPaste.plain(item.text))) }
                         ChatActionIcon(Icons.Rounded.Refresh, "Retry reply", ChatCopy) { onRetry() }
                         if (rated != "bad") ChatActionIcon(Icons.Rounded.ThumbUp, "Good reply", ChatCopy) { rate("good") }
@@ -635,8 +640,8 @@ private fun DiagramCard(raw: String) {
     }
     val byId = remember(model) { model.nodes.associateBy { it.id } }
     Column(
-        Modifier.fillMaxWidth().orionGlass(RoundedCornerShape(12.dp))
-            .padding(11.dp),
+        Modifier.fillMaxWidth()
+            .padding(vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Text("FLOW", color = OrionUiPalette.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -1147,7 +1152,7 @@ internal fun OrionChartCard(block: OrionMessageBlock.Chart) {
     val span = (maxValue - minValue).let { if (it <= 0.0) 1.0 else it }
     fun fmt(v: Double) = if (v == v.toLong().toDouble()) v.toLong().toString() else "%.2f".format(v)
     Column(
-        Modifier.fillMaxWidth().orionEnter(20f, "chart:" + block.title + block.values.hashCode()).orionGlass(RoundedCornerShape(20.dp)).padding(14.dp),
+        Modifier.fillMaxWidth().orionEnter(20f, "chart:" + block.title + block.values.hashCode()).padding(vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1482,16 +1487,14 @@ private fun PastedContentCard(rawBlock: String, key: String) {
     val clipboard = LocalClipboardManager.current
     val preview = remember(block) { block.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().trim().take(90) }
     Column(
-        Modifier.fillMaxWidth().orionGlass(RoundedCornerShape(14.dp)).animateContentSize(OrionMotion.resize())
-            .clickable(role = Role.Button) { open = !open }.padding(horizontal = 12.dp, vertical = 10.dp)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).animateContentSize(OrionMotion.resize())
+            .clickable(role = Role.Button) { open = !open }.padding(vertical = 4.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            androidx.compose.foundation.layout.Box(Modifier.size(36.dp).orionGlass(RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
-                Text("TXT", color = ChatMint, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            }
+            Icon(Icons.Rounded.Description, null, tint = ChatMint, modifier = Modifier.size(30.dp))
             Column(Modifier.weight(1f)) {
                 Text(preview.ifBlank { "Pasted content" }, color = ChatCopy, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Pasted · " + OrionPaste.label(block), color = ChatMuted, fontSize = 11.sp)
+                Text("TXT · " + OrionPaste.label(block), color = ChatMuted, fontSize = 11.sp)
             }
             ChatActionIcon(Icons.Rounded.ContentCopy, "Copy pasted content", ChatMuted) { clipboard.setText(AnnotatedString(block)) }
             Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = ChatMuted, modifier = Modifier.size(20.dp))

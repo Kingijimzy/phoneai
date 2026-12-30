@@ -784,7 +784,7 @@ internal fun OrionComposeChatScreen(
     val moodLight by animateColorAsState(orionMoodLight(effectiveOrbMode, busy), tween(900), label = "orion-mood-light")
     Column(Modifier.fillMaxSize().background(OrionUiPalette.background).orionAmbient(moodLight).imePadding()) {
         // Top bar: back, title + live link count, LIVE (model) pill, Activity toggle, overflow.
-        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp).orionGlass(RoundedCornerShape(28.dp), 2).padding(start = 6.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(38.dp).clip(CircleShape)
                     .semantics { contentDescription = "Back"; role = Role.Button }.clickable(role = Role.Button, onClick = onBack),
@@ -828,6 +828,9 @@ internal fun OrionComposeChatScreen(
                     OrionMenuRow("Theme", Icons.Rounded.Palette, onClick = go { onMenuAction("theme") })
                     OrionMenuRow("Character", Icons.Rounded.Face, "Look, voice and presence", onClick = go { showCharacterSettings = true })
                     OrionMenuSection("Explore")
+                    OrionMenuRow("Design canvas", Icons.Rounded.Palette, "View, edit and continue screens", onClick = go {
+                        menuCtx.startActivity(android.content.Intent(menuCtx, OrionCanvasActivity::class.java))
+                    })
                     OrionMenuRow("Library", Icons.Rounded.Apps, "What Orion built", onClick = go {
                         menuCtx.startActivity(android.content.Intent(menuCtx, OrionLibraryActivity::class.java))
                     })
@@ -886,7 +889,7 @@ internal fun OrionComposeChatScreen(
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxSize().orionTopFade().padding(horizontal = 16.dp),
                 state = listState,
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 14.dp, bottom = 22.dp)

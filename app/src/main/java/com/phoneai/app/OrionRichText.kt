@@ -75,10 +75,11 @@ internal fun OrionTableView(table: OrionMarkdownSegments.Seg.Table) {
     val columns = table.header.size
     val wide = columns > 4
     val cellWidth = 132.dp
+    val weights = remember(table) { OrionTableWidths.weights(table.header, table.rows) }
     @Composable fun cells(values: List<String>, header: Boolean) {
         Row(Modifier.padding(top = if (header) 0.dp else 9.dp, bottom = if (header) 8.dp else 0.dp)) {
             values.forEachIndexed { i, cell ->
-                val cellModifier = if (wide) Modifier.width(cellWidth) else Modifier.weight(if (i == 0 && columns > 2) 0.9f else 1f)
+                val cellModifier = if (wide) Modifier.width(cellWidth) else Modifier.weight(weights.getOrElse(i) { 10f })
                 Text(
                     remember(cell) { formatOrionMarkdown(cell) },
                     color = OrionUiPalette.text, fontSize = 13.sp, lineHeight = 19.sp,
@@ -88,7 +89,7 @@ internal fun OrionTableView(table: OrionMarkdownSegments.Seg.Table) {
             }
         }
     }
-    Box(Modifier.fillMaxWidth().orionGlass(RoundedCornerShape(18.dp)).then(if (wide) Modifier.horizontalScroll(rememberScrollState()) else Modifier).padding(horizontal = 14.dp, vertical = 12.dp)) {
+    Box(Modifier.fillMaxWidth().then(if (wide) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
         Column(if (wide) Modifier else Modifier.fillMaxWidth()) {
             cells(table.header, true)
             Box((if (wide) Modifier.width(cellWidth * columns) else Modifier.fillMaxWidth()).height(1.dp).background(OrionUiPalette.border))
@@ -101,7 +102,7 @@ internal fun OrionTableView(table: OrionMarkdownSegments.Seg.Table) {
 @Composable
 internal fun OrionStatBox(stat: OrionMarkdownSegments.Seg.Stat) {
     Column(
-        Modifier.fillMaxWidth().orionEnter(20f, "stat:" + stat.hashCode()).orionGlass(RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 12.dp)
+        Modifier.fillMaxWidth().orionEnter(20f, "stat:" + stat.hashCode()).padding(vertical = 4.dp)
     ) {
         if (stat.big.isNotBlank()) Text(remember(stat.big) { formatOrionMarkdown(stat.big) }, color = OrionUiPalette.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, lineHeight = 32.sp)
         if (stat.caption.isNotBlank()) Text(remember(stat.caption) { formatOrionMarkdown(stat.caption) }, color = OrionUiPalette.muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 2.dp))

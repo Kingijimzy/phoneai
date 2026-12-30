@@ -195,8 +195,7 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
     val title = preview?.let { "Writing " + it.first.substringAfterLast('/') } ?: OrionLiveFloatPolicy.headline(step)
     Column(
         modifier.padding(12.dp).offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
-            .width(dockWidthDp.dp).clip(shape).background(androidx.compose.ui.graphics.Color(0xFF121418))
-            .softEdge(shape)
+            .width(dockWidthDp.dp).orionGlass(shape, 3)
             .androidx_onSize { sizePx = it }
             .pointerInput(Unit) {
                 detectDragGestures { change, drag ->

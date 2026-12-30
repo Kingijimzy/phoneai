@@ -14,6 +14,7 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.compose.ui.graphics.toArgb
 
 /**
  * Full-screen live-call surface. One black canvas renderer serves both visual styles;
@@ -69,8 +70,8 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(22), dp(12), dp(22), dp(12))
-            // Our black canvas: the orb and the words are the whole screen.
-            setBackgroundColor(android.graphics.Color.BLACK)
+            // The orb and the words are the screen; the ground takes the colour of his state.
+            background = OrionGlassViews.ambient(this, orionMoodLight(OrbView.Mode.IDLE, false).toArgb())
         }
 
         status = label("ORION  ·  READY", 11f, Theme.SILVER, true).apply {
@@ -78,7 +79,7 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             contentDescription = "Orion live conversation status"
             letterSpacing = .16f
         }
-        status.background = null
+        status.background = OrionGlassViews.surface(status, 22, true)
         status.setPadding(dp(16), dp(7), dp(16), dp(7))
         root.addView(status, LinearLayout.LayoutParams(-2, -2).apply {
             gravity = Gravity.CENTER_HORIZONTAL
@@ -104,7 +105,7 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
         stepChip = label("", 12f, Theme.SILVER, true).apply {
             gravity = Gravity.CENTER
             setPadding(dp(13), dp(7), dp(13), dp(7))
-            background = round(0x26FFFFFF, 0, 18)
+            background = OrionGlassViews.surface(this, 18)
             visibility = View.GONE
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -114,7 +115,8 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             bottomMargin = dp(8)
         })
 
-        caption = label("Ready when you are.", 27f, Theme.TEXT, true).apply {
+        caption = label("Ready when you are.", 26f, Theme.TEXT, false).apply {
+            typeface = Typeface.SERIF
             gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
             textAlignment = View.TEXT_ALIGNMENT_CENTER
             maxLines = 6
@@ -133,19 +135,19 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
                 intArrayOf(0x66FFFFFF, 0xFFFFFFFF.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
             v.invalidate()
         }
-        root.addView(caption, LinearLayout.LayoutParams(-1, dp(190)))
+        // A share of the height, not a fixed block, so small and turned screens keep the orb and the controls.
+        root.addView(caption, LinearLayout.LayoutParams(-1, 0, .42f))
 
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(8), 0, dp(4))
+            background = OrionGlassViews.surface(this, 40, true)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
         }
         fun roundButton(iconName: String, description: String, action: () -> Unit) = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(0x26FFFFFF)
-            }
+            background = OrionGlassViews.surface(this, 28)
+            OrionGlassViews.press(this)
             isClickable = true
             isFocusable = true
             contentDescription = description
@@ -214,7 +216,8 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
         fun pill(iconName: String, text: String, description: String, action: () -> Unit) = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = round(0x26FFFFFF, 0, 22)
+            background = OrionGlassViews.surface(this, 22)
+            OrionGlassViews.press(this)
             setPadding(dp(16), 0, dp(18), 0)
             isClickable = true
             isFocusable = true
@@ -433,6 +436,8 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
                 OrbView.Mode.WAITING_APPROVAL -> "APPROVAL"
                 OrbView.Mode.ERROR -> "ERROR"
             }
+            // The ground follows his state.
+            (status.parent as? View)?.let { it.background = OrionGlassViews.ambient(it, orionMoodLight(mode, false).toArgb()) }
             status.setTextColor(if (mode == OrbView.Mode.WAITING_APPROVAL) Theme.WARN else Theme.SILVER)
             micIcon.icon = if (mode == OrbView.Mode.LISTENING) "pause" else if (mode == OrbView.Mode.SPEAKING) "mic" else "mic"
             micCaption.text = when (mode) {

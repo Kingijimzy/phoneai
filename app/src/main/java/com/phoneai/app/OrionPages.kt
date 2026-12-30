@@ -38,6 +38,7 @@ internal object OrionPages {
         Page("control", "Control center", "Owner control center", OwnerControlCenterActivity::class.java, "owner"),
         Page("inbox", "Inbox and what's new", "Every notification Orion sent you, a chime for quiet ones, and everything new he can do", OrionInboxActivity::class.java, "notifications alerts sent log sound new changes updates"),
         Page("library", "Library", "Everything Orion built or installed: pictures, projects, skills, plugins, tools", OrionLibraryActivity::class.java, "installed images projects plugins tools skills extensions files"),
+        Page("canvas", "Design canvas", "Screens Orion designed: view, edit, continue", OrionCanvasActivity::class.java, "design mockup ui screens"),
         Page("storage", "Storage and updates", "What takes space, clear cache or data, download the newest build", OrionStorageActivity::class.java, "space cache data clear apk update download workflow"),
         Page("report", "Capability report", "What works and what does not", OrionCapabilityReportActivity::class.java, "health audit")
     )

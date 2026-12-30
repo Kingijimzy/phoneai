@@ -1,5 +1,6 @@
 package com.phoneai.app
 
+import androidx.compose.ui.graphics.toArgb
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
@@ -86,11 +87,8 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
         label(text, 13f, if (primary) Color.BLACK else Theme.TEXT, true).apply {
             minHeight = dp(48)
             setPadding(dp(18), dp(10), dp(18), dp(10))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(18).toFloat()
-                setColor(if (primary) Theme.SILVER else 0x26FFFFFF)
-            }
+            background = if (primary) GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(Theme.SILVER) } else OrionGlassViews.surface(this, 24)
+            OrionGlassViews.press(this)
             isClickable = true
             isFocusable = true
             setOnClickListener { action() }
@@ -107,7 +105,7 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(22), dp(18), dp(22), dp(20))
-            setBackgroundColor(Color.BLACK)
+            background = OrionGlassViews.ambient(this, orionMoodLight(OrbView.Mode.LISTENING, false).toArgb())
         }
         root.addView(label("ORION  ·  GEMINI LIVE", 11f, Theme.SILVER, true),
             LinearLayout.LayoutParams(-1, dp(32)))

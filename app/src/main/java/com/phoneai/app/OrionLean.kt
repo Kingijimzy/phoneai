@@ -45,7 +45,7 @@ internal object OrionLean {
             "belief op=spine so Kingi sees it as a progress bar. Stage one is the real core working on the phone (for a game launcher: one game " +
             "actually launches), and screens come after it. A placeholder, demo or mock never counts as a finished stage. Tick a stage with " +
             "op=spine_done only with what you ran or saw. " +
-            "A design or screen mock goes in one self-contained HTML file under /workspace, with its path named in your reply, so he gets View and Edit."
+            "A design goes in one responsive, interactive, self-contained HTML file per screen under /workspace/designs/<project>/, with its path named in your reply, so he gets View and Edit."
 
     /** The character text only when the owner wrote their own; the long built-in one is replaced by PRIME. */
     fun character(c: Context, custom: String): String = if (custom == OrionPersona.CHARACTER) "" else custom
