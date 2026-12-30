@@ -129,7 +129,7 @@ internal fun OrionThinkingText(text: String, tint: Color, modifier: Modifier = M
         start = Offset(sweep - 160f, 0f), end = Offset(sweep + 160f, 0f))
     val lift = kotlin.math.sin(bob * 2f * Math.PI.toFloat()) * 2.5f
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OrionWaveBars(tint)
+        OrionTerminalTile(tint, true)
         Crossfade(text, animationSpec = tween(350), label = "think") { shown ->
             Text(shown, modifier = Modifier.graphicsLayer { translationY = lift }, style = androidx.compose.ui.text.TextStyle(brush = brush, fontSize = 14.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -169,23 +169,14 @@ internal fun OrionLiveStream(status: String, mode: OrbView.Mode, modifier: Modif
     val running = steps.lastOrNull { it.status == OrionRunLog.Status.RUNNING }
     val confidence = OrionConfidenceView.label(grade, now)
     if (!busy && running == null && confidence == null && steps.isEmpty() && OrionThoughts.text.isBlank()) { OrionEnvironmentSheet(hud, false) { hud = false }; return }
-    val caret by rememberInfiniteTransition(label = "caret").animateFloat(0.15f, 1f, infiniteRepeatable(tween(520), RepeatMode.Reverse), label = "c")
-    Column(modifier.fillMaxWidth().animateContentSize(tween(240)).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier.fillMaxWidth().animateContentSize(tween(240)).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         OrionThoughtsPanel(busy)
-        if (busy) {
-            OrionStreamText.trail(steps).forEach { Crossfade(it, animationSpec = tween(300), label = "trail") { t -> Text(t, color = OrionUiPalette.muted.copy(alpha = 0.6f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 40.dp)) } }
-        }
-        Row(Modifier.fillMaxWidth().clickable(enabled = steps.isNotEmpty()) { sheet = true }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OrionOrb(Modifier.size(32.dp).clickable { hud = true }, busy = busy, mode = mode)
-            if (busy || running != null) {
-                if (running != null) OrionActivityGlyph(OrionActivityHub.lane(running), true)
-                if (running != null) Crossfade(OrionStreamText.nowLine(running), animationSpec = tween(260), label = "now", modifier = Modifier.weight(1f)) { shownLine -> Text(shownLine + if (caret > 0.5f) " ▍" else "", color = OrionUiPalette.secondaryText, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Monospace) }
-                else OrionThinkingText(OrionStreamText.thinkingPhrase(reached, status), orionStageColor(reached.lastOrNull() ?: OrionEntityLoop.Stage.OBSERVE), Modifier.weight(1f))
-                running?.let { Text("${((now - it.startedAt).coerceAtLeast(0L) / 1000)}s", color = OrionUiPalette.muted, fontSize = 10.sp) }
-            } else {
-                if (steps.isNotEmpty()) Text(">_ " + (if (steps.size == 1) "Ran 1 command" else "Ran ${steps.size} commands") + "  ›", color = OrionUiPalette.secondaryText, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                confidence?.let { Text(it, color = OrionUiPalette.muted, fontSize = 10.sp) }
-            }
+        OrionRunTrail(steps, busy) { sheet = true }
+        Row(Modifier.fillMaxWidth().clickable { hud = true }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (busy) {
+                OrionThinkingText(OrionStreamText.thinkingPhrase(reached, status), orionStageColor(reached.lastOrNull() ?: OrionEntityLoop.Stage.OBSERVE), Modifier.weight(1f, fill = false))
+                steps.firstOrNull()?.let { Text("(${OrionTrailText.used(now - it.startedAt)})", color = OrionUiPalette.muted, fontSize = 12.sp, maxLines = 1) }
+            } else confidence?.let { Text(it, color = OrionUiPalette.muted, fontSize = 10.sp) }
         }
     }
     if (sheet) OrionRunSheet { sheet = false }

@@ -143,10 +143,8 @@ internal fun OrionQuickBar(onEverything: () -> Unit, modifier: Modifier = Modifi
 @Composable
 internal fun OrionEverythingSheet(onDismiss: () -> Unit, onAction: (String) -> Unit) {
     val c = LocalContext.current
-    Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).orionGlass(RoundedCornerShape(28.dp), 3)
-            .verticalScroll(rememberScrollState()).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    OrionBottomSheet(true, onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OrionQuickAccess.groups.forEach { g ->
                 Text(g.title, color = OrionUiPalette.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 g.tiles.chunked(4).forEach { rowTiles ->

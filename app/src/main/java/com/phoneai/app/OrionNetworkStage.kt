@@ -306,8 +306,8 @@ internal fun OrionArtifactCardRow(text: String, modifier: Modifier = Modifier) {
                 else -> card.title
             }
             Column(
-                Modifier.fillMaxWidth().orionGlass(shape)
-                    .androidxAnimateSize().clickable { expanded = !expanded }.padding(10.dp),
+                Modifier.fillMaxWidth().clip(shape)
+                    .androidxAnimateSize().clickable { expanded = !expanded }.padding(vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -328,6 +328,8 @@ internal fun OrionArtifactCardRow(text: String, modifier: Modifier = Modifier) {
                                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Clip)
                             }
                         }
+                    } else if (card.kind == OrionArtifactCards.Kind.FILE) {
+                        OrionFilePreview(card.target)
                     } else {
                         Text(card.target, color = OrionUiPalette.muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }

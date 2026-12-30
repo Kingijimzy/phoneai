@@ -195,7 +195,7 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
     val title = preview?.let { "Writing " + it.first.substringAfterLast('/') } ?: OrionLiveFloatPolicy.headline(step)
     Column(
         modifier.padding(12.dp).offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
-            .width(dockWidthDp.dp).orionGlass(shape, 3)
+            .width(dockWidthDp.dp).orionGlass(shape, 2)
             .androidx_onSize { sizePx = it }
             .pointerInput(Unit) {
                 detectDragGestures { change, drag ->
@@ -219,7 +219,7 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
         val liveSite = if (page == null) (site ?: shownSite.takeIf { it.isNotBlank() && sitePinnedRun == runKey }) else null
         val liveFrame = frame
         if (liveFrame != null) {
-            Box(Modifier.fillMaxWidth().height(previewHeight).clip(RoundedCornerShape(10.dp)).background(androidx.compose.ui.graphics.Color.Black)) {
+            Box(Modifier.fillMaxWidth().height(previewHeight).clip(RoundedCornerShape(10.dp)).background(androidx.compose.ui.graphics.Color(0x73000000))) {
                 androidx.compose.foundation.Image(liveFrame, contentDescription = "live view", contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.fillMaxSize())
                 Text("● LIVE", color = androidx.compose.ui.graphics.Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.align(androidx.compose.ui.Alignment.TopStart).padding(6.dp)
@@ -233,10 +233,10 @@ internal fun OrionLiveDock(busy: Boolean, onOpen: () -> Unit, modifier: Modifier
             OrionMiniCode(lines)
         } else if (OrionLiveScene.of(step).kind == OrionLiveScene.Kind.SHELL) {
             OrionMiniTerminal(step.detail.ifBlank { step.title }, lines, running)
-        } else if (!big) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.background).padding(8.dp)) {
+        } else if (!big) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.background.copy(alpha = .45f)).padding(8.dp)) {
             OrionSceneView(OrionLiveScene.of(step), running)
         } else Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.background).padding(8.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(OrionUiPalette.background.copy(alpha = .45f)).padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(1.dp)
         ) {
             val rows = if (lines.isEmpty()) listOf("$ " + step.tool) else lines

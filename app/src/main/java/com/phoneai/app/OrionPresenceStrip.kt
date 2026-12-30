@@ -74,7 +74,7 @@ internal fun OrionPresenceStrip(line: String, busy: Boolean, onOpenWorld: () -> 
             .clickable(onClick = onOpenWorld).padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        OrionOrb(Modifier.size(30.dp), busy = busy, mode = mode)
+        if (busy) OrionTerminalTile(orionMoodLight(mode, true), true) else OrionOrb(Modifier.size(30.dp), busy = false, mode = mode)
         Column(Modifier.weight(1f)) {
             Text(if (busy && feel.isNotBlank()) "Orion · $feel" else line, color = OrionUiPalette.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (chips.isNotEmpty()) {

@@ -1,5 +1,11 @@
 package com.phoneai.app
 
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
@@ -56,27 +62,36 @@ import androidx.compose.ui.window.PopupProperties
  */
 @Composable
 internal fun OrionMenuCard(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    OrionBottomSheet(expanded, onDismiss, content)
+}
+
+/** One sheet for every menu: slides up with a soft spring, a grab bar on top, tap outside to close. */
+@Composable
+internal fun OrionBottomSheet(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val state = remember { MutableTransitionState(false) }
     state.targetState = expanded
     if (!state.currentState && !state.targetState) return
-    val density = LocalDensity.current
-    val drop = with(density) { 46.dp.roundToPx() }
-    val origin = TransformOrigin(1f, 0f)
-    val shape = RoundedCornerShape(22.dp)
-    Popup(alignment = Alignment.TopEnd, offset = IntOffset(0, drop), onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
-        AnimatedVisibility(
-            visibleState = state,
-            enter = fadeIn(tween(120)) + scaleIn(spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium), initialScale = 0.82f, transformOrigin = origin),
-            exit = fadeOut(tween(90)) + scaleOut(tween(110), targetScale = 0.9f, transformOrigin = origin)
+    val shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(
+            Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+            contentAlignment = Alignment.BottomCenter
         ) {
-            Column(
-                Modifier.width(272.dp).heightIn(max = 560.dp)
-                    .shadow(20.dp, shape, ambientColor = OrionUiPalette.background, spotColor = OrionUiPalette.background)
-                    .orionGlass(shape, 3)
-                    .verticalScroll(rememberScrollState())
-                    .padding(vertical = 8.dp),
-                content = content
-            )
+            AnimatedVisibility(
+                visibleState = state,
+                enter = slideInVertically(spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(tween(160)),
+                exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(160))
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 620.dp).orionGlass(shape, 3)
+                        // Taps inside the sheet stay inside it.
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(Modifier.padding(top = 10.dp, bottom = 4.dp).size(width = 36.dp, height = 4.dp).background(OrionUiPalette.borderStrong, RoundedCornerShape(50)))
+                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 14.dp), content = content)
+                }
+            }
         }
     }
 }

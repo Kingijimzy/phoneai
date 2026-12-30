@@ -152,6 +152,7 @@ internal fun OrionImageViewer(uri: Uri, onDismiss: () -> Unit, onOpenExternal: (
     val img by produceState<OrionDecodedImage?>(null, uri) { value = withContext(Dispatchers.IO) { orionDecode(context, uri, 2400) } }
     var scale by remember { mutableStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
+    val smooth by androidx.compose.animation.core.animateFloatAsState(scale, tween(180), label = "zoom")
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             img?.let { d ->
@@ -167,7 +168,7 @@ internal fun OrionImageViewer(uri: Uri, onDismiss: () -> Unit, onOpenExternal: (
                         .pointerInput(Unit) {
                             detectTapGestures(onDoubleTap = { if (scale > 1f) { scale = 1f; offset = Offset.Zero } else scale = 2.5f })
                         }
-                        .graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y },
+                        .graphicsLayer { scaleX = smooth; scaleY = smooth; translationX = offset.x; translationY = offset.y },
                     contentScale = ContentScale.Fit
                 )
             }
