@@ -129,9 +129,9 @@ internal fun OrionQuickBar(onEverything: () -> Unit, modifier: Modifier = Modifi
 
 /** Every page and chat action as an icon grid, grouped; tap to go. */
 @Composable
-internal fun OrionEverythingSheet(onDismiss: () -> Unit, onAction: (String) -> Unit) {
+internal fun OrionEverythingSheet(visible: Boolean, onDismiss: () -> Unit, onAction: (String) -> Unit) {
     val c = LocalContext.current
-    OrionBottomSheet(true, onDismiss) {
+    OrionBottomSheet(visible, onDismiss) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OrionQuickAccess.groups.forEach { g ->
                 Text(g.title, color = OrionUiPalette.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)

@@ -59,7 +59,9 @@ internal fun OrionRichText(
                     var viewing by remember(seg.url) { mutableStateOf(false) }
                     val uri = remember(seg.url) { if (seg.url.startsWith("/")) Uri.fromFile(java.io.File(seg.url)) else Uri.parse(seg.url) }
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        OrionImageCard(uri, maxWidth = 360.dp, maxHeight = 420.dp, onClick = { viewing = true })
+                        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            OrionImageCard(uri, maxWidth = maxWidth, maxHeight = 460.dp, onClick = { viewing = true })
+                        }
                         if (seg.alt.isNotBlank()) Text(seg.alt, color = OrionUiPalette.muted, fontSize = 12.sp)
                     }
                     if (viewing) OrionImageViewer(uri, onDismiss = { viewing = false })
@@ -76,25 +78,53 @@ internal fun OrionTableView(table: OrionMarkdownSegments.Seg.Table) {
     val wide = columns > 4
     val cellWidth = 132.dp
     val weights = remember(table) { OrionTableWidths.weights(table.header, table.rows) }
+    val rule = OrionUiPalette.border
     @Composable fun cells(values: List<String>, header: Boolean) {
-        Row(Modifier.padding(top = if (header) 0.dp else 9.dp, bottom = if (header) 8.dp else 0.dp)) {
+        Row(Modifier.padding(vertical = 13.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             values.forEachIndexed { i, cell ->
                 val cellModifier = if (wide) Modifier.width(cellWidth) else Modifier.weight(weights.getOrElse(i) { 10f })
-                Text(
-                    remember(cell) { formatOrionMarkdown(cell) },
-                    color = OrionUiPalette.text, fontSize = 13.sp, lineHeight = 19.sp,
-                    fontWeight = if (header) FontWeight.SemiBold else FontWeight.Normal,
-                    modifier = cellModifier.padding(end = 12.dp)
-                )
+                val tone = if (header || i == 0) null else OrionStatusWords.tone(cell)
+                Box(cellModifier.padding(end = 12.dp)) {
+                    if (tone == null) Text(
+                        remember(cell) { formatOrionMarkdown(cell) },
+                        color = OrionUiPalette.text, fontSize = 14.sp, lineHeight = 21.sp,
+                        fontWeight = if (header) FontWeight.SemiBold else FontWeight.Normal
+                    ) else {
+                        val color = when (tone) {
+                            OrionStatusWords.Tone.GOOD -> OrionUiPalette.success
+                            OrionStatusWords.Tone.WARN -> OrionUiPalette.warning
+                            OrionStatusWords.Tone.BAD -> OrionUiPalette.danger
+                        }
+                        Text(cell.replace("*", "").trim(), color = color, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                            modifier = Modifier.background(color.copy(alpha = .13f), androidx.compose.foundation.shape.RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp))
+                    }
+                }
             }
         }
     }
+    @Composable fun line() = Box((if (wide) Modifier.width(cellWidth * columns) else Modifier.fillMaxWidth()).height(1.dp).background(rule))
     Box(Modifier.fillMaxWidth().then(if (wide) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
         Column(if (wide) Modifier else Modifier.fillMaxWidth()) {
             cells(table.header, true)
-            Box((if (wide) Modifier.width(cellWidth * columns) else Modifier.fillMaxWidth()).height(1.dp).background(OrionUiPalette.border))
-            table.rows.forEach { cells(it, false) }
+            line()
+            table.rows.forEachIndexed { index, row ->
+                cells(row, false)
+                if (index < table.rows.lastIndex) line()
+            }
         }
+    }
+}
+
+/** A cell that is only a verdict ("Proven", "Current blocker") reads faster as a coloured pill. */
+internal object OrionStatusWords {
+    enum class Tone { GOOD, WARN, BAD }
+
+    private val GOOD = setOf("done", "passed", "pass", "working", "works", "proven", "tested", "reached", "complete", "completed", "verified", "fixed", "yes", "ready", "live")
+    private val WARN = setOf("partial", "partially working", "current blocker", "blocker", "in progress", "pending", "early", "incomplete", "partly")
+    private val BAD = setOf("failed", "fail", "broken", "blocked", "error", "crashed")
+
+    fun tone(cell: String): Tone? = cell.replace("*", "").trim().trimEnd('.').lowercase().let {
+        when (it) { in GOOD -> Tone.GOOD; in WARN -> Tone.WARN; in BAD -> Tone.BAD; else -> null }
     }
 }
 

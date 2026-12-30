@@ -129,7 +129,7 @@ internal fun OrionImageCard(
     else (maxWidth.value * 0.8f) to (maxWidth.value * 0.6f)
     val shape = RoundedCornerShape(16.dp)
     Box(
-        modifier.size(w.dp, h.dp).orionGlass(shape)
+        modifier.size(w.dp, h.dp).clip(shape).background(OrionUiPalette.border.copy(alpha = .25f))
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = "Open image") { onClick() } else Modifier),
         contentAlignment = Alignment.Center
     ) {

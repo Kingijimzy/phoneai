@@ -2199,6 +2199,10 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
         try {
             val file = OrionChatAttachmentStore.file(this, attachment)
             if (!file.isFile) throw IllegalStateException("This attachment is no longer available.")
+            if (OrionFilePreviewKind.of(attachment.name) != "other") {
+                OrionFileActivity.open(this, file.absolutePath, attachment.name)
+                return
+            }
             val uri = androidx.core.content.FileProvider.getUriForFile(this, "${packageName}.files", file)
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, attachment.mimeType)

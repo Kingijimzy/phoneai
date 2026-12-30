@@ -1,5 +1,6 @@
 package com.phoneai.app
 
+import androidx.compose.ui.zIndex
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -248,7 +249,7 @@ internal fun formatOrionMarkdown(source: String): AnnotatedString {
             else -> line
         }
         val headingSize = heading?.let {
-            when (it.groupValues[1].length) { 1 -> 18.sp; 2 -> 16.sp; else -> 15.sp }
+            when (it.groupValues[1].length) { 1 -> 22.sp; 2 -> 19.sp; else -> 17.sp }
         }
 
         fun appendPlain(value: String) {
@@ -778,9 +779,10 @@ internal fun OrionComposeChatScreen(
     val runningTitle = runSteps.lastOrNull { it.status == OrionRunLog.Status.RUNNING }?.title
     val pillText = OrionPanelText.statusLine(effectiveOrbMode, busy, runningTitle)
     val lastUserText = lines.lastOrNull { it.kind == "me" }?.text.orEmpty()
-    if (showEverything) OrionEverythingSheet(onDismiss = { showEverything = false }, onAction = { if (it == "history") onHistory() else onMenuAction(it) })
+    OrionEverythingSheet(showEverything, onDismiss = { showEverything = false }, onAction = { if (it == "history") onHistory() else onMenuAction(it) })
     if (showRunSheet) OrionRunSheet(onDismiss = { showRunSheet = false }, onResume = { onSend(it) }, events = activityEvents)
     Box(Modifier.fillMaxSize()) {
+    OrionSheetHost(Modifier.zIndex(20f))
     val moodLight by animateColorAsState(orionMoodLight(effectiveOrbMode, busy), tween(900), label = "orion-mood-light")
     Column(Modifier.fillMaxSize().background(OrionUiPalette.background).orionAmbient(moodLight).imePadding()) {
         // Top bar: back, title + live link count, LIVE (model) pill, Activity toggle, overflow.

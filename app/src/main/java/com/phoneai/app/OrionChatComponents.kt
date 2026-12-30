@@ -593,7 +593,7 @@ internal fun ChatBubble(
                     }
                     Text(stamp, color = ChatMuted, fontSize = 10.sp, modifier = Modifier.padding(top = 3.dp, start = if (mine) 0.dp else 2.dp))
                 }
-                if (!mine && !note && !actionsVisible && item.text.isNotBlank() && onRetry != null) {
+                if (!mine && !note && !actionsVisible && onRetry != null && OrionThinkTags.strip(withoutSavedFileLines(item.text)).isNotBlank()) {
                     val rateCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
                     var rated by remember(item.id) { mutableStateOf("") }
                     fun rate(word: String) {
@@ -1465,25 +1465,19 @@ private fun ChatActionIcon(icon: androidx.compose.ui.graphics.vector.ImageVector
 private fun PastedContentCard(rawBlock: String, key: String) {
     OrionPaste.appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val block = remember(rawBlock) { OrionPaste.resolve(rawBlock) }
-    var open by remember(key) { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     val preview = remember(block) { block.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().trim().take(90) }
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).animateContentSize(OrionMotion.resize())
-            .clickable(role = Role.Button) { open = !open }.padding(vertical = 4.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button) { OrionFileActivity.openText(context, preview.ifBlank { "Pasted content" }, block) }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Rounded.Description, null, tint = ChatMint, modifier = Modifier.size(30.dp))
-            Column(Modifier.weight(1f)) {
-                Text(preview.ifBlank { "Pasted content" }, color = ChatCopy, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("TXT · " + OrionPaste.label(block), color = ChatMuted, fontSize = 11.sp)
-            }
-            ChatActionIcon(Icons.Rounded.ContentCopy, "Copy pasted content", ChatMuted) { clipboard.setText(AnnotatedString(block)) }
-            Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = ChatMuted, modifier = Modifier.size(20.dp))
+        Icon(Icons.Rounded.Description, null, tint = ChatMint, modifier = Modifier.size(30.dp))
+        Column(Modifier.weight(1f)) {
+            Text(preview.ifBlank { "Pasted content" }, color = ChatCopy, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("TXT · " + OrionPaste.label(block), color = ChatMuted, fontSize = 11.sp)
         }
-        if (open) {
-            Spacer(Modifier.height(8.dp))
-            Text(block.take(40000) + if (block.length > 40000) "\n… (${block.length - 40000} more chars; copy the card for all of it)" else "", color = ChatCopy, fontSize = 12.sp, lineHeight = 18.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-        }
+        ChatActionIcon(Icons.Rounded.ContentCopy, "Copy pasted content", ChatMuted) { clipboard.setText(AnnotatedString(block)) }
     }
 }

@@ -1,5 +1,19 @@
 package com.phoneai.app
 
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.layout.fillMaxSize
@@ -65,33 +79,57 @@ internal fun OrionMenuCard(expanded: Boolean, onDismiss: () -> Unit, content: @C
     OrionBottomSheet(expanded, onDismiss, content)
 }
 
-/** One sheet for every menu: slides up with a soft spring, a grab bar on top, tap outside to close. */
+internal object OrionSheets {
+    class Entry {
+        var visible by mutableStateOf(false)
+        var dismiss: () -> Unit = {}
+        var content by mutableStateOf<@Composable ColumnScope.() -> Unit>({})
+    }
+
+    val entries = mutableStateListOf<Entry>()
+}
+
+/** Declares a menu sheet; [OrionSheetHost] draws it over the screen. */
 @Composable
 internal fun OrionBottomSheet(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val state = remember { MutableTransitionState(false) }
-    state.targetState = expanded
-    if (!state.currentState && !state.targetState) return
-    val shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    val entry = remember { OrionSheets.Entry() }
+    SideEffect { entry.visible = expanded; entry.dismiss = onDismiss; entry.content = content }
+    DisposableEffect(entry) { OrionSheets.entries.add(entry); onDispose { OrionSheets.entries.remove(entry) } }
+}
+
+/** One place for every menu: slides up on the GPU with a soft spring, tap outside or Back to close. */
+@Composable
+internal fun OrionSheetHost(modifier: Modifier = Modifier) {
+    OrionSheets.entries.forEach { entry -> key(entry) { SheetLayer(entry, modifier) } }
+}
+
+@Composable
+private fun SheetLayer(entry: OrionSheets.Entry, modifier: Modifier) {
+    val progress = animateFloatAsState(
+        if (entry.visible) 1f else 0f,
+        spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = 0.001f), label = "sheet"
+    )
+    val shown by remember { derivedStateOf { entry.visible || progress.value > 0.001f } }
+    if (!shown) return
+    val focus = LocalFocusManager.current
+    LaunchedEffect(entry.visible) { if (entry.visible) focus.clearFocus() }
+    BackHandler(enabled = entry.visible) { entry.dismiss() }
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Box(
-            Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
-            contentAlignment = Alignment.BottomCenter
+            Modifier.fillMaxSize().graphicsLayer { alpha = progress.value.coerceIn(0f, 1f) }.background(Color(0x99000000))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { entry.dismiss() }
+        )
+        val shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 620.dp)
+                .graphicsLayer { translationY = (1f - progress.value) * size.height }
+                .background(OrionUiPalette.background, shape).orionGlass(shape, 3)
+                // Taps inside the sheet stay inside it.
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            AnimatedVisibility(
-                visibleState = state,
-                enter = slideInVertically(spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(tween(160)),
-                exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(160))
-            ) {
-                Column(
-                    Modifier.fillMaxWidth().heightIn(max = 620.dp).orionGlass(shape, 3)
-                        // Taps inside the sheet stay inside it.
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(Modifier.padding(top = 10.dp, bottom = 4.dp).size(width = 36.dp, height = 4.dp).background(OrionUiPalette.borderStrong, RoundedCornerShape(50)))
-                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 14.dp), content = content)
-                }
-            }
+            Box(Modifier.padding(top = 10.dp, bottom = 4.dp).size(width = 36.dp, height = 4.dp).background(OrionUiPalette.borderStrong, RoundedCornerShape(50)))
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 14.dp), content = entry.content)
         }
     }
 }
@@ -116,7 +154,6 @@ internal fun OrionMenuRow(label: String, icon: ImageVector, hint: String? = null
     val tint = if (danger) OrionUiPalette.danger else OrionUiPalette.accent
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp)
-            .orionEnter(18f, OrionEnterSeen.ALWAYS)
             .pressScale(0.97f)
             .clip(RoundedCornerShape(14.dp))
             .clickable(role = Role.Button, onClick = onClick)

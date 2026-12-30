@@ -74,6 +74,7 @@
         <activity android:name=".KnowledgeGraphActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".MemoryActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".CodeSpaceActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".OrionFileActivity" android:exported="false" />
         <activity android:name=".CapabilityBoardActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".OrionCapabilityReportActivity" android:exported="false" />
         <receiver android:name=".ShellResultReceiver" android:exported="false" />
