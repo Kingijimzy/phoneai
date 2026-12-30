@@ -27,12 +27,12 @@ class CapabilityBoardActivity : Activity() {
     private fun chip(caption: String, action: () -> Unit) = TextView(this).apply {
         text = caption; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Theme.TEXT); gravity = Gravity.CENTER
         setPadding(dp(12), dp(9), dp(12), dp(9))
-        background = GradientDrawable().apply { setColor(Theme.PANEL2); cornerRadius = dp(11).toFloat(); setStroke(dp(1), Theme.LINE_STRONG) }
+        background = OrionBlend.control()
         isClickable = true; setOnClickListener { action() }
     }
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; setPadding(dp(2), dp(14), dp(2), dp(14))
-        background = OrionBlend.section(context)
+        background = OrionBlend.section()
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
     }
 

@@ -59,11 +59,7 @@ class AccountConnectionsActivity : Activity() {
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(Theme.TEXT)
         backgroundTintList = null
-        background = GradientDrawable().apply {
-            setColor(Theme.PANEL2)
-            cornerRadius = dp(Theme.CORNER_SMALL_DP).toFloat()
-            setStroke(dp(1), Theme.LINE_STRONG)
-        }
+        background = OrionBlend.control()
         minHeight = dp(50)
         contentDescription = title
         setPadding(dp(14), dp(10), dp(14), dp(10))
@@ -129,11 +125,7 @@ class AccountConnectionsActivity : Activity() {
                 setTextColor(Theme.TEXT)
                 gravity = Gravity.CENTER
                 setPadding(dp(12), dp(12), dp(12), dp(12))
-                background = GradientDrawable().apply {
-                    setColor(Theme.PANEL2)
-                    cornerRadius = dp(Theme.CORNER_SMALL_DP).toFloat()
-                    setStroke(dp(1), Theme.LINE)
-                }
+                background = OrionBlend.control()
                 contentDescription = "Codex device authorization code"
             }
             addView(code, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
@@ -151,11 +143,7 @@ class AccountConnectionsActivity : Activity() {
                 textSize = 12f
                 setTextColor(Theme.MUTED)
                 setPadding(dp(11), dp(10), dp(11), dp(10))
-                background = GradientDrawable().apply {
-                    setColor(Theme.PANEL2)
-                    cornerRadius = dp(Theme.CORNER_SMALL_DP).toFloat()
-                    setStroke(dp(1), Theme.LINE)
-                }
+                background = OrionBlend.control()
                 setTextIsSelectable(true)
                 contentDescription = "Antigravity connection progress"
                 accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -169,11 +157,7 @@ class AccountConnectionsActivity : Activity() {
                 setSingleLine(true)
                 imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
                 inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                background = GradientDrawable().apply {
-                    setColor(Theme.PANEL2)
-                    cornerRadius = dp(Theme.CORNER_SMALL_DP).toFloat()
-                    setStroke(dp(1), Theme.LINE_STRONG)
-                }
+                background = OrionBlend.control()
                 setPadding(dp(12), dp(10), dp(12), dp(10))
                 minHeight = dp(50)
                 contentDescription = "Antigravity terminal login code"
@@ -249,7 +233,7 @@ class AccountConnectionsActivity : Activity() {
                 hint = "OpenCode Zen API key"
                 setTextColor(Theme.TEXT); setHintTextColor(Theme.MUTED); textSize = 14f; setSingleLine(true)
                 inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-                background = GradientDrawable().apply { setColor(Theme.PANEL2); cornerRadius = dp(Theme.CORNER_SMALL_DP).toFloat(); setStroke(dp(1), Theme.LINE_STRONG) }
+                background = OrionBlend.control()
                 setPadding(dp(12), dp(10), dp(12), dp(10)); minHeight = dp(50)
                 contentDescription = "OpenCode Zen API key"
             }
@@ -293,7 +277,7 @@ class AccountConnectionsActivity : Activity() {
                 if (multi) { setSingleLine(false); minLines = 2; maxLines = 5 } else setSingleLine(true)
                 inputType = if (secret) android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
                     else android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
-                background = GradientDrawable().apply { setColor(Theme.PANEL2); cornerRadius = dp(Theme.CORNER_SMALL_DP).toFloat(); setStroke(dp(1), Theme.LINE_STRONG) }
+                background = OrionBlend.control()
                 setPadding(dp(12), dp(10), dp(12), dp(10)); minHeight = dp(50)
                 contentDescription = hintText
             }

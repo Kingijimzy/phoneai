@@ -189,7 +189,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun showInfoDialog(title: String, message: String, positive: String = "GOT IT", onPositive: () -> Unit = {}) {
-        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(12), dp(18), dp(8)); background = GradientDrawable().apply { setColor(Theme.BG); cornerRadius = dp(16).toFloat(); setStroke(dp(1), Theme.LINE) } }
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(12), dp(18), dp(8)); background = OrionBlend.sheet() }
         body.addView(text("ORION  /  INFORMATION", 10f, Theme.TEXT, true).apply { letterSpacing = .1f; setPadding(0, 0, 0, dp(7)) })
         body.addView(text(title, 20f, Theme.TEXT, true))
         val detail = text(message, 13f, Theme.MUTED).apply { setPadding(0, dp(8), 0, dp(4)); setTextIsSelectable(true) }
@@ -255,7 +255,7 @@ class SettingsActivity : Activity() {
     private fun card(parent: LinearLayout, title: String, note: String? = null): LinearLayout {
         val c = LinearLayout(this)
         c.orientation = LinearLayout.VERTICAL
-        c.background = OrionBlend.section(this)
+        c.background = OrionBlend.section()
         c.setPadding(dp(2), dp(15), dp(2), dp(16))
         Motion.enter(c, parent.childCount)
         val heading = LinearLayout(this).apply {
@@ -1460,7 +1460,7 @@ class SettingsActivity : Activity() {
             setSingleLine(true)
             setTextColor(Theme.TEXT)
             setHintTextColor(Theme.MUTED)
-            background = GradientDrawable().apply { setColor(Theme.PANEL2); cornerRadius = dp(12).toFloat(); setStroke(dp(1), Theme.LINE) }
+            background = OrionBlend.control()
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         val wrap = LinearLayout(this).apply {
@@ -2341,7 +2341,7 @@ class SettingsActivity : Activity() {
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(12), dp(18), dp(8))
-            background = GradientDrawable().apply { setColor(Theme.BG); cornerRadius = dp(20).toFloat(); setStroke(dp(1), Theme.LINE) }
+            background = OrionBlend.sheet()
             addView(text("ORION  /  MEMORY", 10f, Theme.TEXT, true).apply { letterSpacing = .1f; setPadding(0, 0, 0, dp(8)) })
             addView(text(if (m == null) "Add a memory" else "Edit memory", 20f, Theme.TEXT, true))
             addView(box, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })

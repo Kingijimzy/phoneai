@@ -40,7 +40,7 @@ class TradingActivity : Activity() {
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(18), dp(16), dp(18), dp(16))
-        background = GradientDrawable().apply { setColor(Theme.PANEL); cornerRadius = dp(24).toFloat(); setStroke(dp(1), Theme.LINE) }
+        background = OrionBlend.section()
     }
 
     private fun pill(text: String, on: Boolean, click: () -> Unit) = TextView(this).apply {

@@ -102,11 +102,7 @@ class TaskCenterActivity : Activity() {
     private fun iconButton(iconName: String, description: String, click: () -> Unit) =
         LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                setColor(Theme.PANEL2)
-                cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), Theme.LINE_STRONG)
-            }
+            background = OrionBlend.control()
             isClickable = true
             isFocusable = true
             contentDescription = description

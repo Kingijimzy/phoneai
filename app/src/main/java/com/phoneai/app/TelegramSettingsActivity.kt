@@ -44,11 +44,7 @@ class TelegramSettingsActivity : Activity() {
         setTextColor(Theme.TEXT)
         setHintTextColor(Theme.MUTED)
         setPadding(dp(12), dp(12), dp(12), dp(12))
-        background = GradientDrawable().apply {
-            setColor(Theme.PANEL2)
-            cornerRadius = dp(Theme.CORNER_SMALL_DP).toFloat()
-            setStroke(dp(1), Theme.LINE)
-        }
+        background = OrionBlend.control()
         minHeight = dp(52)
     }
 
@@ -121,11 +117,7 @@ class TelegramSettingsActivity : Activity() {
             contentDescription = "Telegram connection status"
             accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
             setPadding(dp(12), dp(12), dp(12), dp(12))
-            background = GradientDrawable().apply {
-                setColor(Theme.PANEL)
-                cornerRadius = dp(Theme.CORNER_SMALL_DP).toFloat()
-                setStroke(dp(1), Theme.LINE)
-            }
+            background = OrionBlend.section()
         }
         root.addView(statusView, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
         root.addView(label(

@@ -26,7 +26,7 @@ class OrionCapabilityReportActivity : Activity() {
         }
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; setPadding(dp(2), dp(14), dp(2), dp(14))
-        background = OrionBlend.section(context)
+        background = OrionBlend.section()
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
     }
     private fun addLine(parent: LinearLayout, title: String, detail: String, good: Boolean? = null) {

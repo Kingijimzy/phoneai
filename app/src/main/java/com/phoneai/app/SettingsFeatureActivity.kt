@@ -45,10 +45,7 @@ class SettingsFeatureActivity : Activity() {
             setTextColor(Theme.TEXT); typeface = Typeface.DEFAULT_BOLD
             minHeight = dp(48); contentDescription = "$actionLabel: $title"
             setPadding(dp(13), dp(10), dp(13), dp(10))
-            background = GradientDrawable().apply {
-                setColor(Theme.PANEL2); cornerRadius = dp(Theme.CORNER_SMALL_DP).toFloat()
-                setStroke(dp(1), Theme.LINE_STRONG)
-            }
+            background = OrionBlend.control()
             isClickable = true; isFocusable = true
             setOnTouchListener { view, event ->
                 when (event.actionMasked) {

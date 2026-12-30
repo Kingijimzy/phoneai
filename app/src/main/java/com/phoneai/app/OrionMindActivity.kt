@@ -30,14 +30,12 @@ class OrionMindActivity : Activity() {
         setPadding(0, dp(2), 0, dp(2))
     }
 
-    private fun panel() = OrionBlend.section(this)
+    private fun panel() = OrionBlend.section()
 
     private fun button(title: String, action: () -> Unit) = Button(this).apply {
         text = title; isAllCaps = false; textSize = 13f; typeface = Typeface.DEFAULT_BOLD
         setTextColor(Theme.TEXT); backgroundTintList = null; minHeight = dp(46)
-        background = GradientDrawable().apply {
-            setColor(Theme.PANEL2); cornerRadius = dp(Theme.CORNER_SMALL_DP).toFloat(); setStroke(dp(1), Theme.LINE_STRONG)
-        }
+        background = OrionBlend.control()
         setOnClickListener { action() }
     }
 
@@ -46,9 +44,7 @@ class OrionMindActivity : Activity() {
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         minLines = lines; gravity = android.view.Gravity.TOP
         setPadding(dp(10), dp(8), dp(10), dp(8))
-        background = GradientDrawable().apply {
-            setColor(Theme.BG); cornerRadius = dp(Theme.CORNER_SMALL_DP).toFloat(); setStroke(dp(1), Theme.LINE)
-        }
+        background = OrionBlend.sheet()
     }
 
     private fun card(title: String, note: String, body: LinearLayout.() -> Unit) {

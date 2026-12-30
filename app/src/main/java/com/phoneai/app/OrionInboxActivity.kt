@@ -37,7 +37,7 @@ class OrionInboxActivity : Activity() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(15), dp(13), dp(15), dp(14))
-            background = GradientDrawable().apply { setColor(Theme.PANEL); cornerRadius = dp(16).toFloat(); setStroke(dp(1), Theme.LINE) }
+            background = OrionBlend.section()
         }
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(label(title.uppercase(), 11f, Theme.SILVER, true), LinearLayout.LayoutParams(0, -2, 1f))

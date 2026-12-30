@@ -50,11 +50,7 @@ class McpSettingsActivity : Activity() {
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(Theme.TEXT)
         backgroundTintList = null
-        background = GradientDrawable().apply {
-            setColor(Theme.PANEL2)
-            cornerRadius = dp(Theme.CORNER_SMALL_DP).toFloat()
-            setStroke(dp(1), Theme.LINE_STRONG)
-        }
+        background = OrionBlend.control()
         minHeight = dp(48)
         isFocusable = true
         setOnTouchListener { view, event ->
@@ -89,11 +85,7 @@ class McpSettingsActivity : Activity() {
             setText(value)
             setTextColor(Theme.TEXT)
             setHintTextColor(Theme.MUTED)
-            background = GradientDrawable().apply {
-                setColor(Theme.PANEL2)
-                cornerRadius = dp(Theme.CORNER_SMALL_DP).toFloat()
-                setStroke(dp(1), Theme.LINE_STRONG)
-            }
+            background = OrionBlend.control()
             setPadding(dp(12), dp(10), dp(12), dp(10))
             minHeight = dp(50)
             setSingleLine(true)

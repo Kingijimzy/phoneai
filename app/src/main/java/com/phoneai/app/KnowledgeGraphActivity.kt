@@ -30,17 +30,14 @@ class KnowledgeGraphActivity : Activity() {
     private fun panel() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(2), dp(14), dp(2), dp(14))
-        background = OrionBlend.section(context)
+        background = OrionBlend.section()
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) }
     }
     private fun button(caption: String, action: () -> Unit) = TextView(this).apply {
         text = caption; textSize = 13f; typeface = Typeface.DEFAULT_BOLD
         setTextColor(Theme.TEXT); gravity = Gravity.CENTER
         setPadding(dp(12), dp(10), dp(12), dp(10))
-        background = GradientDrawable().apply {
-            setColor(Theme.PANEL2); cornerRadius = dp(11).toFloat()
-            setStroke(dp(1), Theme.LINE_STRONG)
-        }
+        background = OrionBlend.control()
         isClickable = true; isFocusable = true; setOnClickListener { action() }
     }
 
@@ -56,7 +53,7 @@ class KnowledgeGraphActivity : Activity() {
         query = EditText(this).apply {
             hint = "Search people, projects, preferences…"
             setSingleLine(true); imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH; setOnEditorActionListener { v, _, _ -> v.clearFocus(); (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(v.windowToken, 0); true }; setTextColor(Theme.TEXT); setHintTextColor(Theme.MUTED)
-            background = GradientDrawable().apply { setColor(Theme.PANEL2); cornerRadius = dp(12).toFloat(); setStroke(dp(1), Theme.LINE_STRONG) }
+            background = OrionBlend.control()
             setPadding(dp(13), dp(10), dp(13), dp(10))
         }
         host.addView(query, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })

@@ -29,7 +29,7 @@ class TradingDeskActivity : Activity() {
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(15), dp(14), dp(15), dp(14))
-        background = GradientDrawable().apply { setColor(Theme.PANEL); cornerRadius = dp(18).toFloat(); setStroke(dp(1), Theme.LINE) }
+        background = OrionBlend.section()
     }
     private fun gap(h: Int) = View(this).also { it.layoutParams = LinearLayout.LayoutParams(1, dp(h)) }
     private fun action(label: String, primary: Boolean = false, onClick: () -> Unit) = TextView(this).apply {

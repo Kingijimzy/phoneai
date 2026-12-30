@@ -59,7 +59,7 @@ class OrionLibraryActivity : Activity() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(15), dp(13), dp(15), dp(14))
-            background = GradientDrawable().apply { setColor(Theme.PANEL); cornerRadius = dp(16).toFloat(); setStroke(dp(1), Theme.LINE) }
+            background = OrionBlend.section()
         }
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(label(title.uppercase(), 11f, Theme.SILVER, true), LinearLayout.LayoutParams(0, -2, 1f))
@@ -105,7 +105,7 @@ class OrionLibraryActivity : Activity() {
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = GradientDrawable().apply { setColor(Theme.PANEL); cornerRadius = dp(22).toFloat(); setStroke(dp(1), Theme.LINE) }
+        background = OrionBlend.section()
         setPadding(dp(10), dp(10), dp(10), dp(14))
     }
 
@@ -301,7 +301,7 @@ class OrionLibraryActivity : Activity() {
                 d.projects.take(40).forEach { p ->
                     val c = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                        background = GradientDrawable().apply { setColor(Theme.PANEL); cornerRadius = dp(20).toFloat(); setStroke(dp(1), Theme.LINE) }
+                        background = OrionBlend.section()
                         setPadding(dp(14), dp(14), dp(14), dp(14)); isClickable = true
                         setOnClickListener { showProject(p.dir, spines.firstOrNull { OrionProjectSpine.matchDir(it.title, listOf(p.dir.name), it.folder) != null }) }
                     }

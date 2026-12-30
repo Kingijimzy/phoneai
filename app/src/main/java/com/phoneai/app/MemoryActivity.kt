@@ -31,11 +31,11 @@ class MemoryActivity : Activity() {
     private fun text(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
         text = value; textSize = size; setTextColor(color); if (bold) typeface = Typeface.DEFAULT_BOLD
     }
-    private fun panel() = OrionBlend.section(this)
+    private fun panel() = OrionBlend.section()
     private fun button(caption: String, action: () -> Unit) = TextView(this).apply {
         text = caption; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Theme.TEXT); gravity = Gravity.CENTER
         setPadding(dp(12), dp(10), dp(12), dp(10))
-        background = GradientDrawable().apply { setColor(Theme.PANEL2); cornerRadius = dp(11).toFloat(); setStroke(dp(1), Theme.LINE_STRONG) }
+        background = OrionBlend.control()
         isClickable = true; isFocusable = true; setOnClickListener { action() }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,7 +51,7 @@ class MemoryActivity : Activity() {
         root.addView(text("Search saved facts, preferences, decisions and project notes.", 13f, Theme.MUTED).apply { setPadding(0, dp(12), 0, dp(10)) })
         val search = EditText(this).apply {
             hint = "Search local memory"; setTextColor(Theme.TEXT); setHintTextColor(Theme.MUTED); textSize = 14f; setSingleLine(true); imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH; setOnEditorActionListener { v, _, _ -> v.clearFocus(); (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(v.windowToken, 0); true }
-            setPadding(dp(13), dp(11), dp(13), dp(11)); background = GradientDrawable().apply { setColor(Theme.PANEL); cornerRadius = dp(12).toFloat(); setStroke(dp(1), Theme.LINE) }
+            setPadding(dp(13), dp(11), dp(13), dp(11)); background = OrionBlend.section()
         }
         root.addView(search)
         val scroll = ScrollView(this).apply { isFillViewport = true; clipToPadding = false }

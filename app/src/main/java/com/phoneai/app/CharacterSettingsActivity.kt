@@ -34,11 +34,7 @@ class CharacterSettingsActivity : Activity() {
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(Theme.TEXT)
         backgroundTintList = null
-        background = GradientDrawable().apply {
-            setColor(Theme.PANEL2)
-            cornerRadius = dp(Theme.CORNER_SMALL_DP).toFloat()
-            setStroke(dp(1), Theme.LINE_STRONG)
-        }
+        background = OrionBlend.control()
         minHeight = dp(48)
         setPadding(dp(12), dp(9), dp(12), dp(9))
         isFocusable = true
@@ -59,11 +55,7 @@ class CharacterSettingsActivity : Activity() {
     private fun card(title: String, body: LinearLayout.() -> Unit) {
         val section = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                setColor(Theme.PANEL)
-                cornerRadius = dp(Theme.CORNER_MEDIUM_DP).toFloat()
-                setStroke(dp(1), Theme.LINE)
-            }
+            background = OrionBlend.section()
             setPadding(dp(16), dp(15), dp(16), dp(16))
             addView(label(title, 15f, Theme.TEXT, true))
             body()
@@ -181,11 +173,7 @@ class CharacterSettingsActivity : Activity() {
             setHintTextColor(Theme.MUTED)
             textSize = 15f
             setPadding(dp(13), dp(11), dp(13), dp(11))
-            background = GradientDrawable().apply {
-                setColor(Theme.PANEL2)
-                cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), Theme.LINE_STRONG)
-            }
+            background = OrionBlend.control()
             inputType = if (multiline) {
                 InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             } else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
