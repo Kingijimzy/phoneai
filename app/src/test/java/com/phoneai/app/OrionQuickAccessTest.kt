@@ -22,6 +22,14 @@ class OrionQuickAccessTest {
 
     @Test fun mainStudioAndChatToolsAreReachable() {
         val pages = OrionQuickAccess.all().mapNotNull { it.page }
-        listOf("studio", "terminal", "workspace", "browser", "tasks", "memory", "mcp", "models", "settings").forEach { assertTrue(it in pages) }
+        listOf("studio", "browser", "tasks", "memory", "mcp", "models", "settings").forEach { assertTrue(it in pages) }
+    }
+
+    @Test fun mergedPagesStayReachable() {
+        val tiles = OrionQuickAccess.all().mapNotNull { it.page }
+        OrionPageTabs.families.forEach { family ->
+            assertTrue(family.first().page in tiles)
+            family.forEach { assertNotNull(OrionPages.find(it.page)) }
+        }
     }
 }

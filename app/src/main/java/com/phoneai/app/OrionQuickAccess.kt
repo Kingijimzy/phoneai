@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -24,9 +23,7 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Cable
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.DataUsage
-import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Feedback
-import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Hub
@@ -40,10 +37,8 @@ import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.TaskAlt
-import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -73,16 +68,12 @@ internal object OrionQuickAccess {
     val groups: List<Group> = listOf(
         Group("WORK", listOf(
             Tile("studio", "Code Studio", Icons.Rounded.Code, page = "studio"),
-            Tile("terminal", "Terminal", Icons.Rounded.Terminal, page = "terminal"),
-            Tile("files", "Files", Icons.Rounded.FolderOpen, page = "workspace"),
             Tile("browser", "Browser", Icons.Rounded.Public, page = "browser"),
             Tile("tasks", "Tasks", Icons.Rounded.TaskAlt, page = "tasks"),
             Tile("agents", "Specialists", Icons.Rounded.Groups, page = "agents")
         )),
         Group("MIND", listOf(
-            Tile("memory", "Memory", Icons.Rounded.Psychology, page = "memory"),
-            Tile("knowledge", "Knowledge", Icons.Rounded.AccountTree, page = "knowledge"),
-            Tile("soul", "Soul", Icons.Rounded.AutoAwesome, page = "soul"),
+            Tile("memory", "Mind", Icons.Rounded.Psychology, page = "memory"),
             Tile("proactive", "Proactive", Icons.Rounded.Bolt, page = "proactive")
         )),
         Group("CONNECT", listOf(
@@ -92,7 +83,6 @@ internal object OrionQuickAccess {
             Tile("library", "Library", Icons.Rounded.Memory, page = "library"),
             Tile("canvas", "Canvas", Icons.Rounded.AutoAwesome, page = "canvas"),
             Tile("inbox", "Inbox and new", Icons.Rounded.Notifications, page = "inbox"),
-            Tile("extensions", "Extensions", Icons.Rounded.Extension, page = "extensions"),
             Tile("capabilities", "Tools", Icons.Rounded.Tune, page = "capabilities"),
             Tile("voice", "Voice", Icons.Rounded.RecordVoiceOver, page = "voice"),
             Tile("trading", "Trading", Icons.Rounded.TrendingUp, page = "trading")
@@ -110,14 +100,12 @@ internal object OrionQuickAccess {
         )),
         Group("SYSTEM", listOf(
             Tile("models", "Models", Icons.Rounded.Insights, page = "models"),
-            Tile("settings", "Settings", Icons.Rounded.Settings, page = "settings"),
-            Tile("control", "Control", Icons.Rounded.Verified, page = "control"),
-            Tile("report", "Report", Icons.Rounded.Insights, page = "report")
+            Tile("settings", "Settings", Icons.Rounded.Settings, page = "settings")
         ))
     )
 
     /** The six places used all the time, one tap from the composer. */
-    val bar: List<Tile> = listOf("studio", "terminal", "files", "browser", "tasks", "memory").mapNotNull { id ->
+    val bar: List<Tile> = listOf("studio", "browser", "tasks", "memory", "library", "canvas").mapNotNull { id ->
         groups.flatMap { it.tiles }.firstOrNull { it.id == id }
     }
 
