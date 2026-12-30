@@ -43,8 +43,18 @@ internal object OrionArtifactCards {
         return cards
     }
 
+    /** Pure: something with a page to look at, which opens in the design view. */
+    fun isDesign(card: Card): Boolean = card.kind == Kind.SITE || (card.kind == Kind.FILE && (card.target.endsWith(".html", true) || card.target.endsWith(".htm", true)))
+
     /** Opens the space a card belongs to. */
     fun open(c: android.content.Context, card: Card, popup: Boolean = true) {
+        if (popup && isDesign(card)) {
+            val file = if (card.kind == Kind.SITE) java.io.File(card.target, "index.html") else java.io.File(ShellRunner.workspace(c), card.target)
+            if (file.isFile) {
+                runCatching { c.startActivity(android.content.Intent(c, OrionDesignActivity::class.java).putExtra(OrionDesignActivity.EXTRA_FILE, file.path).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                return
+            }
+        }
         if (popup && OrionPopup.enabled) {
             val shown = when (card.kind) {
                 Kind.PREVIEW -> OrionPopup.Content(card.title.removePrefix("Preview · "), url = card.target)

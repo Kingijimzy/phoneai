@@ -1707,6 +1707,11 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // A request sent from another screen (the design view) goes out in the open conversation.
+        intent.getStringExtra(EXTRA_INITIAL_PROMPT)?.takeIf { it.isNotBlank() }?.let { prompt ->
+            intent.removeExtra(EXTRA_INITIAL_PROMPT)
+            window.decorView.post { if (!isFinishing && !isDestroyed && ::input.isInitialized) { input.setText(prompt); sendMessage() } }
+        }
         intent.getStringExtra(EXTRA_OPEN_BROWSER_URL)?.takeIf { it.isNotBlank() }?.let { target ->
             window.decorView.post { if (!isFinishing && !isDestroyed) showChatBrowserPopup(target) }
         }

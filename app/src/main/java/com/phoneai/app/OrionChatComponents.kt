@@ -1,5 +1,8 @@
 package com.phoneai.app
 
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material.icons.rounded.ThumbDown
+import androidx.compose.material.icons.rounded.ThumbUp
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -425,7 +428,7 @@ internal fun ChatBubble(
                 (if (mine) Modifier.widthIn(max = 320.dp) else Modifier.fillMaxWidth(if (note) 1f else .98f))
                     .then(
                         if (pictureOnly) Modifier
-                        else if (mine) Modifier.clip(RoundedCornerShape(22.dp)).background(Color(0xFF1C1C21))
+                        else if (mine) Modifier.orionGlass(RoundedCornerShape(22.dp, 22.dp, 6.dp, 22.dp))
                         else if (note && !bare) Modifier
                         else if (boxed) Modifier
                             .clip(RoundedCornerShape(16.dp))
@@ -587,6 +590,20 @@ internal fun ChatBubble(
                         java.text.SimpleDateFormat(if (ageDays >= 1) "d MMM, HH:mm" else "HH:mm", java.util.Locale.getDefault()).format(java.util.Date(item.id))
                     }
                     Text(stamp, color = ChatMuted, fontSize = 10.sp, modifier = Modifier.padding(top = 3.dp, start = if (mine) 0.dp else 2.dp))
+                }
+                if (!mine && !note && !actionsVisible && item.text.isNotBlank() && onRetry != null) {
+                    val rateCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+                    var rated by remember(item.id) { mutableStateOf("") }
+                    fun rate(word: String) {
+                        rated = word
+                        Thread { runCatching { OrionJournal.append(rateCtx, goal = "Reply: " + item.text.take(160), outcome = "Kingi marked it $word") } }.start()
+                    }
+                    Row(Modifier.padding(top = 6.dp).alpha(if (rated.isBlank()) .45f else .7f), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ChatActionIcon(Icons.Rounded.ContentCopy, "Copy reply", ChatCopy) { clipboard.setText(AnnotatedString(OrionPaste.plain(item.text))) }
+                        ChatActionIcon(Icons.Rounded.Refresh, "Retry reply", ChatCopy) { onRetry() }
+                        if (rated != "bad") ChatActionIcon(Icons.Rounded.ThumbUp, "Good reply", ChatCopy) { rate("good") }
+                        if (rated != "good") ChatActionIcon(Icons.Rounded.ThumbDown, "Bad reply", ChatCopy) { rate("bad") }
+                    }
                 }
                 AnimatedVisibility(visible = actionsVisible && !note, enter = OrionMotion.chipEnter()) {
                     Row(

@@ -298,7 +298,7 @@ internal fun OrionArtifactCardRow(text: String, modifier: Modifier = Modifier) {
             val kindLine = when (card.kind) {
                 OrionArtifactCards.Kind.CODE -> "Code · " + card.extra.uppercase()
                 OrionArtifactCards.Kind.FILE -> (if (ext.isBlank()) "File" else "Document · $ext")
-                OrionArtifactCards.Kind.SITE -> "Website · tap to open"
+                OrionArtifactCards.Kind.SITE -> "Design · view, edit, continue"
                 OrionArtifactCards.Kind.PREVIEW -> "Live preview"
             }
             val label = when (card.kind) {
@@ -308,7 +308,7 @@ internal fun OrionArtifactCardRow(text: String, modifier: Modifier = Modifier) {
                 else -> card.title
             }
             Column(
-                Modifier.fillMaxWidth().clip(shape).background(OrionUiPalette.raised).border(1.dp, OrionUiPalette.borderStrong, shape)
+                Modifier.fillMaxWidth().orionGlass(shape)
                     .androidxAnimateSize().clickable { expanded = !expanded }.padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {

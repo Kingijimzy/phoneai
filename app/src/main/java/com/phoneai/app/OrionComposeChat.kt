@@ -781,9 +781,10 @@ internal fun OrionComposeChatScreen(
     if (showEverything) OrionEverythingSheet(onDismiss = { showEverything = false }, onAction = { if (it == "history") onHistory() else onMenuAction(it) })
     if (showRunSheet) OrionRunSheet(onDismiss = { showRunSheet = false }, onResume = { onSend(it) }, events = activityEvents)
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().background(Color(0xFF000000)).imePadding()) {
+    val moodLight by animateColorAsState(orionMoodLight(effectiveOrbMode, busy), tween(900), label = "orion-mood-light")
+    Column(Modifier.fillMaxSize().background(OrionUiPalette.background).orionAmbient(moodLight).imePadding()) {
         // Top bar: back, title + live link count, LIVE (model) pill, Activity toggle, overflow.
-        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp).orionGlass(RoundedCornerShape(28.dp), 2).padding(start = 6.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(38.dp).clip(CircleShape)
                     .semantics { contentDescription = "Back"; role = Role.Button }.clickable(role = Role.Button, onClick = onBack),
@@ -869,8 +870,8 @@ internal fun OrionComposeChatScreen(
             AnimatedVisibility(visible = jobCard != null, enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(220)), exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(160))) {
                 val job = jobCard
                 if (job != null) Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(18.dp)).background(OrionUiPalette.raised)
-                        .border(1.dp, OrionUiPalette.border, RoundedCornerShape(18.dp)).padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 6.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).orionGlass(RoundedCornerShape(22.dp))
+                        .padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -968,7 +969,7 @@ internal fun OrionComposeChatScreen(
                 exit = fadeOut(OrionMotion.instant()) + androidx.compose.animation.scaleOut(targetScale = 0.6f)
             ) {
                 Box(
-                    Modifier.size(44.dp).clip(CircleShape).background(OrionUiPalette.raised).softEdge(CircleShape)
+                    Modifier.size(44.dp).orionGlass(CircleShape, 2)
                         .clickable(role = Role.Button) {
                             val lastItem = listState.layoutInfo.totalItemsCount - 1
                             if (lastItem >= 0) chatScrollScope.launch { listState.animateScrollToItem(lastItem) }
@@ -1012,7 +1013,7 @@ internal fun OrionComposeChatScreen(
                 }
             }
             queued.forEachIndexed { index, waiting ->
-                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(start = 12.dp, end = 4.dp),
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).orionGlass(RoundedCornerShape(16.dp)).padding(start = 12.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text("Next · " + waiting.replace('\n', ' ').take(60), color = ChatMuted, fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f))
                     Icon(Icons.Rounded.Close, "Remove queued message", tint = ChatMuted, modifier = Modifier.clickable { queued.removeAt(index) }.padding(10.dp).size(14.dp))
@@ -1020,7 +1021,19 @@ internal fun OrionComposeChatScreen(
             }
             if (draft.isEmpty() && editingOriginal == null) OrionQuickBar(onEverything = { showEverything = true }, modifier = Modifier.padding(bottom = 8.dp))
             val hasPayload = draft.isNotBlank() || pastedBlocks.isNotEmpty()
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(OrionUiPalette.raised).animateContentSize(OrionMotion.resize()).padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Column(Modifier.fillMaxWidth().orionGlass(RoundedCornerShape(30.dp), 2).animateContentSize(OrionMotion.resize()).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                // Voice grows out of the composer: the orb rises here instead of taking over the screen.
+                val voiceOpen = showTranscript && (effectiveOrbMode == OrbView.Mode.LISTENING || effectiveOrbMode == OrbView.Mode.SPEAKING)
+                AnimatedVisibility(voiceOpen, enter = fadeIn(tween(260)) + androidx.compose.animation.expandVertically(tween(420)), exit = fadeOut(tween(160)) + androidx.compose.animation.shrinkVertically(tween(300))) {
+                    Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(if (effectiveOrbMode == OrbView.Mode.SPEAKING) "Speaking" else "I'm listening.", color = OrionUiPalette.text, fontSize = 20.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)
+                        OrionOrb(
+                            Modifier.padding(top = 8.dp).size(150.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onVoice).semantics { contentDescription = "End voice" },
+                            level = orbMicLevel, mode = effectiveOrbMode, speechAmplitude = orbSpeechAmplitude, wordPulse = orbWordPulse
+                        )
+                        Text("Tap the orb to end", color = ChatMuted, fontSize = 11.sp)
+                    }
+                }
                 AnimatedVisibility(selectedImages.isNotEmpty() || pastedBlocks.isNotEmpty(), enter = OrionMotion.panelEnter(), exit = OrionMotion.panelExit()) {
                     Column {
                     Text(

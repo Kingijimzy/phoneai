@@ -64,8 +64,8 @@ internal fun OrionProjectBar(busy: Boolean, lineCount: Int) {
         val next = s.stages.indexOfFirst { !it.done }
         val fraction by animateFloatAsState(OrionProjectSpine.progress(s), tween(600), label = "project")
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(18.dp)).background(OrionUiPalette.raised)
-                .border(1.dp, OrionUiPalette.border, RoundedCornerShape(18.dp)).clickable { open = !open }.animateContentSize(tween(220))
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).orionGlass(RoundedCornerShape(22.dp))
+                .clickable { open = !open }.animateContentSize(tween(220))
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
