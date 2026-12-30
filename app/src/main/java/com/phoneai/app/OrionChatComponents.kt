@@ -1437,15 +1437,21 @@ internal fun OrionLiveMetricsBar() {
         ) {
             Box(
                 Modifier.size(5.dp).clip(CircleShape)
-                    .background(if (anyFailure) Color(0xFFFF8A8A) else (if (s.active) ChatMint else ChatMuted).copy(alpha = if (s.active) dot else .5f))
+                    .background((if (s.active) ChatMint else ChatMuted).copy(alpha = if (s.active) dot else .5f))
             )
+            // Only the failure itself is red; the rest stays quiet.
+            val failedColor = OrionUiPalette.danger
             Text(
-                chips.joinToString("  ·  "),
-                color = if (anyFailure) Color(0xFFFF9A9A) else OrionUiPalette.secondaryText,
-                fontSize = 10.sp,
+                buildAnnotatedString {
+                    chips.forEachIndexed { i, chip ->
+                        if (i > 0) append("  ·  ")
+                        if (chip.endsWith("failed")) withStyle(SpanStyle(color = failedColor)) { append(chip) } else append(chip)
+                    }
+                },
+                color = OrionUiPalette.muted,
+                fontSize = 11.sp,
                 maxLines = 1,
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                letterSpacing = .2.sp
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

@@ -875,12 +875,11 @@ internal fun OrionComposeChatScreen(
             AnimatedVisibility(visible = jobCard != null, enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(220)), exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(160))) {
                 val job = jobCard
                 if (job != null) Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).orionGlass(RoundedCornerShape(22.dp))
-                        .padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 6.dp),
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, top = 2.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("UNFINISHED  ·  " + job.status, color = OrionUiPalette.accent, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("Unfinished", color = OrionUiPalette.accent, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                         Text(job.objective, color = ChatCopy, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text("Stopped at: " + job.lastStep + if (job.lastOk) "" else " (failed)", color = ChatMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
