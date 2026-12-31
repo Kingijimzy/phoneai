@@ -44,6 +44,8 @@ import java.net.URL
 
 /** Orion's control room: turn things on, save keys, tune the voice, manage memory, test recording. */
 class SettingsActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private companion object { const val REQUEST_KNOWLEDGE_IMPORT = 7421; const val REQUEST_SKILL_IMPORT = 7422; const val REQUEST_SKILL_EXPORT = 7423 }
     private lateinit var status: TextView
     private lateinit var chatBtn: Button

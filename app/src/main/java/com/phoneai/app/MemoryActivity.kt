@@ -24,6 +24,8 @@ import java.util.Date
 
 /** Local-first memory browser. Entries remain in app-private storage on this device. */
 class MemoryActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private var query = ""
     private lateinit var page: LinearLayout
     private lateinit var count: TextView

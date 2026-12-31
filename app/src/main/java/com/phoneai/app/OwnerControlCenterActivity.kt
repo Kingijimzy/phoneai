@@ -21,6 +21,8 @@ import android.widget.Toast
  * is non-exported and screenshots are blocked while it is visible.
  */
 class OwnerControlCenterActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     companion object {
         private const val REQUEST_OWNER_AUTH = 9184
         private const val PREFS = "phoneai_owner"

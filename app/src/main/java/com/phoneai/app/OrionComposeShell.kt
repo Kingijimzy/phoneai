@@ -1,5 +1,15 @@
 package com.phoneai.app
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material.icons.rounded.Send
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.horizontalScroll
+import android.content.Intent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -57,10 +67,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -154,162 +160,119 @@ private fun HomePage(
     val entityName = Prefs.orionEntityName(context)
     val setupNeeded = status.contains("0 AI provider", true)
     val controlOff = status.contains("not enabled", true)
-    val activePresence = status.contains("listen", true) || status.contains("think", true) ||
-        status.contains("speak", true) || status.contains("work", true) || status.contains("act", true)
-    val presenceColor by animateColorAsState(
-        targetValue = when {
-            status.contains("error", true) || status.contains("approval", true) -> OrionUiPalette.warning
-            activePresence -> Silver
-            setupNeeded || controlOff -> Muted
-            else -> OrionUiPalette.success
-        },
-        animationSpec = tween(320),
-        label = "home-presence-color"
-    )
-    val presenceAlpha by rememberPulse(activePresence, 0.18f, 0.68f, 1100, "home-presence-alpha")
-    val presenceScale by rememberPulse(activePresence, 0.8f, 1.2f, 1100, "home-presence-scale")
-    Column(
-        Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState())
-            .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
-                    .background(PanelRaised).border(1.dp, Hairline, RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
-            ) { Icon(Icons.Rounded.AutoAwesome, null, tint = Silver, modifier = Modifier.size(21.dp)) }
-            Spacer(Modifier.width(11.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(entityName.uppercase(), color = Copy, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Text("YOUR PERSONAL COMPANION", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
-            }
-            Spacer(Modifier.weight(1f))
-            Row(
-                Modifier.clip(CircleShape).background(Panel).border(1.dp, Hairline, CircleShape)
-                    .heightIn(min = 44.dp).clickable(role = androidx.compose.ui.semantics.Role.Button) { onOpenSettings(null) }
-                    .semantics { contentDescription = "Open system settings"; role = androidx.compose.ui.semantics.Role.Button }
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                Box(Modifier.size(7.dp).clip(CircleShape).background(if (setupNeeded || controlOff) Muted else Silver))
-                Text("SYSTEM", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-                Icon(Icons.Rounded.ChevronRight, null, tint = Muted, modifier = Modifier.size(13.dp))
-            }
+    val greeting = remember {
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        if (hour < 5) "Still up?" else if (hour < 12) "Good morning." else if (hour < 17) "Good afternoon." else "Good evening."
+    }
+    var job by remember { mutableStateOf<OrionCurrentJob.Record?>(null) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        job = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { OrionCurrentJob.resumeCard(context) }.getOrNull() }
+    }
+    // Whatever is asked here lands in the one conversation and is sent straight away.
+    fun ask(text: String) {
+        context.startActivity(Intent(context, MainChatActivity::class.java)
+            .putExtra(MainChatActivity.EXTRA_INITIAL_PROMPT, text)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    }
+    var draft by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().background(Ink).orionAmbient(orionMoodLight(OrbView.Mode.IDLE, false)).orionAurora(.3f).imePadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(entityName, color = Copy, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 4.dp))
+            RoundAction(Icons.Rounded.Settings, "Open system settings", 42) { onOpenSettings(null) }
         }
-
-        // The home screen is an overview of the companion. Chat remains the single front door.
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Panel)
-                .border(1.dp, Hairline, RoundedCornerShape(22.dp)).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(11.dp)
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Box(Modifier.size(12.dp), contentAlignment = Alignment.Center) {
-                    if (activePresence) {
-                        Box(Modifier.size(12.dp).graphicsLayer { scaleX = presenceScale; scaleY = presenceScale }
-                            .drawBehind { drawCircle(presenceColor.copy(alpha = presenceAlpha)) })
-                    }
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(presenceColor))
-                }
-                Text("CENTRAL BRAIN", color = Silver, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                Spacer(Modifier.weight(1f))
-                Text("ONE ORION · ONE CONVERSATION", color = Muted, fontSize = 8.sp, letterSpacing = .5.sp)
-            }
+            OrionOrb(
+                Modifier.padding(top = 8.dp).size(168.dp).pressScale(0.92f).clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onOpenVoice).semantics { contentDescription = "Continue by voice" },
+                level = 0f, mode = OrbView.Mode.IDLE, speechAmplitude = 0f, wordPulse = 0f
+            )
+            Text(greeting, color = Copy, fontSize = 28.sp, fontFamily = FontFamily.Serif, modifier = Modifier.padding(top = 12.dp))
             Text(
                 when {
-                    setupNeeded -> "Connect Orion's intelligence"
-                    controlOff -> "Your companion is ready to talk"
+                    setupNeeded -> "Connect an AI provider to begin. Tap here."
+                    controlOff -> "I can talk. Phone actions need access. Tap here."
                     else -> "What should we work on?"
                 },
-                color = Copy, fontSize = 23.sp, lineHeight = 29.sp, fontWeight = FontWeight.SemiBold
+                color = if (setupNeeded || controlOff) OrionUiPalette.warning else Muted, fontSize = 14.sp,
+                modifier = Modifier.padding(top = 4.dp).clickable { if (setupNeeded) onOpenSettings("providers") else if (controlOff) onOpenSettings("permissions") else onOpenChat() }.padding(6.dp)
             )
-            Text(
-                when {
-                    setupNeeded -> "Connect an AI provider in Settings before starting model-powered work."
-                    controlOff -> "Chat is available. Phone actions remain unavailable until the required device access is enabled."
-                    else -> "Ask once. Orion can plan, use connected capabilities, coordinate specialists and bring the result back here."
-                },
-                color = Muted, fontSize = 12.sp, lineHeight = 18.sp
-            )
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp)).background(Silver)
-                    .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpenChat)
-                    .semantics { contentDescription = "Open Orion chat"; role = androidx.compose.ui.semantics.Role.Button }
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
-            ) {
-                Icon(Icons.Rounded.ChatBubbleOutline, null, tint = Ink, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(9.dp))
-                Text("Open Orion Chat", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.width(7.dp))
-                Icon(Icons.Rounded.ChevronRight, null, tint = Ink, modifier = Modifier.size(18.dp))
+            job?.let { unfinished ->
+                Row(Modifier.fillMaxWidth().padding(top = 14.dp).pressScale(0.97f).clickable { job = null; ask("continue") }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Unfinished", color = OrionAuroraCyan, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        Text(unfinished.objective, color = Copy, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    Icon(Icons.Rounded.ChevronRight, "Resume", tint = Muted, modifier = Modifier.size(22.dp))
+                }
             }
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    "What were we doing last?" to "What were we working on last, and where did we stop?",
+                    "Plan my day" to "Help me plan my day from what you know I have going on.",
+                    "Check my phone" to "Check my phone: battery, storage and anything that needs my attention.",
+                    "What did you notice?" to "What have you noticed lately that I should know about?"
+                ).forEach { (label, prompt) ->
+                    Text(label, color = Copy, fontSize = 13.sp,
+                        modifier = Modifier.pressScale(0.94f).orionGlass(RoundedCornerShape(50), 2).clickable(role = Role.Button) { ask(prompt) }.padding(horizontal = 14.dp, vertical = 11.dp))
+                }
+            }
+            val places = listOf(
+                Triple("Tasks", Icons.Rounded.TaskAlt, onOpenTasks),
+                Triple("Team", Icons.Rounded.SmartToy, onOpenAgents),
+                Triple("Trading", Icons.Rounded.Bolt, onOpenTrading),
+                Triple("Memory", Icons.Rounded.Memory, onOpenMemory),
+                Triple("Browser", Icons.Rounded.Public, onOpenBrowser),
+                Triple("Teach", Icons.Rounded.AutoAwesome, onOpenUtilities),
+                Triple("Library", Icons.Rounded.Widgets, { context.startActivity(Intent(context, OrionLibraryActivity::class.java)) }),
+                Triple("Access", Icons.Rounded.Tune, { onOpenSettings(null) })
+            )
+            Column(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                places.chunked(4).forEach { row ->
+                    Row(Modifier.fillMaxWidth()) {
+                        row.forEach { (label, icon, open) ->
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                RoundAction(icon, label, 54, open)
+                                Text(label, color = Muted, fontSize = 11.sp, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(PanelRaised)
-                    .heightIn(min = 48.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpenVoice)
-                    .semantics { contentDescription = "Continue by voice"; role = androidx.compose.ui.semantics.Role.Button }
-                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp))
+                    .background(Brush.horizontalGradient(listOf(Color(0x1FFFFFFF), OrionAuroraBlue.copy(alpha = .30f))))
+                    .border(0.6.dp, Color(0x30FFFFFF), RoundedCornerShape(26.dp)).padding(start = 18.dp, end = 5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Rounded.GraphicEq, null, tint = Silver, modifier = Modifier.size(19.dp))
-                Spacer(Modifier.width(9.dp))
-                Text("Continue by voice", color = Copy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.weight(1f))
-                Text("SAME BRAIN", color = Muted, fontSize = 8.sp, letterSpacing = .8.sp)
+                Box(Modifier.weight(1f).padding(vertical = 14.dp)) {
+                    if (draft.isEmpty()) Text("Ask anything…", color = OrionUiPalette.secondaryText, fontSize = 15.sp)
+                    BasicTextField(value = draft, onValueChange = { draft = it }, maxLines = 4,
+                        textStyle = TextStyle(color = Copy, fontSize = 15.sp), cursorBrush = SolidColor(OrionAuroraCyan),
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Message Orion" })
+                }
+                Box(
+                    Modifier.pressScale(0.86f).size(42.dp).clip(CircleShape).background(Color.White)
+                        .clickable(role = Role.Button) { if (draft.isBlank()) onOpenChat() else { ask(draft.trim()); draft = "" } }
+                        .semantics { contentDescription = if (draft.isBlank()) "Open Orion chat" else "Send message" },
+                    contentAlignment = Alignment.Center
+                ) { Icon(if (draft.isBlank()) Icons.Rounded.ChatBubbleOutline else Icons.Rounded.Send, null, tint = Ink, modifier = Modifier.size(20.dp)) }
             }
         }
-
-        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text("YOUR WORKSPACE", color = Copy, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            Text("Connected areas Orion can coordinate from the main conversation.", color = Muted, fontSize = 11.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                HomeActionCard("Tasks & workflows", "Objectives, progress and recovery", Icons.Rounded.TaskAlt, Modifier.weight(1f), onOpenTasks)
-                HomeActionCard("Specialist team", "Delegate and review agent work", Icons.Rounded.SmartToy, Modifier.weight(1f), onOpenAgents)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                HomeActionCard("Trading Desk", "Markets, analysis and journal", Icons.Rounded.Bolt, Modifier.weight(1f), onOpenTrading)
-                HomeActionCard("Memory & learning", "Review saved context and lessons", Icons.Rounded.Memory, Modifier.weight(1f), onOpenMemory)
-            }
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("CONNECTED CAPABILITIES", color = Copy, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            ActionRow("Research & browser", "Ask Orion to research and return evidence in chat", Icons.Rounded.Public, onOpenBrowser)
-            ActionRow("Teach a workflow", "Record a repeatable procedure for Orion to learn", Icons.Rounded.AutoAwesome, onOpenUtilities)
-            ActionRow("System access & integrations", "Review provider setup, permissions and connected services", Icons.Rounded.Tune) { onOpenSettings(null) }
-        }
-
-        Text(
-            "Status is based on locally available setup information. A registered capability is not proof that a live service or background worker is currently running.",
-            color = Muted, fontSize = 10.sp, lineHeight = 15.sp
-        )
     }
 }
 
 @Composable
-private fun HomeActionCard(
-    title: String,
-    subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier.height(133.dp).clip(RoundedCornerShape(21.dp)).background(Panel)
-            .border(1.dp, OrionUiPalette.borderStrong, RoundedCornerShape(21.dp))
-            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
-            .semantics { contentDescription = "$title. $subtitle"; role = androidx.compose.ui.semantics.Role.Button }
-            .padding(15.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Icon(icon, null, tint = Silver, modifier = Modifier.size(25.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, color = Copy, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, color = Muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-    }
+private fun RoundAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, size: Int, onClick: () -> Unit) {
+    Box(
+        Modifier.pressScale(0.88f).size(size.dp).orionGlass(CircleShape, 2)
+            .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
+        contentAlignment = Alignment.Center
+    ) { Icon(icon, null, tint = Copy, modifier = Modifier.size(22.dp)) }
 }
 
 @Composable
@@ -474,13 +437,13 @@ private fun PageHeading(title: String, subtitle: String) {
 @Composable
 private fun ActionRow(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp)).background(PanelRaised).border(1.dp, Hairline.copy(alpha = .8f), RoundedCornerShape(12.dp))
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).pressScale(0.97f).clip(RoundedCornerShape(16.dp))
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             .semantics { contentDescription = "$title. $subtitle"; role = androidx.compose.ui.semantics.Role.Button }
-            .padding(14.dp),
+            .padding(vertical = 10.dp, horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(9.dp)).background(PanelRaised).border(1.dp, Hairline.copy(alpha = .65f), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(42.dp).orionGlass(CircleShape, 2), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = Silver, modifier = Modifier.size(21.dp))
         }
         Spacer(Modifier.width(13.dp))
@@ -534,9 +497,7 @@ private fun BottomDock(selected: String, onSelect: (String) -> Unit) {
         // Keep the dock above Android's gesture/navigation area on Android 15+ edge-to-edge windows.
         Modifier.fillMaxWidth().navigationBarsPadding()
             .padding(start = 13.dp, end = 13.dp, top = 5.dp, bottom = 8.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(Panel)
-            .border(1.dp, Color(0xFF383838), RoundedCornerShape(20.dp))
+            .orionGlass(RoundedCornerShape(30.dp), 2)
             .padding(horizontal = 7.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -546,8 +507,7 @@ private fun BottomDock(selected: String, onSelect: (String) -> Unit) {
         }
         Box(
             Modifier.weight(1.12f).height(58.dp).clip(RoundedCornerShape(16.dp))
-                .background(PanelRaised)
-                .border(1.5.dp, Silver, RoundedCornerShape(16.dp))
+                .background(OrionAuroraBrush)
                 .clickable { onSelect("Live") },
             contentAlignment = Alignment.Center
         ) {

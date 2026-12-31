@@ -24,6 +24,8 @@ import java.util.Locale
  * activities own their feature surfaces. No hidden legacy home tree is built.
  */
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     companion object {
         @Volatile private var crashDiagnosticsInstalled = false
     }

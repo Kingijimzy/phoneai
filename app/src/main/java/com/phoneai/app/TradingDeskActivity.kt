@@ -16,6 +16,8 @@ import android.widget.TextView
 
 /** Trading workspace backed by Orion's canonical TradingDesk model. Coaching stays in central chat. */
 class TradingDeskActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private enum class Tab { DESK, PLAYBOOK, EVIDENCE }
     private lateinit var root: LinearLayout
     private lateinit var body: LinearLayout

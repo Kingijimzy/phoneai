@@ -7,6 +7,8 @@ import android.os.Bundle
 
 /** Invisible screen that shows Android's "Start recording?" permission popup. */
 class RecordRequestActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         try {

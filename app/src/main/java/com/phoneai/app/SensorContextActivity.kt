@@ -16,6 +16,8 @@ import android.widget.Toast
 
 /** Visible, per-scope consent dashboard. Sensor collection is foreground-only in this screen. */
 class SensorContextActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private lateinit var root: LinearLayout
     private lateinit var status: TextView
     private var sampler: OrionSensorContextSampler? = null

@@ -50,6 +50,8 @@ import kotlinx.coroutines.withContext
 
 /** A file has its own page: the chat only shows its row. */
 class OrionFileActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val path = intent.getStringExtra(PATH).orEmpty()

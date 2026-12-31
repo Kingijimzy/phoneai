@@ -16,6 +16,8 @@ import java.util.Locale
 
 /** Honest local readiness snapshot; this is not a benchmark or a promise every action works. */
 class OrionCapabilityReportActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private lateinit var page: LinearLayout
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun label(value: String, size: Float, color: Int, bold: Boolean = false) =

@@ -1,5 +1,6 @@
 package com.phoneai.app
 
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.ui.zIndex
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
@@ -784,43 +785,48 @@ internal fun OrionComposeChatScreen(
     Box(Modifier.fillMaxSize()) {
     OrionSheetHost(Modifier.zIndex(20f))
     val moodLight by animateColorAsState(orionMoodLight(effectiveOrbMode, busy), tween(900), label = "orion-mood-light")
-    Column(Modifier.fillMaxSize().background(OrionUiPalette.background).orionAmbient(moodLight).imePadding()) {
-        // Top bar: back, title + live link count, LIVE (model) pill, Activity toggle, overflow.
-        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    val auroraLift by animateFloatAsState(if (busy || effectiveOrbMode != OrbView.Mode.IDLE) 1f else .35f, tween(1200), label = "orion-aurora")
+    Column(Modifier.fillMaxSize().background(OrionUiPalette.background).orionAmbient(moodLight).orionAurora(auroraLift).imePadding()) {
+        // Top bar: back, the model pill in the middle, new chat and the menu, all floating round glass.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(38.dp).clip(CircleShape)
+                Modifier.pressScale(0.88f).size(42.dp).orionGlass(CircleShape, 2)
                     .semantics { contentDescription = "Back"; role = Role.Button }.clickable(role = Role.Button, onClick = onBack),
                 contentAlignment = Alignment.Center
             ) { Icon(Icons.Rounded.ArrowBack, null, tint = ChatCopy, modifier = Modifier.size(19.dp)) }
-            Spacer(Modifier.width(6.dp))
-            Column(Modifier.weight(1f)) {
-                Text(chatTitle.ifBlank { "Orion" }, color = ChatCopy, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(OrionNodes.headline(linked), color = ChatMuted, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Balances the two buttons on the right, so the pill sits dead centre.
+            Spacer(Modifier.width(50.dp))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Row(
+                    Modifier.pressScale(0.95f).orionGlass(RoundedCornerShape(50), 2).then(if (providerReady) Modifier else Modifier.border(1.dp, OrionUiPalette.warning, RoundedCornerShape(50)))
+                        .clickable(role = Role.Button) { showModelSheet = true }
+                        .semantics { contentDescription = "Choose model; $shownProvider $modelLabel"; role = Role.Button }
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(7.dp).drawBehind { drawCircle(statusDotColor.copy(alpha = if (presenceActive) .5f + presenceAlpha * .5f else .9f)) })
+                    Spacer(Modifier.width(7.dp))
+                    Text(modelLabel, color = ChatCopy, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 140.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Icon(Icons.Rounded.ExpandMore, null, tint = OrionAuroraCyan, modifier = Modifier.size(17.dp))
+                }
             }
-            Row(
-                Modifier.pressScale(0.94f).orionGlass(RoundedCornerShape(50)).then(if (providerReady) Modifier else Modifier.border(1.dp, OrionUiPalette.warning, RoundedCornerShape(50)))
-                    .clickable(role = Role.Button) { showModelSheet = true }
-                    .semantics { contentDescription = "Choose model; $shownProvider $modelLabel"; role = Role.Button }
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(Modifier.size(7.dp).drawBehind { drawCircle(statusDotColor.copy(alpha = if (presenceActive) .5f + presenceAlpha * .5f else .9f)) })
-                Spacer(Modifier.width(6.dp))
-                Text("LIVE", color = OrionUiPalette.secondaryText, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            }
+            Box(
+                Modifier.pressScale(0.88f).size(42.dp).orionGlass(CircleShape, 2)
+                    .semantics { contentDescription = "New chat"; role = Role.Button }.clickable(role = Role.Button, onClick = onNewChat),
+                contentAlignment = Alignment.Center
+            ) { Icon(Icons.Rounded.Edit, null, tint = ChatCopy, modifier = Modifier.size(18.dp)) }
             Spacer(Modifier.width(8.dp))
-            Text(if (showTranscript) "Stage" else "Chat", color = OrionUiPalette.secondaryText, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                modifier = Modifier.pressScale(0.94f).orionGlass(RoundedCornerShape(50))
-                    .clickable(role = Role.Button) { showTranscript = !showTranscript }.padding(horizontal = 13.dp, vertical = 8.dp))
             Box {
                 Box(
-                    Modifier.pressScale(0.88f).size(40.dp).clip(CircleShape).semantics { contentDescription = "More options"; role = Role.Button }.clickable { menuExpanded = true },
+                    Modifier.pressScale(0.88f).size(42.dp).orionGlass(CircleShape, 2).semantics { contentDescription = "More options"; role = Role.Button }.clickable { menuExpanded = true },
                     contentAlignment = Alignment.Center
                 ) { Icon(Icons.Rounded.MoreVert, "More options", tint = ChatCopy, modifier = Modifier.size(19.dp)) }
                 OrionMenuCard(expanded = menuExpanded, onDismiss = { menuExpanded = false }) {
                     val menuCtx = androidx.compose.ui.platform.LocalContext.current
                     fun go(block: () -> Unit): () -> Unit = { menuExpanded = false; block() }
-                    OrionMenuSection("Conversation")
+                    OrionMenuSection(chatTitle.ifBlank { "Conversation" })
+                    OrionMenuRow(if (showTranscript) "Stage view" else "Chat view", Icons.Rounded.AutoAwesome, OrionNodes.headline(linked), onClick = go { showTranscript = !showTranscript })
                     OrionMenuRow(if (commandMode) "Talk mode" else "Command mode", Icons.Rounded.Bolt, if (commandMode) "Back to conversation" else "Short, direct orders", onClick = go { onModeChange(!commandMode) })
                     OrionMenuRow("New chat", Icons.Rounded.Add, onClick = go { onNewChat() })
                     OrionMenuRow("History", Icons.Rounded.History, onClick = go { onHistory() })
@@ -1025,7 +1031,7 @@ internal fun OrionComposeChatScreen(
             }
             if (draft.isEmpty() && editingOriginal == null) OrionQuickBar(onEverything = { showEverything = true }, modifier = Modifier.padding(bottom = 8.dp))
             val hasPayload = draft.isNotBlank() || pastedBlocks.isNotEmpty()
-            Column(Modifier.fillMaxWidth().orionGlass(RoundedCornerShape(30.dp), 2).animateContentSize(OrionMotion.resize()).padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Column(Modifier.fillMaxWidth().animateContentSize(OrionMotion.resize())) {
                 // Voice grows out of the composer: the orb rises here instead of taking over the screen.
                 val voiceOpen = showTranscript && (effectiveOrbMode == OrbView.Mode.LISTENING || effectiveOrbMode == OrbView.Mode.SPEAKING)
                 AnimatedVisibility(voiceOpen, enter = fadeIn(tween(260)) + androidx.compose.animation.expandVertically(tween(420)), exit = fadeOut(tween(160)) + androidx.compose.animation.shrinkVertically(tween(300))) {
@@ -1075,49 +1081,63 @@ internal fun OrionComposeChatScreen(
                     }
                     }
                 }
-                Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)) {
-                    if (draft.isEmpty()) Text(if (busy || effectiveOrbMode != OrbView.Mode.IDLE) "Type to Orion while you talk…" else if (commandMode) "Describe the task…" else "Ask Orion anything…", color = ChatMuted, fontSize = 15.sp)
-                    BasicTextField(
-                        value = draft,
-                        onValueChange = { v ->
-                            val (kept, pasted) = OrionPaste.split(draft, v)
-                            if (pasted != null) pastedBlocks = pastedBlocks + pasted
-                            draft = kept
-                            if (kept.isNotEmpty()) OrionCharacterBus.signal("typing")
-                        },
-                        modifier = Modifier.fillMaxWidth().focusRequester(composerFocusRequester).semantics { contentDescription = if (commandMode) "Describe a task for Orion" else "Message Orion" },
-                        textStyle = TextStyle(color = ChatCopy, fontSize = 15.sp, lineHeight = 21.sp),
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = if (commandMode) androidx.compose.ui.text.input.KeyboardCapitalization.None else androidx.compose.ui.text.input.KeyboardCapitalization.Sentences,
-                            autoCorrect = !commandMode,
-                            imeAction = ImeAction.Default
-                        ),
-                        maxLines = 8
-                    )
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     Box(
-                        Modifier.pressScale(0.86f).size(40.dp).orionGlass(CircleShape).clickable(role = Role.Button, onClick = onPickImage)
+                        Modifier.pressScale(0.86f).size(52.dp).orionGlass(CircleShape, 2).clickable(role = Role.Button, onClick = onPickImage)
                             .semantics { contentDescription = "Attach file or image"; role = Role.Button },
                         contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Rounded.Add, null, tint = ChatCopy, modifier = Modifier.size(21.dp)) }
+                    ) { Icon(Icons.Rounded.Add, null, tint = ChatCopy, modifier = Modifier.size(23.dp)) }
                     Spacer(Modifier.width(8.dp))
-                    Text(modelLabel, color = ChatCopy, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.pressScale(0.95f).widthIn(max = 170.dp).orionGlass(RoundedCornerShape(50))
-                            .clickable(role = Role.Button) { showModelSheet = true }
-                            .semantics { contentDescription = "Choose model; $shownProvider $modelLabel"; role = Role.Button }
-                            .padding(horizontal = 12.dp, vertical = 9.dp))
-                    Spacer(Modifier.weight(1f))
-                    if (!hasPayload && selectedImages.isEmpty() && !busy) {
-                        ComposerButton(Icons.Rounded.GraphicEq, "Start live voice", onVoice, secondary = false)
-                    } else {
-                        ComposerButton(
-                            if (busy && !hasPayload) Icons.Rounded.Stop else Icons.Rounded.Send,
-                            if (busy && !hasPayload) "Stop response" else "Send message",
-                            { if (busy && !hasPayload) onStop() else submitDraft() },
-                            secondary = busy && !hasPayload
-                        )
+                    Row(
+                        Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp))
+                            .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0x1FFFFFFF), OrionAuroraBlue.copy(alpha = .30f))))
+                            .border(0.6.dp, Color(0x30FFFFFF), RoundedCornerShape(26.dp))
+                            .padding(start = 18.dp, end = 5.dp),
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Box(Modifier.weight(1f).heightIn(min = 52.dp).padding(vertical = 13.dp), contentAlignment = Alignment.CenterStart) {
+                            if (draft.isEmpty()) Text(if (busy || effectiveOrbMode != OrbView.Mode.IDLE) "Type while you talk…" else if (commandMode) "Describe the task…" else "Ask anything…", color = OrionUiPalette.secondaryText, fontSize = 15.sp, maxLines = 1)
+                            BasicTextField(
+                                value = draft,
+                                onValueChange = { v ->
+                                    val (kept, pasted) = OrionPaste.split(draft, v)
+                                    if (pasted != null) pastedBlocks = pastedBlocks + pasted
+                                    draft = kept
+                                    if (kept.isNotEmpty()) OrionCharacterBus.signal("typing")
+                                },
+                                modifier = Modifier.fillMaxWidth().focusRequester(composerFocusRequester).semantics { contentDescription = if (commandMode) "Describe a task for Orion" else "Message Orion" },
+                                textStyle = TextStyle(color = ChatCopy, fontSize = 15.sp, lineHeight = 21.sp),
+                                cursorBrush = androidx.compose.ui.graphics.SolidColor(OrionAuroraCyan),
+                                keyboardOptions = KeyboardOptions(
+                                    capitalization = if (commandMode) androidx.compose.ui.text.input.KeyboardCapitalization.None else androidx.compose.ui.text.input.KeyboardCapitalization.Sentences,
+                                    autoCorrect = !commandMode,
+                                    imeAction = ImeAction.Default
+                                ),
+                                maxLines = 8
+                            )
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        Box(Modifier.padding(bottom = 5.dp)) {
+                            val sending = hasPayload || selectedImages.isNotEmpty()
+                            if (!sending && !busy) {
+                                ComposerButton(Icons.Rounded.GraphicEq, "Open live call", { ctx.startActivity(android.content.Intent(ctx, LiveConversationActivity::class.java)) }, secondary = false)
+                            } else {
+                                ComposerButton(
+                                    if (busy && !hasPayload) Icons.Rounded.Stop else Icons.Rounded.Send,
+                                    if (busy && !hasPayload) "Stop response" else "Send message",
+                                    { if (busy && !hasPayload) onStop() else submitDraft() },
+                                    secondary = busy && !hasPayload
+                                )
+                            }
+                        }
                     }
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        Modifier.pressScale(0.86f).size(52.dp).clip(CircleShape).background(OrionAuroraBrush)
+                            .clickable(role = Role.Button, onClick = onVoice)
+                            .semantics { contentDescription = "Start live voice"; role = Role.Button },
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Rounded.Mic, null, tint = Color.White, modifier = Modifier.size(23.dp)) }
                 }
             }
         }

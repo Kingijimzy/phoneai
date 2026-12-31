@@ -16,6 +16,8 @@ import android.widget.Toast
 
 /** The companion identity page; presentation can change, authority and safety cannot. */
 class CharacterSettingsActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     private fun label(value: String, size: Float, color: Int, bold: Boolean = false) =

@@ -16,6 +16,8 @@ import kotlin.concurrent.thread
  * cache or any folder you choose, plus a download of the newest workflow-built APK straight from GitHub.
  */
 class OrionStorageActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private lateinit var root: LinearLayout
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 

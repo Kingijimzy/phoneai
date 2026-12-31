@@ -31,10 +31,9 @@ class LiveCallVisualView(context: Context) : View(context) {
         }
     }
 
-    private val ball = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val orb = OrionOrbPainter()
     private val halo = Paint(Paint.ANTI_ALIAS_FLAG)
     private var glowKey = ""
-    private var level = 0f
     @Volatile var style: Style = Style.ORB
         set(value) { field = value; invalidate() }
     @Volatile var mode: OrbView.Mode = OrbView.Mode.IDLE
@@ -148,7 +147,7 @@ class LiveCallVisualView(context: Context) : View(context) {
         when (style) {
             Style.DOT_MATRIX -> drawDots(canvas, w, h, t, now)
             Style.EYES -> drawEyes(canvas, w, h, t, now)
-            Style.ORB -> drawGlow(canvas, w, h, t)
+            Style.ORB -> drawOrb(canvas, w, h, t)
         }
         if (errorState) { paint.color = android.graphics.Color.BLACK; paint.alpha = 125; canvas.drawRect(0f, 0f, w, h, paint) }
         if (wordPulse > 0f) wordPulse = max(0f, wordPulse - if (reducedMotion) 1f else 0.11f)
@@ -158,32 +157,19 @@ class LiveCallVisualView(context: Context) : View(context) {
         if (animationEnabled && isShown && windowVisibility == VISIBLE && !reducedMotion) postInvalidateDelayed(frameDelay)
     }
 
-    private fun drawGlow(canvas: Canvas, w: Float, h: Float, t: Float) {
+    private fun drawOrb(canvas: Canvas, w: Float, h: Float, t: Float) {
         val cx = w / 2f
         val cy = h / 2f
-        val r = minOf(w, h) * .27f
-        val tint = orionMoodLight(mode, false).toArgb() or (0xFF shl 24)
+        val r = minOf(w, h) * .34f
+        val tint = orionMoodLight(mode, false).toArgb()
         val key = "$tint:$w:$h"
         if (key != glowKey) {
             glowKey = key
-            fun mix(a: Int, b: Int, k: Float): Int {
-                fun part(shift: Int) = (((a shr shift and 0xFF) * (1 - k)) + ((b shr shift and 0xFF) * k)).toInt() shl shift
-                return (0xFF shl 24) or part(16) or part(8) or part(0)
-            }
-            ball.shader = android.graphics.RadialGradient(cx - r * .3f, cy - r * .35f, r * 1.5f,
-                intArrayOf(mix(tint, -1, .75f), tint, mix(tint, 0xFF000000.toInt(), .45f)), floatArrayOf(0f, .5f, 1f), android.graphics.Shader.TileMode.CLAMP)
-            halo.shader = android.graphics.RadialGradient(cx, cy, r * 1.8f,
-                intArrayOf((tint and 0x00FFFFFF) or (0x66 shl 24), tint and 0x00FFFFFF), floatArrayOf(.45f, 1f), android.graphics.Shader.TileMode.CLAMP)
+            halo.shader = android.graphics.RadialGradient(cx, cy, r * 1.45f,
+                intArrayOf((tint and 0x00FFFFFF) or (0x55 shl 24), tint and 0x00FFFFFF), floatArrayOf(.3f, 1f), android.graphics.Shader.TileMode.CLAMP)
         }
-        // Ease towards the voice so the ball swells smoothly instead of jumping.
-        level += (voiceEnergy() - level) * .3f
-        val breath = if (reducedMotion) 0f else sin(t * 1.6f) * .03f
-        val swell = 1f + breath + level * .2f
-        canvas.save()
-        canvas.scale(swell, swell, cx, cy)
-        canvas.drawCircle(cx, cy, r * 1.8f, halo)
-        canvas.drawCircle(cx, cy, r, ball)
-        canvas.restore()
+        canvas.drawCircle(cx, cy, r * 1.45f, halo)
+        orb.draw(canvas, cx, cy, r, t, micLevel, false, mode, speechAmplitude, wordPulse)
     }
 
     private fun recordFrameForFps() {

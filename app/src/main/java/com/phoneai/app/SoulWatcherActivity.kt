@@ -25,6 +25,8 @@ import java.util.Date
  * change policy, or pretend that a proposal has repaired a capability.
  */
 class SoulWatcherActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private lateinit var root: LinearLayout
     private lateinit var transcript: LinearLayout
     private lateinit var reportContainer: LinearLayout

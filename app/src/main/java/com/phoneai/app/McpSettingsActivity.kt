@@ -20,6 +20,8 @@ import java.util.concurrent.Executors
 
 /** Dedicated remote MCP endpoint, pairing and least-privilege scope controls. */
 class McpSettingsActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var status: TextView
     private lateinit var endpoint: TextView

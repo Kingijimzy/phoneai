@@ -53,6 +53,8 @@ internal object AgentChatStore {
 }
 
 class AgentChatActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     companion object {
         const val EXTRA_AGENT = "agent_id"
 

@@ -38,6 +38,8 @@ import java.util.concurrent.atomic.AtomicReference
  * its visible WebView just like other accessible apps. Web content is always untrusted.
  */
 class BrowserActivity : Activity(), PhoneAiService.MainChatListener {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private lateinit var web: WebView
     private lateinit var webContainer: android.widget.FrameLayout
     private lateinit var tabStrip: LinearLayout

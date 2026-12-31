@@ -19,6 +19,8 @@ import kotlin.concurrent.thread
 
 /** One page to see what Orion runs on and to edit the parts that shape his behaviour. */
 class OrionMindActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private val ui = Handler(Looper.getMainLooper())
     private lateinit var root: LinearLayout
 

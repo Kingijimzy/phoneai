@@ -25,6 +25,8 @@ import kotlin.concurrent.thread
  * connected servers, tools and what he remembers. Every number is read live from where the thing is stored.
  */
 class OrionLibraryActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private lateinit var root: LinearLayout
     private var tab = 0
     private val tabNames = listOf("Artifacts", "Projects", "Pictures", "System")

@@ -13,6 +13,8 @@ import android.widget.TextView
 
 /** Specialist directory: compact, consistent with Orion's graphite/silver design system. */
 class AgentsActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     private fun surface(color: Int, radius: Int = 14): GradientDrawable =

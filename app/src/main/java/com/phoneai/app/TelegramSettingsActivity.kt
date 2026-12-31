@@ -18,6 +18,8 @@ import java.util.concurrent.Executors
 
 /** Visible owner-facing setup for the Telegram bot bridge. Secrets never enter chat or logs. */
 class TelegramSettingsActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private lateinit var tokenInput: EditText

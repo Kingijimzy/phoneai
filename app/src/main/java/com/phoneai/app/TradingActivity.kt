@@ -22,6 +22,8 @@ import android.widget.Toast
 
 /** Trading control room: keys, practice/real mode, limits and the background market watch. Orion's monochrome card style. */
 class TradingActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private lateinit var host: LinearLayout
     private var scrollView: ScrollView? = null
     private val sections = ArrayList<Pair<String, View>>()

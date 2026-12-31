@@ -18,6 +18,8 @@ import android.widget.Toast
  * own permission surface; this activity does not proxy or duplicate settings state.
  */
 class SettingsFeatureActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     companion object {
         const val EXTRA_SECTION = "settings_feature"
         private val VALID = setOf("all", "providers", "voice", "character", "permissions", "recording")

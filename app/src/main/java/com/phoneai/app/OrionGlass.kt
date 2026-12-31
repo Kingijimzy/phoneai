@@ -59,3 +59,19 @@ internal fun orionMoodLight(mode: OrbView.Mode, busy: Boolean): Color = when (mo
     OrbView.Mode.THINKING -> Color(0xFF9B91F2)
     OrbView.Mode.IDLE -> if (busy) Color(0xFF9B91F2) else OrionUiPalette.accent
 }
+
+/** Orion's own lights: thinking lavender, listening cyan, speaking teal. */
+internal val OrionAuroraViolet = Color(0xFF9B91F2)
+internal val OrionAuroraBlue = Color(0xFF62CBE8)
+internal val OrionAuroraCyan = Color(0xFF62D6C5)
+internal val OrionAuroraBrush get() = Brush.linearGradient(listOf(OrionAuroraViolet, OrionAuroraBlue, OrionAuroraCyan))
+
+/** Light rising from the bottom edge, behind the composer. [lift] is 0..1: it rises while he works. */
+internal fun Modifier.orionAurora(lift: Float): Modifier = drawBehind {
+    fun glow(color: Color, center: Offset, radius: Float) =
+        drawCircle(Brush.radialGradient(listOf(color, Color.Transparent), center, radius), radius, center)
+    val k = .55f + .45f * lift.coerceIn(0f, 1f)
+    glow(OrionAuroraViolet.copy(alpha = .38f * k), Offset(size.width * .02f, size.height), size.width * (.80f + .20f * lift))
+    glow(OrionAuroraBlue.copy(alpha = .46f * k), Offset(size.width * .48f, size.height * 1.04f), size.width * (.82f + .24f * lift))
+    glow(OrionAuroraCyan.copy(alpha = .34f * k), Offset(size.width * 1.04f, size.height * .97f), size.width * (.70f + .20f * lift))
+}

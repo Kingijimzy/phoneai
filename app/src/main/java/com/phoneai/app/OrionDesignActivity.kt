@@ -1,5 +1,8 @@
 package com.phoneai.app
 
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.Box
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
@@ -42,6 +45,8 @@ import org.json.JSONTokener
 
 /** One design, full screen: look at it, retype its words, ask for a change, or carry on building it. */
 class OrionDesignActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     companion object { const val EXTRA_FILE = "com.phoneai.app.DESIGN_FILE" }
 
     private lateinit var web: WebView
@@ -107,12 +112,15 @@ class OrionDesignActivity : ComponentActivity() {
     }
 
     /** The code screen takes a workspace-relative path; a page from anywhere else opens as a copy of its text. */
-    private fun openCode() {
+    private fun openCode(target: File) {
+        if (target.extension.lowercase() in listOf("png", "jpg", "jpeg", "webp", "gif", "pdf", "mp3", "mp4", "zip", "apk")) {
+            OrionFileActivity.open(this, target.path, target.name); return
+        }
         val root = ShellRunner.workspace(this).canonicalPath + File.separator
-        val path = file.canonicalPath
+        val path = target.canonicalPath
         val next = Intent(this, CodeSpaceActivity::class.java)
         if (path.startsWith(root)) next.putExtra("file", path.removePrefix(root))
-        else next.putExtra("snippet", runCatching { file.readText().take(60_000) }.getOrDefault("")).putExtra("lang", "html")
+        else next.putExtra("snippet", runCatching { target.readText().take(60_000) }.getOrDefault("")).putExtra("lang", target.extension.ifBlank { "html" })
         startActivity(next)
     }
 
@@ -133,17 +141,44 @@ class OrionDesignActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun FolderList(dir: File, onPick: (File) -> Unit) {
+        val entries = remember(dir) {
+            dir.listFiles().orEmpty().filter { !it.name.startsWith(".") && !it.name.endsWith(".bak") }
+                .sortedWith(compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase() })
+        }
+        LazyColumn(Modifier.fillMaxSize().background(OrionUiPalette.background).padding(horizontal = 8.dp)) {
+            if (entries.isEmpty()) item { Text("This folder is empty.", color = OrionUiPalette.muted, fontSize = 14.sp, modifier = Modifier.padding(14.dp)) }
+            items(entries, key = { it.path }) { entry ->
+                Row(Modifier.fillMaxWidth().pressScale(0.97f).clickable { onPick(entry) }.padding(vertical = 14.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(if (entry.isDirectory) "▸" else "·", color = OrionAuroraCyan, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(entry.name, color = OrionUiPalette.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(if (entry.isDirectory) "folder" else if (entry.length() < 1024) "${entry.length()} B" else "${entry.length() / 1024} KB", color = OrionUiPalette.muted, fontSize = 11.sp)
+                }
+            }
+        }
+    }
+
+    @Composable
     private fun Screen() {
         var change by remember { mutableStateOf("") }
         val name = if (file.name.startsWith("index.")) file.parentFile?.name.orEmpty() else file.name
+        val home = remember { file.absoluteFile.parentFile }
+        var folder by remember { mutableStateOf<File?>(null) }
+        fun up() { folder = folder?.takeIf { it != home }?.parentFile }
+        androidx.activity.compose.BackHandler(folder != null) { up() }
         Column(Modifier.fillMaxSize().background(OrionUiPalette.background).orionAmbient(orionMoodLight(OrbView.Mode.IDLE, false)).systemBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(8.dp).orionGlass(RoundedCornerShape(28.dp), 2).padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill("Back") { finish() }
-                Text(name, color = OrionUiPalette.text, fontSize = 15.sp, fontFamily = FontFamily.Serif, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Pill("Back") { if (folder != null) up() else finish() }
+                Text(folder?.name ?: name, color = OrionUiPalette.text, fontSize = 15.sp, fontFamily = FontFamily.Serif, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Pill("Browser") { startActivity(Intent(this@OrionDesignActivity, BrowserActivity::class.java).putExtra(BrowserActivity.EXTRA_URL, url)) }
-                Pill("Code") { openCode() }
+                Pill(if (folder == null) "Code" else "Page") { folder = if (folder == null) home else null }
             }
-            AndroidView(factory = { web }, modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp))
+            // The folder lies over the page, so the page keeps its place underneath.
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp)) {
+                AndroidView(factory = { web }, modifier = Modifier.fillMaxSize())
+                folder?.let { FolderList(it) { picked -> if (picked.isDirectory) folder = picked else openCode(picked) } }
+            }
             Column(Modifier.fillMaxWidth().padding(8.dp).orionGlass(RoundedCornerShape(28.dp), 2).padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 BasicTextField(
                     value = change, onValueChange = { change = it }, maxLines = 4,

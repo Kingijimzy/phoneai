@@ -44,7 +44,8 @@ internal fun OrionModelSheet(onDismiss: () -> Unit, onNeedKey: () -> Unit, onCha
     var tick by remember { mutableIntStateOf(0) }
     val current = remember(tick) { Prefs.provider(c, false).id }
     val smart = remember(tick) { Prefs.modelRouting(c) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = OrionUiPalette.panel) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = OrionUiPalette.panel,
+        dragHandle = { Box(Modifier.padding(top = 12.dp, bottom = 14.dp).size(width = 104.dp, height = 6.dp).clip(CircleShape).background(OrionAuroraBrush)) }) {
         Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
             Text("Chat Model", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Text("Pick a model to chat with", color = Color(0xFF9AA0AD), fontSize = 12.sp)
@@ -61,17 +62,17 @@ internal fun OrionModelSheet(onDismiss: () -> Unit, onNeedKey: () -> Unit, onCha
             }
             Spacer(Modifier.height(10.dp))
             Row(
-                Modifier.fillMaxWidth().pressScale(0.97f).orionGlass(RoundedCornerShape(32.dp), 2)
+                Modifier.fillMaxWidth().pressScale(0.97f).clip(RoundedCornerShape(36.dp)).background(if (smart) OrionAuroraBrush else Brush.linearGradient(listOf(Color(0x1FFFFFFF), Color(0x14FFFFFF))))
                     .clickable { Prefs.setModelRouting(c, !smart); tick++; onChanged() }.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(Modifier.size(46.dp).clip(CircleShape).background(Color(0x33FFFFFF)), contentAlignment = Alignment.Center) { Text("✦", color = Color.White, fontSize = 20.sp) }
+                Box(Modifier.size(46.dp).clip(CircleShape).background(Color(0xFFF1EEFF)), contentAlignment = Alignment.Center) { Text("✦", color = OrionAuroraBlue, fontSize = 22.sp) }
                 Column(Modifier.weight(1f)) {
                     Text("Smart Mode", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Text("Dynamically picks the best model for speed and quality.", color = Color(0xE6FFFFFF), fontSize = 11.sp)
                 }
                 Box(Modifier.size(22.dp).clip(CircleShape).background(if (smart) Color.White else Color(0x33FFFFFF)), contentAlignment = Alignment.Center) {
-                    if (smart) Text("✓", color = Color(0xFFFFFFFF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    if (smart) Text("✓", color = OrionAuroraBlue, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -81,7 +82,7 @@ internal fun OrionModelSheet(onDismiss: () -> Unit, onNeedKey: () -> Unit, onCha
                     val selected = p.id == current
                     Row(
                         Modifier.fillMaxWidth().orionGlass(RoundedCornerShape(30.dp))
-                            .border(1.dp, if (selected) Color(0xFFBBBBBB) else Color.Transparent, RoundedCornerShape(30.dp))
+                            .border(1.dp, if (selected) OrionAuroraCyan else Color.Transparent, RoundedCornerShape(30.dp))
                             .clickable {
                                 if (ready) { Prefs.setProvider(c, false, p.id); tick++; onChanged(); onDismiss() }
                                 else if (p.id in Prefs.ACCOUNT_PROVIDERS) {
@@ -98,7 +99,7 @@ internal fun OrionModelSheet(onDismiss: () -> Unit, onNeedKey: () -> Unit, onCha
                         Text(if (selected) "IN USE" else if (ready) "READY" else if (p.id in Prefs.ACCOUNT_PROVIDERS) "CONNECT" else "ADD KEY", fontSize = 10.sp, fontWeight = FontWeight.Bold,
                             color = if (ready) Color.White else Color(0xFFE2A16F),
                             modifier = Modifier.clip(RoundedCornerShape(12.dp))
-                                .background(if (ready) Brush.horizontalGradient(listOf(Color(0xFF4A4A50), Color(0xFF4A4A50))) else Brush.horizontalGradient(listOf(Color(0xFF3A3A3C), Color(0xFF3A3A3C))))
+                                .background(if (ready) OrionAuroraBrush else Brush.horizontalGradient(listOf(Color(0xFF3A3A3C), Color(0xFF3A3A3C))))
                                 .padding(horizontal = 12.dp, vertical = 5.dp))
                     }
                 }

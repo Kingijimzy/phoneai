@@ -19,6 +19,8 @@ import android.widget.Toast
 
 /** Optional short-lived, quota-visible Gemini Live conversation. Voice is the ears and mouth; real work goes through ask_orion to Orion's one agent and tool registry. */
 internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, PhoneAiService.MainChatListener {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private lateinit var visual: LiveCallVisualView
     private lateinit var statusView: TextView
     private lateinit var transcriptView: TextView
@@ -40,7 +42,9 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
     @Volatile private var quotaWarningAccepted = false
     private val liveCamera by lazy { OrionLiveCamera(this) }
     private var cameraMode = 0 // 0 off, 1 back, 2 front
-    private var wantCamera = false
+    private var videoMode = false
+    private var preview: android.view.TextureView? = null
+    private var previewSurface: android.view.Surface? = null
     private lateinit var cameraButton: TextView
     private val transcripts = ArrayDeque<String>()
     @Volatile private var lastHandoffCommand = ""
@@ -172,8 +176,9 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
 
         root.addView(label("Ask Orion to do things out loud · calls reconnect up to 40 min · daily Live budget applies", 10f, 0xFF787878.toInt()),
             LinearLayout.LayoutParams(-1, dp(30)))
-        setContentView(root)
-        runCatching {
+        videoMode = intent.getBooleanExtra(EXTRA_CAMERA, false)
+        if (videoMode) setContentView(overCamera(root, listOf(usageView, pttButton, standardModeButton))) else setContentView(root)
+        if (!videoMode) runCatching {
             OrionCharacterDock.attach(this, big = true)
             // In a live call she replaces the orb: same state, same voice, her body.
             if (OrionAppearance.inCall) visual.visibility = View.INVISIBLE
@@ -192,10 +197,6 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
                 .setOnCancelListener { finish() }
                 .show()
             return
-        }
-        if (intent.getBooleanExtra(EXTRA_CAMERA, false)) {
-            wantCamera = true
-            visual.post { toggleMicrophone() }
         }
         orionVoice = Voice(this).apply {
             onSpeaking = { speaking ->
@@ -219,7 +220,47 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
         ensureMicrophoneThenWarn()
     }
 
+    /** The camera fills the screen; only the words and the call controls lie over it. */
+    private fun overCamera(panel: LinearLayout, extras: List<View>): View {
+        val frame = android.widget.FrameLayout(this)
+        frame.setBackgroundColor(Color.BLACK)
+        val view = android.view.TextureView(this)
+        preview = view
+        view.surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(texture: android.graphics.SurfaceTexture, width: Int, height: Int) {
+                texture.setDefaultBufferSize(1280, 720)
+                previewSurface = android.view.Surface(texture)
+                openVideo()
+            }
+            override fun onSurfaceTextureSizeChanged(texture: android.graphics.SurfaceTexture, width: Int, height: Int) {}
+            override fun onSurfaceTextureDestroyed(texture: android.graphics.SurfaceTexture): Boolean {
+                liveCamera.stop(); cameraMode = 0; previewSurface?.release(); previewSurface = null
+                return true
+            }
+            override fun onSurfaceTextureUpdated(texture: android.graphics.SurfaceTexture) {}
+        }
+        // Portrait picture, 9:16, wide enough to fill the screen.
+        val screen = resources.displayMetrics
+        val height = maxOf(screen.heightPixels, screen.widthPixels * 16 / 9)
+        frame.addView(view, android.widget.FrameLayout.LayoutParams(height * 9 / 16, height, Gravity.CENTER))
+        panel.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x55000000, 0, 0, 0xDD000000.toInt()))
+        visual.visibility = View.INVISIBLE
+        extras.forEach { it.visibility = View.GONE }
+        frame.addView(panel, android.widget.FrameLayout.LayoutParams(-1, -1))
+        return frame
+    }
+
+    private fun openVideo() {
+        if (!videoMode || cameraMode != 0 || previewSurface == null || !liveCamera.hasPermission()) return
+        cameraMode = 1
+        applyCamera()
+    }
+
     private fun ensureMicrophoneThenWarn() {
+        if (videoMode && !liveCamera.hasPermission()) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA), REQUEST_MIC)
+            return
+        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             showQuotaWarning()
         } else {
@@ -231,11 +272,12 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 61) {
-            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && active) { cameraMode = 1; applyCamera() }
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && (active || videoMode)) { cameraMode = 1; applyCamera() }
             return
         }
         if (requestCode != REQUEST_MIC) return
-        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+        openVideo()
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             showQuotaWarning()
         } else {
             statusView.text = "MICROPHONE PERMISSION REQUIRED"
@@ -342,7 +384,7 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
 
     /** Off, then back camera, then front camera. Frames go to the live session about once a second. */
     private fun cycleCamera() {
-        if (!active) { Toast.makeText(this, "Start the call first, then turn the camera on.", Toast.LENGTH_SHORT).show(); return }
+        if (!active && !videoMode) { Toast.makeText(this, "Start the call first, then turn the camera on.", Toast.LENGTH_SHORT).show(); return }
         if (!liveCamera.hasPermission()) {
             requestPermissions(arrayOf(android.Manifest.permission.CAMERA), 61)
             return
@@ -357,7 +399,7 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
         val facing = if (cameraMode == 1) OrionLiveCamera.Facing.BACK else OrionLiveCamera.Facing.FRONT
         val problem = liveCamera.start(facing, { jpeg -> session?.sendVideoFrame(jpeg) }, { reason ->
             runOnUiThread { cameraMode = 0; cameraButton.text = "Camera: off"; Toast.makeText(this, reason, Toast.LENGTH_LONG).show() }
-        })
+        }, previewSurface)
         if (problem.isNotEmpty()) { cameraMode = 0; cameraButton.text = "Camera: off"; Toast.makeText(this, problem, Toast.LENGTH_LONG).show(); return }
         cameraButton.text = if (cameraMode == 1) "Camera: back · live" else "Camera: front · live"
     }
@@ -409,7 +451,6 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
             if (message.contains("connected", true)) {
                 liveConnected = true
                 main.removeCallbacks(connectTimeout)
-                if (wantCamera) { wantCamera = false; cycleCamera() }
             }
         }
     }
@@ -595,6 +636,7 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
             // This marks the visible Live screen as microphone owner and stops the wake recognizer.
             service.attachMainChat(this)
         }
+        openVideo()
     }
 
     override fun onStop() {

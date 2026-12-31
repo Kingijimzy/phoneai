@@ -16,6 +16,8 @@ import java.net.URL
  * the short-lived verifier and resulting API key are never written to logs or exposed in UI.
  */
 class OpenRouterOAuthActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val callback = intent?.data

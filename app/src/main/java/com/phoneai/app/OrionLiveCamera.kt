@@ -37,7 +37,7 @@ internal class OrionLiveCamera(private val context: Context, private val interva
 
     /** Returns an empty string when the camera started, otherwise a plain reason it did not. */
     @Suppress("MissingPermission")
-    fun start(facing: Facing, onFrame: (ByteArray) -> Unit, onError: (String) -> Unit): String {
+    fun start(facing: Facing, onFrame: (ByteArray) -> Unit, onError: (String) -> Unit, preview: android.view.Surface? = null): String {
         if (running) stop()
         if (!hasPermission()) return "Camera permission is not granted."
         val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
@@ -74,7 +74,7 @@ internal class OrionLiveCamera(private val context: Context, private val interva
                     try {
                         val config = SessionConfiguration(
                             SessionConfiguration.SESSION_REGULAR,
-                            listOf(OutputConfiguration(r.surface)),
+                            listOfNotNull(OutputConfiguration(r.surface), preview?.let { OutputConfiguration(it) }),
                             executor,
                             object : CameraCaptureSession.StateCallback() {
                                 override fun onConfigured(s: CameraCaptureSession) {
@@ -82,6 +82,7 @@ internal class OrionLiveCamera(private val context: Context, private val interva
                                     try {
                                         val req = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                                             addTarget(r.surface)
+                                            preview?.let { addTarget(it) }
                                             set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
                                             set(CaptureRequest.JPEG_ORIENTATION, if (facing == Facing.FRONT) 270 else 90)
                                         }

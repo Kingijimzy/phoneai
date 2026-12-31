@@ -14,6 +14,8 @@ import android.widget.TextView
 import android.widget.Toast
 
 class TeachModeActivity : Activity(), PhoneAiService.MainChatListener {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private lateinit var nameInput: EditText
     private lateinit var list: LinearLayout
     private lateinit var status: TextView

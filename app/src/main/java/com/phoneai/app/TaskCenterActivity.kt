@@ -24,6 +24,8 @@ import java.util.Locale
 
 /** Persistent task board. It tracks saved task status; it does not silently execute work in the background. */
 class TaskCenterActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private var filter = "all"
     private lateinit var listHost: LinearLayout
     private lateinit var summary: TextView

@@ -21,6 +21,8 @@ import android.widget.Toast
 
 /** Runtime mode, capability status, declarative skills, diagnostics and audit log. */
 class AgentControlActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private lateinit var root: LinearLayout
     private lateinit var modeStatus: TextView

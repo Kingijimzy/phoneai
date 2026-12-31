@@ -119,6 +119,8 @@ class ProactiveBriefingReceiver : BroadcastReceiver() {
 }
 
 class ProactiveActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private val prefs by lazy { getSharedPreferences("phoneai", MODE_PRIVATE) }
     private lateinit var root: LinearLayout

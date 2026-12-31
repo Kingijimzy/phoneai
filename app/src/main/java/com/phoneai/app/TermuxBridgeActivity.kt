@@ -23,6 +23,8 @@ import android.widget.Toast
 
 /** Optional bridge to the user's installed Termux RUN_COMMAND service. This is not root access. */
 class TermuxBridgeActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private lateinit var root: LinearLayout
     private lateinit var status: TextView

@@ -102,6 +102,8 @@ import java.io.File
  * gutter and syntax colour that slides up when a file opens; the Linux terminal as a bottom sheet; and a plugin manager.
  */
 class CodeSpaceActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private class OpenFile(val file: File, val rel: String, text: String) {
         var value by mutableStateOf(TextFieldValue(text))
         var saved by mutableStateOf(text)

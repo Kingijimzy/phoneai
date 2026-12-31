@@ -31,6 +31,8 @@ import java.net.URL
  * not the desktop Cursor CLI and not a fabricated browser OAuth callback.
  */
 class CursorCloudAgentActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private lateinit var apiKey: EditText
     private lateinit var repoUrl: EditText
     private lateinit var branchName: EditText

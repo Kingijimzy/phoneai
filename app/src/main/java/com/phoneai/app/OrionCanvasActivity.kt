@@ -51,6 +51,8 @@ import kotlinx.coroutines.withContext
 
 /** Every design side by side. Tap one to view, edit and continue it; ask for a new one at the bottom. */
 class OrionCanvasActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private val visits = mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -19,6 +19,8 @@ import java.util.concurrent.Executors
 
 /** Account-based model connections. Sign-in is performed by each provider's official client. */
 class AccountConnectionsActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
     private var codex: CodexAppServerClient? = null

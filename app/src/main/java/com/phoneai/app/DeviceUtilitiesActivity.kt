@@ -21,6 +21,8 @@ import java.util.Date
 
 /** User-facing screen for local Network Radar, Game Sentinel, and scoped file operations. */
 class DeviceUtilitiesActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private lateinit var content: LinearLayout
     private var selectedUri: Uri? = null
     private var copySource: Uri? = null

@@ -23,6 +23,8 @@ import java.util.concurrent.Executors
 
 /** Dedicated graphite model/provider page. Provider secrets remain in ApiKeyVault. */
 class ModelSettingsActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
     private lateinit var chatProvider: TextView
     private lateinit var visionProvider: TextView

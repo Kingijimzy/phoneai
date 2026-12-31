@@ -16,6 +16,8 @@ import android.widget.Toast
 
 /** Searchable, editable view of Orion's on-device entity/relation graph. */
 class KnowledgeGraphActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private lateinit var host: LinearLayout
     private lateinit var query: EditText
     private lateinit var count: TextView

@@ -14,6 +14,8 @@ import java.util.Date
 
 /** What Orion sent the owner and what is new in Orion, in one page. */
 class OrionInboxActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private lateinit var root: LinearLayout
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 

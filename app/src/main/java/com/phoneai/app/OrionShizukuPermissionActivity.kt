@@ -7,6 +7,8 @@ import rikka.shizuku.Shizuku
 
 /** User-visible permission handoff; Shizuku permission is never requested from a background service. */
 class OrionShizukuPermissionActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private val requestCode = 0x4f52
     private val listener = Shizuku.OnRequestPermissionResultListener { code, result ->
         if (code == requestCode) {

@@ -43,6 +43,8 @@ import org.json.JSONObject
 
 /** Self-extension workflow: save draft -> execute sandbox tests -> explicit or owner pre-approval -> promote. */
 class SelfExtensionLabActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private val ink = Color(0xFF080808)
     private val panel = Color(0xFF171717)
     private val line = Color(0xFF343434)

@@ -51,7 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** The one terminal mark: while Orion works, colour spins round it and the cursor blinks; at rest it takes the colour of the work. */
+/** The one terminal mark: while Orion works, a light in its state colour circles it and the cursor blinks; at rest it takes the colour of the work. */
 @Composable
 internal fun OrionTerminalTile(tint: Color, active: Boolean, modifier: Modifier = Modifier) {
     val color by animateColorAsState(tint, tween(400), label = "tile-tint")
@@ -59,7 +59,7 @@ internal fun OrionTerminalTile(tint: Color, active: Boolean, modifier: Modifier 
     var blink = 1f
     if (active) {
         val motion = rememberInfiniteTransition(label = "tile")
-        val angle by motion.animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart), label = "spin")
+        val angle by motion.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "spin")
         val cursor by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(620), RepeatMode.Reverse), label = "cursor-alpha")
         turn = angle
         blink = cursor
@@ -69,7 +69,7 @@ internal fun OrionTerminalTile(tint: Color, active: Boolean, modifier: Modifier 
         if (active) {
             // The colour wheel turns under a dark centre, so only a ring of it shows.
             Box(Modifier.matchParentSize().drawBehind {
-                rotate(turn) { drawCircle(Brush.sweepGradient(SPIN), radius = size.maxDimension) }
+                rotate(turn) { drawCircle(Brush.sweepGradient(listOf(color.copy(alpha = 0f), color.copy(alpha = .15f), color)), radius = size.maxDimension) }
             })
             Box(Modifier.matchParentSize().padding(2.dp).clip(RoundedCornerShape(7.dp)).background(OrionUiPalette.background))
         } else Box(Modifier.matchParentSize().border(0.7.dp, color.copy(alpha = .22f), shape))
@@ -79,8 +79,6 @@ internal fun OrionTerminalTile(tint: Color, active: Boolean, modifier: Modifier 
         }
     }
 }
-
-private val SPIN = listOf(Color(0xFF6FD6E8), Color(0xFF7FB2FF), Color(0xFFB69CFF), Color(0xFFFF8F7A), Color(0xFFFFB454), Color(0xFF8CE6A0), Color(0xFF6FD6E8))
 
 internal object OrionTrailText {
     fun header(total: Int, done: Int, running: Int): String {
@@ -102,7 +100,12 @@ internal fun OrionRunTrail(steps: List<OrionRunLog.Step>, busy: Boolean, phrase:
     val open = chosen ?: busy
     val running = steps.count { it.status == OrionRunLog.Status.RUNNING }
     val head = steps.lastOrNull { it.status == OrionRunLog.Status.RUNNING } ?: steps.last()
-    val tint = orionLaneColor(OrionActivityHub.lane(head))
+    // Working takes the orb's colour of the moment; at rest it says how the run ended.
+    val tint = when {
+        busy || running > 0 -> phraseTint
+        head.status == OrionRunLog.Status.FAILED -> OrionUiPalette.danger
+        else -> OrionUiPalette.success
+    }
     val turn by animateFloatAsState(if (open) 0f else -90f, tween(220), label = "chevron")
     Column(Modifier.fillMaxWidth()) {
         Row(

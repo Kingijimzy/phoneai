@@ -19,6 +19,8 @@ import android.widget.Toast
  * place to add a token. Secrets typed here go straight into the Keystore vault; they never pass through the AI chat.
  */
 class CapabilityBoardActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private lateinit var page: LinearLayout
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun text(v: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {

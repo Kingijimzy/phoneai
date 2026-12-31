@@ -15,7 +15,7 @@ internal object OrionCaptionText {
             if (line.trimStart().startsWith("$ ")) continue
             kept += line
         }
-        val text = OrionThinkTags.strip(kept.joinToString("\n")).trim()
+        val text = OrionThinkTags.strip(kept.joinToString("\n")).replace(Regex("\\[TASK:[A-Z_]+\\]\\s*"), "").trim()
         return text
     }
 }

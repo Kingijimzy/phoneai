@@ -14,6 +14,8 @@ import androidx.compose.runtime.mutableStateOf
  * readiness snapshot; UI labels never imply that an unverified workflow is live.
  */
 class SoulEngineActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private val statusState = mutableStateOf("Checking local readiness…")
     private val metricsState = mutableStateOf("")
     private val selfTestState = mutableStateOf("")

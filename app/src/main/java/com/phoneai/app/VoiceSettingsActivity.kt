@@ -26,6 +26,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** Dedicated speech, wake-word and live-voice settings page. */
 class VoiceSettingsActivity : Activity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(OrionCompact.wrap(newBase))
+
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var root: LinearLayout
     private lateinit var micStatus: TextView
