@@ -42,16 +42,27 @@ internal fun OrionRichText(
         segments.forEach { seg ->
             when (seg) {
                 is OrionMarkdownSegments.Seg.Text -> {
-                    val formatted = remember(seg.md) { formatOrionMarkdown(seg.md) }
-                    ClickableText(
-                        text = formatted,
-                        maxLines = if (segments.size == 1) maxLines else Int.MAX_VALUE,
-                        style = TextStyle(color = OrionUiPalette.text, fontSize = 15.sp, lineHeight = 25.sp),
-                        onClick = { offset ->
-                            val url = formatted.getStringAnnotations("URL", offset, (offset + 1).coerceAtMost(formatted.length)).firstOrNull()?.item
-                            if (url != null && (url.startsWith("https://") || url.startsWith("http://"))) onOpenBrowser(url) else onTap()
+                    val blocks = remember(seg.md) { OrionListBlocks.split(seg.md) }
+                    blocks.forEach { block ->
+                        val formatted = remember(block.text) { formatOrionMarkdown(block.text) }
+                        val body: @Composable (Modifier) -> Unit = { m ->
+                            ClickableText(
+                                text = formatted,
+                                modifier = m,
+                                maxLines = if (segments.size == 1 && blocks.size == 1) maxLines else Int.MAX_VALUE,
+                                style = TextStyle(color = OrionUiPalette.text, fontSize = 15.sp, lineHeight = 25.sp),
+                                onClick = { offset ->
+                                    val url = formatted.getStringAnnotations("URL", offset, (offset + 1).coerceAtMost(formatted.length)).firstOrNull()?.item
+                                    if (url != null && (url.startsWith("https://") || url.startsWith("http://"))) onOpenBrowser(url) else onTap()
+                                }
+                            )
                         }
-                    )
+                        if (block.marker == null) body(Modifier)
+                        else Row(Modifier.padding(start = (6 + block.depth * 18).dp)) {
+                            Text(block.marker, color = OrionUiPalette.text, fontSize = 15.sp, lineHeight = 25.sp, modifier = Modifier.width(24.dp))
+                            body(Modifier.weight(1f))
+                        }
+                    }
                 }
                 is OrionMarkdownSegments.Seg.Table -> OrionTableView(seg)
                 is OrionMarkdownSegments.Seg.Stat -> OrionStatBox(seg)
@@ -75,14 +86,15 @@ internal fun OrionRichText(
 @Composable
 internal fun OrionTableView(table: OrionMarkdownSegments.Seg.Table) {
     val columns = table.header.size
-    val wide = columns > 4
-    val cellWidth = 132.dp
+    // Three or more columns with sentences in them are unreadable squeezed to the screen: give each a real width and scroll.
+    val roomy = remember(table) { OrionTableLayout.widths(table.header, table.rows) }
+    val wide = roomy != null
     val weights = remember(table) { OrionTableWidths.weights(table.header, table.rows) }
     val rule = OrionUiPalette.border
     @Composable fun cells(values: List<String>, header: Boolean) {
         Row(Modifier.padding(vertical = 13.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             values.forEachIndexed { i, cell ->
-                val cellModifier = if (wide) Modifier.width(cellWidth) else Modifier.weight(weights.getOrElse(i) { 10f })
+                val cellModifier = if (roomy != null) Modifier.width(roomy.getOrElse(i) { 150 }.dp) else Modifier.weight(weights.getOrElse(i) { 10f })
                 val tone = if (header || i == 0) null else OrionStatusWords.tone(cell)
                 Box(cellModifier.padding(end = 12.dp)) {
                     if (tone == null) Text(
@@ -102,7 +114,7 @@ internal fun OrionTableView(table: OrionMarkdownSegments.Seg.Table) {
             }
         }
     }
-    @Composable fun line() = Box((if (wide) Modifier.width(cellWidth * columns) else Modifier.fillMaxWidth()).height(1.dp).background(rule))
+    @Composable fun line() = Box((if (roomy != null) Modifier.width(roomy.sum().dp) else Modifier.fillMaxWidth()).height(1.dp).background(rule))
     Box(Modifier.fillMaxWidth().then(if (wide) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
         Column(if (wide) Modifier else Modifier.fillMaxWidth()) {
             cells(table.header, true)

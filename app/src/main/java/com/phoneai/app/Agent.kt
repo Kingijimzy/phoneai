@@ -1880,6 +1880,14 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 ui.say(report)
                 return
             }
+            if (turn.toolCalls.isNotEmpty() && dispositionCap < OrionNativeToolDispatcher.maxRoundsPerCommand && toolRounds >= dispositionCap) {
+                // A shorter limit of his own (battery or strain) ended this pass: say which, and do not resume past it.
+                val why = runCatching { OrionDisposition.of(svc).why }.getOrDefault("").substringBefore("; quiet").ifBlank { "battery or strain" }
+                preserveToolTranscript("This pass stopped at $dispositionCap steps ($why). Review the preserved results and continue from the last confirmed state.")
+                unfinishedTask = command; unfinishedWhy = "paused after $dispositionCap steps"
+                ui.say("I paused after $dispositionCap steps to go easy ($why). Nothing is lost. Plug in the charger or say continue.")
+                return
+            }
             if (turn.toolCalls.isNotEmpty()) {
                 preserveToolTranscript("I reached the 1000-round task safety ceiling. Review the preserved tool results and continue from the last confirmed state.")
                 // Do not make the owner type "continue": resume by myself twice, then ask.

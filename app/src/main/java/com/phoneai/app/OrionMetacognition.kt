@@ -18,7 +18,7 @@ internal object OrionMetacognition {
         val matches = (tag.findAll(answer) + inlineTag.findAll(answer)).sortedBy { it.range.first }.toList()
         if (matches.isEmpty()) return Result(answer.trim(), null)
         val pct = matches.last().groupValues[1].toIntOrNull()?.takeIf { it in 1..100 }
-        return Result(answer.replace(tag, "").replace(inlineTag, "").replace(Regex("\n{3,}"), "\n\n").trim(), pct)
+        return Result(answer.replace(tag, "").replace(inlineTag, "").replace(Regex("(?m)^[ \\t]*[—–][ \\t]+"), "").replace(Regex("\n{3,}"), "\n\n").trim(), pct)
     }
 
     /** Checking a greeting or a one-liner against the web is waste; check answers that assert something. */

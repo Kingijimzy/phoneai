@@ -40,6 +40,7 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
     @Volatile private var quotaWarningAccepted = false
     private val liveCamera by lazy { OrionLiveCamera(this) }
     private var cameraMode = 0 // 0 off, 1 back, 2 front
+    private var wantCamera = false
     private lateinit var cameraButton: TextView
     private val transcripts = ArrayDeque<String>()
     @Volatile private var lastHandoffCommand = ""
@@ -191,6 +192,10 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
                 .setOnCancelListener { finish() }
                 .show()
             return
+        }
+        if (intent.getBooleanExtra(EXTRA_CAMERA, false)) {
+            wantCamera = true
+            visual.post { toggleMicrophone() }
         }
         orionVoice = Voice(this).apply {
             onSpeaking = { speaking ->
@@ -404,6 +409,7 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
             if (message.contains("connected", true)) {
                 liveConnected = true
                 main.removeCallbacks(connectTimeout)
+                if (wantCamera) { wantCamera = false; cycleCamera() }
             }
         }
     }
@@ -639,6 +645,7 @@ internal class GeminiLiveActivity : Activity(), GeminiLiveSession.Listener, Phon
     }
 
     companion object {
+        const val EXTRA_CAMERA = "camera"
         private const val REQUEST_MIC = 4317
         private const val CONNECT_TIMEOUT_MS = 30_000L
     }

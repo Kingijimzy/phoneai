@@ -163,6 +163,11 @@ class OrionIconView @JvmOverloads constructor(
                 path.reset(); path.moveTo(4f, 4f); path.lineTo(20f, 20f)
                 canvas.drawPath(path, paint)
             }
+            "video" -> {
+                canvas.drawRoundRect(2.5f, 6f, 15.5f, 18f, 3f, 3f, paint)
+                path.moveTo(15.5f, 10f); path.lineTo(21.5f, 7f); path.lineTo(21.5f, 17f); path.lineTo(15.5f, 14f)
+                canvas.drawPath(path, paint)
+            }
             "record" -> {
                 canvas.drawCircle(12f, 12f, 8.5f, paint)
                 paint.style = Paint.Style.FILL

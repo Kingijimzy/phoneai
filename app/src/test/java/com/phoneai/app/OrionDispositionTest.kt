@@ -21,7 +21,7 @@ class OrionDispositionTest {
     }
 
     @Test fun aLowBatteryCapsEvenWhenEngagedUnlessCharging() {
-        assertEquals(20, OrionDisposition.decide(OrionAppraisal.Mood.ENGAGED, 0, false, 14, 12, false).roundCap)
+        assertEquals(40, OrionDisposition.decide(OrionAppraisal.Mood.ENGAGED, 0, false, 14, 12, false).roundCap)
         assertEquals(OrionDisposition.UNCAPPED, OrionDisposition.decide(OrionAppraisal.Mood.ENGAGED, 0, false, 14, 12, true).roundCap)
     }
 

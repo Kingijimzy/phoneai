@@ -12,8 +12,8 @@ internal object OrionDisposition {
 
     const val UNCAPPED = Int.MAX_VALUE
     private const val STRAINED_CAP = 250
-    private const val LOW_BATTERY_CAP = 20
-    private const val SAVER_BATTERY_CAP = 45
+    private const val LOW_BATTERY_CAP = 40
+    private const val SAVER_BATTERY_CAP = 150
 
     /** Pure. Tighter caps never lower a run below what a real task needs, they only stop endless loops and drain. */
     fun decide(mood: OrionAppraisal.Mood?, failRatePercent: Int, tired: Boolean, hour: Int, batteryPercent: Int?, charging: Boolean): Result {
