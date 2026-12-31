@@ -45,8 +45,8 @@ internal fun Modifier.orionTopFade(height: androidx.compose.ui.unit.Dp = 30.dp):
 internal fun Modifier.orionAmbient(state: Color): Modifier = drawBehind {
     fun glow(color: Color, center: Offset, radius: Float) =
         drawCircle(Brush.radialGradient(listOf(color, Color.Transparent), center, radius), radius, center)
-    glow(state.copy(alpha = .20f), Offset(size.width * .08f, size.height * .04f), size.width * .95f)
-    glow(Color(0xFF9B91F2).copy(alpha = .11f), Offset(size.width * 1.05f, size.height * .80f), size.width * .90f)
+    glow(state.copy(alpha = .12f), Offset(size.width * .08f, size.height * .04f), size.width * .95f)
+    glow(OrionUiPalette.accent.copy(alpha = .07f), Offset(size.width * 1.05f, size.height * .80f), size.width * .90f)
 }
 
 /** The light for each state, in the same colours as his orb and status dot. */
@@ -60,18 +60,18 @@ internal fun orionMoodLight(mode: OrbView.Mode, busy: Boolean): Color = when (mo
     OrbView.Mode.IDLE -> if (busy) Color(0xFF9B91F2) else OrionUiPalette.accent
 }
 
-/** Orion's own lights: thinking lavender, listening cyan, speaking teal. */
-internal val OrionAuroraViolet = Color(0xFF9B91F2)
-internal val OrionAuroraBlue = Color(0xFF62CBE8)
-internal val OrionAuroraCyan = Color(0xFF62D6C5)
-internal val OrionAuroraBrush get() = Brush.linearGradient(listOf(OrionAuroraViolet, OrionAuroraBlue, OrionAuroraCyan))
+/** The lights are shades of the chosen theme, so graphite stays black, grey and silver. */
+internal val OrionAuroraViolet get() = lerp(Color(0xFF3A3D44), OrionUiPalette.accent, .25f)
+internal val OrionAuroraBlue get() = lerp(Color(0xFF6B7078), OrionUiPalette.accent, .45f)
+internal val OrionAuroraCyan get() = lerp(OrionUiPalette.accent, Color.White, .15f)
+internal val OrionAuroraBrush get() = Brush.linearGradient(listOf(lerp(OrionUiPalette.raised, OrionUiPalette.accent, .14f), lerp(OrionUiPalette.raised, OrionUiPalette.accent, .38f)))
 
 /** Light rising from the bottom edge, behind the composer. [lift] is 0..1: it rises while he works. */
 internal fun Modifier.orionAurora(lift: Float): Modifier = drawBehind {
     fun glow(color: Color, center: Offset, radius: Float) =
         drawCircle(Brush.radialGradient(listOf(color, Color.Transparent), center, radius), radius, center)
     val k = .55f + .45f * lift.coerceIn(0f, 1f)
-    glow(OrionAuroraViolet.copy(alpha = .38f * k), Offset(size.width * .02f, size.height), size.width * (.80f + .20f * lift))
-    glow(OrionAuroraBlue.copy(alpha = .46f * k), Offset(size.width * .48f, size.height * 1.04f), size.width * (.82f + .24f * lift))
-    glow(OrionAuroraCyan.copy(alpha = .34f * k), Offset(size.width * 1.04f, size.height * .97f), size.width * (.70f + .20f * lift))
+    glow(OrionAuroraViolet.copy(alpha = .30f * k), Offset(size.width * .02f, size.height), size.width * (.80f + .20f * lift))
+    glow(OrionAuroraBlue.copy(alpha = .26f * k), Offset(size.width * .48f, size.height * 1.04f), size.width * (.82f + .24f * lift))
+    glow(OrionAuroraCyan.copy(alpha = .12f * k), Offset(size.width * 1.04f, size.height * .97f), size.width * (.70f + .20f * lift))
 }

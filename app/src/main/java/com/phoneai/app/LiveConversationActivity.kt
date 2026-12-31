@@ -79,15 +79,19 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             contentDescription = description
             background = OrionGlassViews.surface(this, size / 2)
             OrionGlassViews.press(this)
-            addView(OrionIconView(this@LiveConversationActivity).apply { icon = iconName; tint = Theme.TEXT }, LinearLayout.LayoutParams(dp(size * 46 / 100), dp(size * 46 / 100)))
+            addView(OrionIconView(this@LiveConversationActivity).apply { icon = iconName; tint = Theme.TEXT }, LinearLayout.LayoutParams(dp(size * 68 / 100), dp(size * 68 / 100)))
             setOnClickListener { run() }
         }
 
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(round("menu", "More call options", 42) { callMenu() }, LinearLayout.LayoutParams(dp(42), dp(42)))
-        val pill = label(Prefs.orionEntityName(this) + "  ⌄", 13f, Theme.TEXT, false).apply {
+        top.addView(round("lines", "More call options", 42) { callMenu() }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        val pill = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            setPadding(dp(18), dp(10), dp(18), dp(10))
+            isClickable = true
+            isFocusable = true
+            addView(label(Prefs.orionEntityName(this@LiveConversationActivity), 14f, Theme.TEXT, false))
+            addView(OrionIconView(this@LiveConversationActivity).apply { icon = "chevron"; tint = Theme.SILVER }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginStart = dp(4) })
+            setPadding(dp(18), dp(9), dp(14), dp(9))
             background = OrionGlassViews.surface(this, 22)
             OrionGlassViews.press(this)
             contentDescription = "Call options"
@@ -143,15 +147,18 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             isFocusable = true
             contentDescription = "Talk, pause or interrupt"
             background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BL_TR,
-                intArrayOf(0xFF241F4A.toInt(), 0xFF0A0E1C.toInt(), 0xFF12343A.toInt())).apply {
-                cornerRadius = dp(32).toFloat()
-                setStroke(dp(1), 0x559B91F2)
+                intArrayOf(0xFF34373D.toInt(), 0xFF101113.toInt(), 0xFF26282D.toInt())).apply {
+                cornerRadius = dp(27).toFloat()
+                setStroke(dp(1), 0x44FFFFFF)
             }
             OrionGlassViews.press(this)
             addView(OrionIconView(this@LiveConversationActivity).apply { icon = "mic"; tint = Theme.TEXT }, LinearLayout.LayoutParams(dp(26), dp(26)))
             setOnClickListener { handleVisualTap() }
         }
-        bar.addView(mic, LinearLayout.LayoutParams(0, dp(62), 1f).apply { marginStart = dp(12); marginEnd = dp(12) })
+        fun stretch() = bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        stretch()
+        place(mic, 108, 54, 0)
+        stretch()
         place(round("wave", "Voice settings", 46) { startActivity(Intent(this, VoiceSettingsActivity::class.java)) }, 46, 46, 0)
         place(round("close", "End live conversation", 46) {
             PhoneAiService.instance?.endLiveConversation()
@@ -172,9 +179,9 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
             if (from < to && from < text.length) styled.setSpan(android.text.style.ForegroundColorSpan(color), from, minOf(to, text.length), 0)
         }
         val first = text.indexOf(' ').let { if (it < 0) text.length else it }
-        paint(0, first, 0xFF9B91F2.toInt())
+        paint(0, first, OrionUiPalette.accent.toArgb())
         val from = text.indexOf(' ', 18)
-        if (from > 0) paint(from, from + 16, 0xFF62CBE8.toInt())
+        if (from > 0) paint(from, from + 16, OrionUiPalette.accent.toArgb())
         paint(60, 95, 0x99F5F5F5.toInt())
         paint(95, text.length, 0x55F5F5F5)
         caption.text = styled
@@ -331,6 +338,7 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
     }
 
     override fun onMessage(kind: String, message: String) {
+        if (kind == "note") return
         runOnUiThread {
             caption.animate().cancel()
             val spoken = OrionCaptionText.clean(message)

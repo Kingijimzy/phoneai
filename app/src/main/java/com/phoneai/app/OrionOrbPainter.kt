@@ -46,7 +46,8 @@ class OrionOrbPainter {
         busy: Boolean = false,
         mode: OrbView.Mode = if (busy) OrbView.Mode.THINKING else OrbView.Mode.IDLE,
         speechAmplitude: Float = 0f,
-        wordPulse: Float = 0f
+        wordPulse: Float = 0f,
+        tintOverride: Int? = null
     ) {
         if (radius <= 0f) return
         val alert = mode == OrbView.Mode.WAITING_APPROVAL || mode == OrbView.Mode.ERROR
@@ -78,7 +79,7 @@ class OrionOrbPainter {
         val st = sin(tilt)
         val r = radius * (1f + .025f * sin(t * 1.6f) + voice * .06f)
         // Preserve the silver point-cloud identity while tinting each real runtime state.
-        val stateColor = when (mode) {
+        val stateColor = tintOverride ?: when (mode) {
             OrbView.Mode.IDLE -> 0xFFBFC5CC.toInt()
             OrbView.Mode.LISTENING -> 0xFF62CBE8.toInt()
             OrbView.Mode.THINKING -> 0xFF9B91F2.toInt()

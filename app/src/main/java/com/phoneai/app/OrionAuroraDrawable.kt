@@ -22,9 +22,9 @@ internal class OrionAuroraDrawable(private val state: Int) : Drawable() {
             paint.shader = RadialGradient(x, y, r, rgb or (alpha shl 24), rgb, Shader.TileMode.CLAMP)
             canvas.drawCircle(x, y, r, paint)
         }
-        light(0x9B91F2, 0xB0, 0f, h * .96f, w * 1.05f)
-        light(0x62D6C5, 0x90, w * 1.04f, h * .92f, w * .95f)
-        light(state, 0x88, w * .5f, h * 1.05f, w * 1.15f)
+        light(0x5A5F68, 0x80, 0f, h * .97f, w * .95f)
+        light(0x44484F, 0x80, w * 1.04f, h * .93f, w * .9f)
+        light(state, 0x40, w * .5f, h * 1.05f, w * 1.1f)
     }
 
     override fun setAlpha(alpha: Int) {}

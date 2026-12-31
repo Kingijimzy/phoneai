@@ -160,16 +160,17 @@ class LiveCallVisualView(context: Context) : View(context) {
     private fun drawOrb(canvas: Canvas, w: Float, h: Float, t: Float) {
         val cx = w / 2f
         val cy = h / 2f
-        val r = minOf(w, h) * .34f
-        val tint = orionMoodLight(mode, false).toArgb()
+        val r = minOf(w, h) * .25f
+        val calm = mode != OrbView.Mode.ERROR && mode != OrbView.Mode.WAITING_APPROVAL
+        val tint = (if (calm) OrionUiPalette.accent else orionMoodLight(mode, false)).toArgb()
         val key = "$tint:$w:$h"
         if (key != glowKey) {
             glowKey = key
             halo.shader = android.graphics.RadialGradient(cx, cy, r * 1.45f,
-                intArrayOf((tint and 0x00FFFFFF) or (0x55 shl 24), tint and 0x00FFFFFF), floatArrayOf(.3f, 1f), android.graphics.Shader.TileMode.CLAMP)
+                intArrayOf((tint and 0x00FFFFFF) or (0x2E shl 24), tint and 0x00FFFFFF), floatArrayOf(.3f, 1f), android.graphics.Shader.TileMode.CLAMP)
         }
         canvas.drawCircle(cx, cy, r * 1.45f, halo)
-        orb.draw(canvas, cx, cy, r, t, micLevel, false, mode, speechAmplitude, wordPulse)
+        orb.draw(canvas, cx, cy, r, t, micLevel, false, mode, speechAmplitude, wordPulse, if (calm) tint else null)
     }
 
     private fun recordFrameForFps() {

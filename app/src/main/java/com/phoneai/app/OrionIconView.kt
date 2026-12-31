@@ -169,6 +169,8 @@ class OrionIconView @JvmOverloads constructor(
                 canvas.drawPath(path, paint)
             }
             "wave" -> listOf(4f to 3f, 8f to 7f, 12f to 10f, 16f to 5f, 20f to 3f).forEach { (x, half) -> canvas.drawLine(x, 12f - half, x, 12f + half, paint) }
+            "lines" -> { canvas.drawLine(4f, 7f, 20f, 7f, paint); canvas.drawLine(4f, 12f, 20f, 12f, paint); canvas.drawLine(4f, 17f, 20f, 17f, paint) }
+            "chevron" -> { path.moveTo(6f, 9f); path.lineTo(12f, 15f); path.lineTo(18f, 9f); canvas.drawPath(path, paint) }
             "record" -> {
                 canvas.drawCircle(12f, 12f, 8.5f, paint)
                 paint.style = Paint.Style.FILL

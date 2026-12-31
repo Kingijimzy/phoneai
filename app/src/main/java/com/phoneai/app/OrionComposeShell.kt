@@ -130,7 +130,7 @@ fun OrionComposeShell(
                     label = "orion-page"
                 ) { page ->
                     when (page) {
-                        "Home" -> HomePage(status, onOpenChat, onOpenVoice, onOpenBrowser, onOpenTasks, onOpenUtilities, onOpenSettings, onOpenTrading, onOpenAgents, onOpenMemory)
+                        "Home" -> HomePage(status, onOpenChat, onOpenVoice, onOpenBrowser, onOpenTasks, onOpenUtilities, onOpenSettings, onOpenTrading, onOpenAgents, onOpenMemory, onOpenFeature)
                         "Tools" -> ToolsPage(onOpenFeature)
                         else -> SettingsPage(onOpenSettings, onOpenFeature)
                     }
@@ -154,7 +154,8 @@ private fun HomePage(
     onOpenSettings: (String?) -> Unit,
     onOpenTrading: () -> Unit,
     onOpenAgents: () -> Unit,
-    onOpenMemory: () -> Unit
+    onOpenMemory: () -> Unit,
+    onOpenFeature: (String) -> Unit
 ) {
     val context = LocalContext.current
     val entityName = Prefs.orionEntityName(context)
@@ -185,7 +186,7 @@ private fun HomePage(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             OrionOrb(
-                Modifier.padding(top = 8.dp).size(168.dp).pressScale(0.92f).clip(CircleShape)
+                Modifier.padding(top = 8.dp).size(132.dp).pressScale(0.92f).clip(CircleShape)
                     .clickable(role = Role.Button, onClick = onOpenVoice).semantics { contentDescription = "Continue by voice" },
                 level = 0f, mode = OrbView.Mode.IDLE, speechAmplitude = 0f, wordPulse = 0f
             )
@@ -219,27 +220,59 @@ private fun HomePage(
                         modifier = Modifier.pressScale(0.94f).orionGlass(RoundedCornerShape(50), 2).clickable(role = Role.Button) { ask(prompt) }.padding(horizontal = 14.dp, vertical = 11.dp))
                 }
             }
-            val places = listOf(
-                Triple("Tasks", Icons.Rounded.TaskAlt, onOpenTasks),
-                Triple("Team", Icons.Rounded.SmartToy, onOpenAgents),
-                Triple("Trading", Icons.Rounded.Bolt, onOpenTrading),
-                Triple("Memory", Icons.Rounded.Memory, onOpenMemory),
-                Triple("Browser", Icons.Rounded.Public, onOpenBrowser),
-                Triple("Teach", Icons.Rounded.AutoAwesome, onOpenUtilities),
-                Triple("Library", Icons.Rounded.Widgets, { context.startActivity(Intent(context, OrionLibraryActivity::class.java)) }),
-                Triple("Access", Icons.Rounded.Tune, { onOpenSettings(null) })
+            val groups = listOf<Pair<String, List<Triple<String, androidx.compose.ui.graphics.vector.ImageVector, () -> Unit>>>>(
+                "Everyday" to listOf(
+                    Triple("Voice", Icons.Rounded.GraphicEq, onOpenVoice),
+                    Triple("Tasks", Icons.Rounded.TaskAlt, onOpenTasks),
+                    Triple("Browser", Icons.Rounded.Public, onOpenBrowser),
+                    Triple("Proactive", Icons.Rounded.Bolt, { onOpenFeature("proactive") })
+                ),
+                "Work and memory" to listOf(
+                    Triple("Team", Icons.Rounded.SmartToy, onOpenAgents),
+                    Triple("Memory", Icons.Rounded.Memory, onOpenMemory),
+                    Triple("Knowledge", Icons.Rounded.Hub, { onOpenFeature("knowledge_graph") }),
+                    Triple("Teach", Icons.Rounded.AutoAwesome, onOpenUtilities),
+                    Triple("Library", Icons.Rounded.Widgets, { context.startActivity(Intent(context, OrionLibraryActivity::class.java)) }),
+                    Triple("Canvas", Icons.Rounded.Widgets, { context.startActivity(Intent(context, OrionCanvasActivity::class.java)) }),
+                    Triple("Files", Icons.Rounded.Memory, { onOpenFeature("workspace") }),
+                    Triple("Terminal", Icons.Rounded.Tune, { onOpenFeature("terminal") })
+                ),
+                "Trading, games, device" to listOf(
+                    Triple("Trading", Icons.Rounded.Bolt, onOpenTrading),
+                    Triple("Gaming", Icons.Rounded.SmartToy, { onOpenFeature("gaming") }),
+                    Triple("Device", Icons.Rounded.Tune, { onOpenFeature("device_utilities") }),
+                    Triple("Gemini", Icons.Rounded.Mic, { onOpenFeature("gemini_live") })
+                ),
+                "System" to listOf(
+                    Triple("Soul", Icons.Rounded.Hub, { onOpenFeature("soul_engine") }),
+                    Triple("Watcher", Icons.Rounded.Bolt, { onOpenFeature("watcher") }),
+                    Triple("Lab", Icons.Rounded.AutoAwesome, { onOpenFeature("extensions") }),
+                    Triple("Cloud code", Icons.Rounded.SmartToy, { onOpenFeature("cloud_coding") }),
+                    Triple("Board", Icons.Rounded.Public, { onOpenFeature("capabilities") }),
+                    Triple("Report", Icons.Rounded.Shield, { onOpenFeature("capability_report") }),
+                    Triple("Approval", Icons.Rounded.Shield, { onOpenFeature("agent_control") }),
+                    Triple("Termux", Icons.Rounded.Tune, { onOpenFeature("termux_bridge") }),
+                    Triple("Control", Icons.Rounded.Settings, { onOpenFeature("owner_control") }),
+                    Triple("Access", Icons.Rounded.Tune, { onOpenSettings("permissions") }),
+                    Triple("Settings", Icons.Rounded.Settings, { onOpenSettings(null) })
+                )
             )
-            Column(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                places.chunked(4).forEach { row ->
-                    Row(Modifier.fillMaxWidth()) {
-                        row.forEach { (label, icon, open) ->
-                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                RoundAction(icon, label, 54, open)
-                                Text(label, color = Muted, fontSize = 11.sp, maxLines = 1)
+            Column(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                groups.forEach { (heading, places) ->
+                    Text(heading, color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
+                    places.chunked(4).forEach { row ->
+                        Row(Modifier.fillMaxWidth()) {
+                            row.forEach { (label, icon, open) ->
+                                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    RoundAction(icon, label, 50, open)
+                                    Text(label, color = Muted, fontSize = 11.sp, maxLines = 1)
+                                }
                             }
+                            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
+                Text(status, color = Muted, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 8.dp))
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -507,7 +540,8 @@ private fun BottomDock(selected: String, onSelect: (String) -> Unit) {
         }
         Box(
             Modifier.weight(1.12f).height(58.dp).clip(RoundedCornerShape(16.dp))
-                .background(OrionAuroraBrush)
+                .background(PanelRaised)
+                .border(1.5.dp, OrionUiPalette.accent, RoundedCornerShape(16.dp))
                 .clickable { onSelect("Live") },
             contentAlignment = Alignment.Center
         ) {
