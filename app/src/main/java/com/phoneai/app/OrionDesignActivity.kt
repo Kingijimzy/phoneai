@@ -74,7 +74,7 @@ class OrionDesignActivity : ComponentActivity() {
             webViewClient = WebViewClient()
             loadUrl(this@OrionDesignActivity.url)
         }
-        setContent { Screen() }
+        setContent { OrionType { Screen() } }
     }
 
     override fun onDestroy() {

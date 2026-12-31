@@ -115,7 +115,7 @@ fun OrionComposeShell(
         onSurface = Copy,
         secondary = GraphiteAccent
     )
-    MaterialTheme(colorScheme = scheme) {
+    MaterialTheme(colorScheme = scheme) { OrionType {
         Surface(Modifier.fillMaxSize(), color = Ink) {
             Column(Modifier.fillMaxSize()) {
                 androidx.activity.compose.BackHandler(selected != "Home") { selected = "Home" }
@@ -141,7 +141,7 @@ fun OrionComposeShell(
                 }
             }
         }
-    }
+    } }
 }
 
 @Composable
@@ -270,15 +270,16 @@ private fun HomePage(
                 Box(Modifier.weight(1f).padding(vertical = 14.dp)) {
                     if (draft.isEmpty()) Text("Ask anything…", color = OrionUiPalette.secondaryText, fontSize = 15.sp)
                     BasicTextField(value = draft, onValueChange = { draft = it }, maxLines = 4,
-                        textStyle = TextStyle(color = Copy, fontSize = 15.sp), cursorBrush = SolidColor(OrionAuroraCyan),
+                        textStyle = TextStyle(color = Copy, fontSize = 15.sp, fontFamily = OrionFont), cursorBrush = SolidColor(OrionAuroraCyan),
                         modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Message Orion" })
                 }
-                Box(
+                if (draft.isBlank()) OrionChatCallSwitch(onChat = onOpenChat, onCall = { onOpenFeature("live") })
+                else Box(
                     Modifier.pressScale(0.86f).size(42.dp).clip(CircleShape).background(Color.White)
-                        .clickable(role = Role.Button) { if (draft.isBlank()) onOpenChat() else { ask(draft.trim()); draft = "" } }
-                        .semantics { contentDescription = if (draft.isBlank()) "Open Orion chat" else "Send message" },
+                        .clickable(role = Role.Button) { ask(draft.trim()); draft = "" }
+                        .semantics { contentDescription = "Send message" },
                     contentAlignment = Alignment.Center
-                ) { Icon(if (draft.isBlank()) Icons.Rounded.ChatBubbleOutline else Icons.Rounded.Send, null, tint = Ink, modifier = Modifier.size(20.dp)) }
+                ) { Icon(Icons.Rounded.Send, null, tint = Ink, modifier = Modifier.size(20.dp)) }
             }
         }
     }

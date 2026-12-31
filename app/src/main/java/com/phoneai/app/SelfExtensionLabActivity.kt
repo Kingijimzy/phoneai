@@ -78,7 +78,7 @@ class SelfExtensionLabActivity : ComponentActivity() {
             MaterialTheme(colorScheme = darkColorScheme(
                 primary = silver, onPrimary = ink, background = ink, surface = panel,
                 onSurface = white, secondary = silver
-            )) {
+            )) { OrionType {
                 Surface(Modifier.fillMaxSize(), color = ink) {
                     SelfExtensionLabScreen(
                         status = statusState.value,
@@ -101,7 +101,7 @@ class SelfExtensionLabActivity : ComponentActivity() {
                         onRun = ::runExtension
                     )
                 }
-            }
+            } }
         }
     }
 

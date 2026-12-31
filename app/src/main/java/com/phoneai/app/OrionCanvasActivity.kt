@@ -58,7 +58,7 @@ class OrionCanvasActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         OrionUiPalette.apply(OrionThemeStore.load(this))
-        setContent { Screen() }
+        setContent { OrionType { Screen() } }
     }
 
     override fun onResume() {

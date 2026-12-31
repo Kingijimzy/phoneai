@@ -166,7 +166,7 @@ class CodeSpaceActivity : ComponentActivity() {
                 surfaceVariant = OrionUiPalette.raised, onSurfaceVariant = OrionUiPalette.secondaryText,
                 outline = OrionUiPalette.borderStrong, error = OrionUiPalette.danger
             ),
-            content = content
+            content = { OrionType(content) }
         )
     }
 

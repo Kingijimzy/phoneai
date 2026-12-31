@@ -1,5 +1,7 @@
 package com.phoneai.app
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
@@ -842,82 +844,82 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
         decor.setViewTreeSavedStateRegistryOwner(this)
     }
 
+    private val historyOpen = androidx.compose.runtime.mutableStateOf(false)
+    private val historyChats = androidx.compose.runtime.mutableStateOf<List<OrionSavedChat>?>(null)
+
     private fun showChatHistory() {
-        val chats = ChatHistoryStore.archived(this)
-        val dialog = android.app.Dialog(this)
-        val content = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
-            setContent {
-                OrionChatHistoryScreen(
-                    chats = chats,
-                    onClose = { dialog.dismiss() },
-                    onClearAll = {
-                        AlertDialog.Builder(this@MainChatActivity)
-                            .setTitle("Delete all chat history?")
-                            .setMessage("This permanently deletes the active transcript and every archived conversation on this device. Saved Orion memory notes are not affected.")
-                            .setNegativeButton("Cancel", null)
-                            .setPositiveButton("Delete all") { _, _ ->
-                                val service = PhoneAiService.instance
-                                if (service != null) {
-                                    service.deleteAllChatHistory { deleted, message ->
-                                        if (deleted) {
-                                            composeLines.clear(); olderLines = emptyList(); composeOlder.value = 0
-                                            composeAttachments.value = emptyList()
-                                            dialog.dismiss()
-                                            Toast.makeText(this@MainChatActivity, message, Toast.LENGTH_SHORT).show()
-                                        } else {
-                                            Toast.makeText(this@MainChatActivity, message, Toast.LENGTH_LONG).show()
-                                        }
-                                    }
-                                } else {
-                                    val deleted = ChatHistoryStore.clearAll(this@MainChatActivity)
-                                    if (deleted) {
-                                        composeLines.clear(); olderLines = emptyList(); composeOlder.value = 0
-                                        composeAttachments.value = emptyList()
-                                        dialog.dismiss()
-                                    }
-                                    Toast.makeText(this@MainChatActivity,
-                                        if (deleted) "Chat history deleted" else "Could not delete chat history",
-                                        Toast.LENGTH_SHORT).show()
-                                }
-                            }.show()
-                    },
-                    onOpen = { chat ->
-                        val date = java.text.SimpleDateFormat("d MMM yyyy · h:mm a", java.util.Locale.getDefault())
-                            .format(java.util.Date(chat.timestamp))
-                        showArchivedConversation(chat.sessionId, chat.title, chat.messages, date)
-                    },
-                    onRename = { chat ->
-                        showRenameArchivedChatDialog(chat.sessionId, chat.title, dialog)
-                    },
-                    onDelete = { chat ->
-                        AlertDialog.Builder(this@MainChatActivity)
-                            .setTitle("Delete this conversation?")
-                            .setMessage("This permanently removes this archived transcript and its associated activity history from this device.")
-                            .setNegativeButton("Cancel", null)
-                            .setPositiveButton("Delete") { _, _ ->
-                                val deleted = ChatHistoryStore.deleteArchivedById(this@MainChatActivity, chat.sessionId)
-                                Toast.makeText(this@MainChatActivity,
-                                    if (deleted) "Conversation deleted" else "Could not delete conversation",
-                                    Toast.LENGTH_SHORT).show()
-                                if (deleted) {
-                                    dialog.dismiss()
-                                    showChatHistory()
-                                }
-                            }.show()
-                    }
-                )
-            }
-        }
-        dialog.setContentView(content)
-        attachTreeOwners(dialog)
-        dialog.show()
-        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        dialog.window?.setBackgroundDrawable(rounded(0xFF090909.toInt(), 0))
-        dialog.window?.setLayout(-1, -1)
+        currentFocus?.let { (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(it.windowToken, 0) }
+        historyOpen.value = true
+        reloadChatHistory()
     }
 
-    private fun showRenameArchivedChatDialog(sessionId: String, currentTitle: String, historyDialog: android.app.Dialog) {
+    private fun reloadChatHistory() {
+        Thread {
+            val chats = runCatching { ChatHistoryStore.archived(applicationContext) }.getOrDefault(emptyList())
+            runOnUiThread { historyChats.value = chats }
+        }.start()
+    }
+
+    private fun startFreshChat() {
+        val service = PhoneAiService.instance
+        if (service != null) service.startNewChat()
+        else {
+            ChatHistoryStore.archiveAndClearStructured(this, fullLines())
+            composeLines.clear(); olderLines = emptyList(); composeOlder.value = 0
+            composeAttachments.value = emptyList()
+            Toast.makeText(this, "New chat ready", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun viewSavedChat(chat: OrionSavedChat) {
+        val date = java.text.SimpleDateFormat("d MMM yyyy · h:mm a", java.util.Locale.getDefault()).format(java.util.Date(chat.timestamp))
+        showArchivedConversation(chat.sessionId, chat.title, chat.messages, date)
+    }
+
+    private fun switchToSavedChat(chat: OrionSavedChat) {
+        historyOpen.value = false
+        val service = PhoneAiService.instance
+        if (service != null) service.restoreArchivedChat(chat.sessionId) else viewSavedChat(chat)
+    }
+
+    private fun confirmDeleteSavedChat(chat: OrionSavedChat) {
+        AlertDialog.Builder(this)
+            .setTitle("Delete this conversation?")
+            .setMessage("This permanently removes this archived transcript and its associated activity history from this device.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Delete") { _, _ ->
+                val deleted = ChatHistoryStore.deleteArchivedById(this, chat.sessionId)
+                Toast.makeText(this, if (deleted) "Conversation deleted" else "Could not delete conversation", Toast.LENGTH_SHORT).show()
+                if (deleted) reloadChatHistory()
+            }.show()
+    }
+
+    private fun confirmDeleteAllHistory() {
+        fun emptied() {
+            composeLines.clear(); olderLines = emptyList(); composeOlder.value = 0
+            composeAttachments.value = emptyList()
+            historyOpen.value = false
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Delete all chat history?")
+            .setMessage("This permanently deletes the active transcript and every archived conversation on this device. Saved Orion memory notes are not affected.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Delete all") { _, _ ->
+                val service = PhoneAiService.instance
+                if (service != null) {
+                    service.deleteAllChatHistory { deleted, message ->
+                        if (deleted) emptied()
+                        Toast.makeText(this, message, if (deleted) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+                    }
+                } else {
+                    val deleted = ChatHistoryStore.clearAll(this)
+                    if (deleted) emptied()
+                    Toast.makeText(this, if (deleted) "Chat history deleted" else "Could not delete chat history", Toast.LENGTH_SHORT).show()
+                }
+            }.show()
+    }
+
+    private fun showRenameArchivedChatDialog(sessionId: String, currentTitle: String) {
         val input = EditText(this).apply {
             setText(currentTitle)
             setSelection(text.length)
@@ -951,8 +953,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                         if (saved) {
                             Toast.makeText(this, "Conversation renamed", Toast.LENGTH_SHORT).show()
                             renameDialog.dismiss()
-                            historyDialog.dismiss()
-                            showChatHistory()
+                            reloadChatHistory()
                         } else {
                             Toast.makeText(this, "Could not rename this conversation", Toast.LENGTH_LONG).show()
                         }
@@ -972,7 +973,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
         val content = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setContent {
-                OrionArchivedConversationScreen(
+                OrionType { OrionArchivedConversationScreen(
                     title = title,
                     date = date,
                     messages = messages,
@@ -981,10 +982,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                     attachments = OrionChatAttachmentStore.forSession(this@MainChatActivity, sessionId),
                     onOpenAttachment = { openChatAttachment(it) },
                     onShareAttachment = { shareChatAttachment(it) },
-                    onBack = {
-                        dialog.dismiss()
-                        showChatHistory()
-                    },
+                    onBack = { dialog.dismiss() },
                     onCopy = {
                         val body = messages.joinToString("\n\n") { (kind, text) ->
                             (if (kind == "me") "YOU" else "ORION") + "\n" + text
@@ -997,11 +995,12 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                         PhoneAiService.instance?.restoreArchivedChat(sessionId)
                             ?: Toast.makeText(this@MainChatActivity, "Open Orion assistant service first, then try again.", Toast.LENGTH_LONG).show()
                         dialog.dismiss()
+                        historyOpen.value = false
                     },
                     onOpenBrowser = { url ->
                         showChatBrowserPopup(url ?: "https://duckduckgo.com/")
                     }
-                )
+                ) }
             }
         }
         dialog.setContentView(content)
@@ -1625,6 +1624,8 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
         val composeRoot = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
+                OrionType {
+                Box(androidx.compose.ui.Modifier.fillMaxSize()) {
                 OrionComposeChatScreen(
                     lines = composeLines,
                     olderCount = composeOlder.value,
@@ -1654,22 +1655,26 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                     onModelClick = { showChatModelPicker() },
                     onBack = { finish() },
                     onHistory = { showChatHistory() },
-                    onNewChat = {
-                        val service = PhoneAiService.instance
-                        if (service != null) service.startNewChat()
-                        else {
-                            ChatHistoryStore.archiveAndClearStructured(this@MainChatActivity, fullLines())
-                            composeLines.clear(); olderLines = emptyList(); composeOlder.value = 0
-                            composeAttachments.value = emptyList()
-                            Toast.makeText(this@MainChatActivity, "New chat ready", Toast.LENGTH_SHORT).show()
-                        }
-                    },
+                    onNewChat = { startFreshChat() },
                     onModeChange = { enabled -> commandMode = enabled; composeCommandMode.value = enabled },
                     onSend = { message -> input.setText(message); sendMessage() },
                     onPickImage = { val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type = "*/*"; addCategory(Intent.CATEGORY_OPENABLE); putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) }; startActivityForResult(Intent.createChooser(picker, "Attach images or files"), 44) }, onRemoveImage = { index -> if (index in selectedImageUris.indices) selectedImageUris.removeAt(index); composeSelectedImages.value = selectedImageUris.toList(); refreshImagePreview(selectedImageUris.firstOrNull()) }, onVoice = { toggleInChatVoice() }, onBrowser = { url -> showChatBrowserPopup(url) }, onTasks = { startActivity(Intent(this@MainChatActivity, TaskCenterActivity::class.java)) }, onMenuAction = { action -> handleChatMenuAction(action) }, onStop = { if (::stop.isInitialized) stop.performClick() },
                     onRetry = { prompt -> PhoneAiService.instance?.retryLastResponse(sentPrompts[prompt] ?: prompt, commandMode) },
                     onEditSend = { original, edited -> PhoneAiService.instance?.editAndResend(original, edited, commandMode) }
                 )
+                OrionHistoryDrawer(
+                    open = historyOpen.value,
+                    chats = historyChats.value,
+                    onDismiss = { historyOpen.value = false },
+                    onNewChat = { historyOpen.value = false; startFreshChat() },
+                    onSwitch = { switchToSavedChat(it) },
+                    onView = { viewSavedChat(it) },
+                    onRename = { showRenameArchivedChatDialog(it.sessionId, it.title) },
+                    onDelete = { confirmDeleteSavedChat(it) },
+                    onClearAll = { confirmDeleteAllHistory() }
+                )
+                }
+                }
             }
         }
         setContentView(composeRoot)

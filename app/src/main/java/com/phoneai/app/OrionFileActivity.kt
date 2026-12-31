@@ -57,7 +57,7 @@ class OrionFileActivity : ComponentActivity() {
         val path = intent.getStringExtra(PATH).orEmpty()
         val name = intent.getStringExtra(NAME) ?: File(path).name
         window.statusBarColor = android.graphics.Color.BLACK
-        setContent { Page(path, name) }
+        setContent { OrionType { Page(path, name) } }
     }
 
     @Composable

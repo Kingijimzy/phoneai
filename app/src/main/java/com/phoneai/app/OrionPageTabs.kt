@@ -2,16 +2,17 @@ package com.phoneai.app
 
 import android.app.Activity
 import android.app.Application
+import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
+import android.view.MotionEvent
 import android.os.Bundle
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.compose.ui.graphics.toArgb
 
 /**
@@ -59,44 +60,53 @@ internal object OrionPageTabs {
         val column = LinearLayout(a).apply {
             tag = MARK
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(OrionUiPalette.background.toArgb())
+            setBackgroundColor(Theme.BG)
         }
         column.addView(strip(a, current), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         column.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         content.addView(column, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     }
 
-    private fun strip(a: Activity, current: String): View {
-        val d = a.resources.displayMetrics.density
-        fun px(v: Int) = (v * d).toInt()
-        val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(10), px(4), px(10), 0) }
-        familyOf(current).orEmpty().forEach { tab ->
-            val on = tab.page == current
-            val label = TextView(a).apply {
-                text = tab.label
-                textSize = 14f
-                gravity = Gravity.CENTER
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor((if (on) OrionUiPalette.text else OrionUiPalette.muted).toArgb())
-                setPadding(px(12), px(12), px(12), px(8))
+    private fun strip(a: Activity, current: String): View =
+        TabStrip(a, familyOf(current).orEmpty(), current) { go(a, it) }
+
+    /**
+     * The labels are painted here at a fixed height. Built from text widgets, the strip showed on the
+     * phone as an empty black band with only the underline visible.
+     */
+    private class TabStrip(context: Context, private val tabs: List<Tab>, private val current: String, private val open: (String) -> Unit) : View(context) {
+        private val d = resources.displayMetrics.density
+        private val face = runCatching { resources.getFont(R.font.figtree_semibold) }.getOrDefault(Typeface.DEFAULT_BOLD)
+        private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; textSize = 15 * d; textAlign = Paint.Align.CENTER }
+        private var downX = 0f
+
+        override fun onMeasure(widthSpec: Int, heightSpec: Int) = setMeasuredDimension(MeasureSpec.getSize(widthSpec), (48 * d).toInt())
+
+        override fun onDraw(canvas: Canvas) {
+            val cell = width / tabs.size.coerceAtLeast(1).toFloat()
+            tabs.forEachIndexed { i, tab ->
+                val x = cell * i + cell / 2
+                val on = tab.page == current
+                ink.color = (if (on) OrionUiPalette.text else OrionUiPalette.muted).toArgb()
+                canvas.drawText(tab.label, x, 30 * d, ink)
+                if (on) {
+                    ink.color = OrionUiPalette.accent.toArgb()
+                    canvas.drawRoundRect(x - 12 * d, 39 * d, x + 12 * d, 42 * d, 2 * d, 2 * d, ink)
+                }
             }
-            val line = View(a).apply {
-                background = GradientDrawable().apply { cornerRadius = 2 * d; setColor(OrionUiPalette.accent.toArgb()) }
-                visibility = if (on) View.VISIBLE else View.INVISIBLE
-            }
-            val cell = LinearLayout(a).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                addView(label)
-                addView(line, LinearLayout.LayoutParams(px(22), px(3)))
-                isClickable = true
-                contentDescription = tab.label
-                setOnClickListener { if (!on) go(a, tab.page) }
-            }
-            OrionGlassViews.press(cell)
-            row.addView(cell)
         }
-        return HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(row) }
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> downX = event.x
+                MotionEvent.ACTION_UP -> if (kotlin.math.abs(event.x - downX) < 24 * d) {
+                    val tab = tabs.getOrNull((event.x / (width / tabs.size.coerceAtLeast(1).toFloat())).toInt())
+                    if (tab != null && tab.page != current) open(tab.page)
+                }
+            }
+            return true
+        }
     }
 
     @Suppress("DEPRECATION")

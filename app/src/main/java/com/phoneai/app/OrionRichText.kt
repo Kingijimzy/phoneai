@@ -91,10 +91,15 @@ internal fun OrionTableView(table: OrionMarkdownSegments.Seg.Table) {
     val wide = roomy != null
     val weights = remember(table) { OrionTableWidths.weights(table.header, table.rows) }
     val rule = OrionUiPalette.border
+    if (remember(table) { OrionTableShape.stacked(table.header, table.rows) }) {
+        OrionRecordList(table.header, table.rows)
+        return
+    }
+    val numbered = remember(table) { OrionTableShape.indexColumn(table.header, table.rows) }
     @Composable fun cells(values: List<String>, header: Boolean) {
-        Row(Modifier.padding(vertical = 13.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Row(Modifier.padding(vertical = 13.dp), verticalAlignment = androidx.compose.ui.Alignment.Top) {
             values.forEachIndexed { i, cell ->
-                val cellModifier = if (roomy != null) Modifier.width(roomy.getOrElse(i) { 150 }.dp) else Modifier.weight(weights.getOrElse(i) { 10f })
+                val cellModifier = if (roomy != null) Modifier.width(roomy.getOrElse(i) { 150 }.dp) else if (numbered && i == 0) Modifier.width(34.dp) else Modifier.weight(weights.getOrElse(i) { 10f })
                 val tone = if (header || i == 0) null else OrionStatusWords.tone(cell)
                 Box(cellModifier.padding(end = 12.dp)) {
                     if (tone == null) Text(
@@ -122,6 +127,48 @@ internal fun OrionTableView(table: OrionMarkdownSegments.Seg.Table) {
             table.rows.forEachIndexed { index, row ->
                 cells(row, false)
                 if (index < table.rows.lastIndex) line()
+            }
+        }
+    }
+}
+
+/** Decides how a table fits a phone. */
+internal object OrionTableShape {
+    private const val LONG = 48
+
+    /** A first column that only numbers the rows. */
+    fun indexColumn(header: List<String>, rows: List<List<String>>): Boolean =
+        header.size > 1 && rows.isNotEmpty() && rows.all { r -> r.firstOrNull().orEmpty().replace("*", "").trim().trimEnd('.').let { it.isNotEmpty() && it.length <= 3 && it.all(Char::isDigit) } }
+
+    /** Sentences squeezed into columns are unreadable, so two or more text columns with long cells stack. */
+    fun stacked(header: List<String>, rows: List<List<String>>): Boolean {
+        val skip = if (indexColumn(header, rows)) 1 else 0
+        return header.size - skip >= 2 && rows.any { r -> r.drop(skip).any { it.length > LONG } }
+    }
+}
+
+/** Each row as its own short block: what it is, then every other column under its name. */
+@Composable
+private fun OrionRecordList(header: List<String>, rows: List<List<String>>) {
+    val skip = if (OrionTableShape.indexColumn(header, rows)) 1 else 0
+    Column(Modifier.fillMaxWidth()) {
+        rows.forEachIndexed { index, row ->
+            if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(OrionUiPalette.border))
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+                Text(if (skip == 1) row.first().replace("*", "").trim().trimEnd('.') else (index + 1).toString(),
+                    color = OrionUiPalette.accent, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 23.sp,
+                    modifier = Modifier.width(28.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(remember(row) { formatOrionMarkdown(row.getOrElse(skip) { "" }) },
+                        color = OrionUiPalette.text, fontSize = 15.sp, lineHeight = 23.sp)
+                    for (i in skip + 1 until header.size) {
+                        val value = row.getOrElse(i) { "" }
+                        if (value.isBlank()) continue
+                        Text(header[i].replace("*", "").trim(), color = OrionUiPalette.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 9.dp, bottom = 1.dp))
+                        Text(remember(value) { formatOrionMarkdown(value) }, color = OrionUiPalette.secondaryText, fontSize = 15.sp, lineHeight = 23.sp)
+                    }
+                }
             }
         }
     }

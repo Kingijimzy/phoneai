@@ -114,7 +114,7 @@ internal fun SoulEngineComposeScreen(
         surface = EnginePanel,
         onSurface = EngineWhite,
         secondary = EngineSilver
-    )) {
+    )) { OrionType {
         Surface(Modifier.fillMaxSize(), color = EngineInk) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -373,7 +373,7 @@ internal fun SoulEngineComposeScreen(
                 Spacer(Modifier.height(8.dp))
             }
         }
-    }
+    } }
 }
 
 @Composable
