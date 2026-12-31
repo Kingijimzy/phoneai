@@ -1,5 +1,9 @@
 package com.phoneai.app
 
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Face
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -89,6 +93,13 @@ internal object OrionQuickAccess {
         )),
         Group("CHAT", listOf(
             Tile("history", "History", Icons.Rounded.History, action = "history"),
+            Tile("mode", "Command / talk", Icons.Rounded.Bolt, action = "mode"),
+            Tile("rename", "Rename", Icons.Rounded.Edit, action = "rename_chat"),
+            Tile("model", "Chat model", Icons.Rounded.Tune, action = "model"),
+            Tile("theme", "Theme", Icons.Rounded.Palette, action = "theme"),
+            Tile("character", "Character", Icons.Rounded.Face, action = "character"),
+            Tile("soul", "Soul Engine", Icons.Rounded.Psychology, action = "soul"),
+            Tile("clear", "Clear chat", Icons.Rounded.Delete, action = "clear_chat"),
             Tile("attach", "Chat files", Icons.Rounded.AttachFile, action = "chat_files"),
             Tile("skills", "Skills", Icons.Rounded.SmartToy, action = "skills"),
             Tile("mcps", "MCPs in chat", Icons.Rounded.Cable, action = "mcps"),

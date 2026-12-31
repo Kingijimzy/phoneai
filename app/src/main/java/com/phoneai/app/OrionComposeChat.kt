@@ -602,7 +602,6 @@ internal fun OrionComposeChatScreen(
     val displayStatus = activeActivityEvent?.let(::companionStatusForEvent) ?: status
     val companionActivity = activeActivityEvent?.let(::companionActivityForEvent)
         ?: companionActivityForChatStatus(status)
-    var menuExpanded by remember { mutableStateOf(false) }
     var showModelSheet by remember { mutableStateOf(false) }
     var sheetTick by remember { mutableStateOf(0) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -779,7 +778,15 @@ internal fun OrionComposeChatScreen(
     val runningTitle = runSteps.lastOrNull { it.status == OrionRunLog.Status.RUNNING }?.title
     val pillText = OrionPanelText.statusLine(effectiveOrbMode, busy, runningTitle)
     val lastUserText = lines.lastOrNull { it.kind == "me" }?.text.orEmpty()
-    OrionEverythingSheet(showEverything, onDismiss = { showEverything = false }, onAction = { if (it == "history") onHistory() else onMenuAction(it) })
+    OrionEverythingSheet(showEverything, onDismiss = { showEverything = false }, onAction = {
+        when (it) {
+            "history" -> onHistory()
+            "mode" -> onModeChange(!commandMode)
+            "character" -> showCharacterSettings = true
+            "soul" -> ctx.startActivity(android.content.Intent(ctx, SoulEngineActivity::class.java))
+            else -> onMenuAction(it)
+        }
+    })
     if (showRunSheet) OrionRunSheet(onDismiss = { showRunSheet = false }, onResume = { onSend(it) }, events = activityEvents)
     Box(Modifier.fillMaxSize()) {
     OrionSheetHost(Modifier.zIndex(20f))
@@ -812,37 +819,15 @@ internal fun OrionComposeChatScreen(
             Text(if (showTranscript) "Stage" else "Chat", color = OrionUiPalette.secondaryText, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.pressScale(0.94f).orionGlass(RoundedCornerShape(50))
                     .clickable(role = Role.Button) { showTranscript = !showTranscript }.padding(horizontal = 13.dp, vertical = 8.dp))
-            Box {
+            listOf(
+                Triple(Icons.Rounded.Add, "New chat", onNewChat),
+                Triple(Icons.Rounded.History, "History", onHistory)
+            ).forEach { (icon, name, run) ->
                 Box(
-                    Modifier.padding(start = 8.dp).pressScale(0.88f).size(38.dp).orionGlass(CircleShape, 2).semantics { contentDescription = "More options"; role = Role.Button }.clickable { menuExpanded = true },
+                    Modifier.padding(start = 6.dp).pressScale(0.88f).size(36.dp).orionGlass(CircleShape, 2)
+                        .semantics { contentDescription = name; role = Role.Button }.clickable(role = Role.Button, onClick = run),
                     contentAlignment = Alignment.Center
-                ) { Icon(Icons.Rounded.MoreVert, "More options", tint = ChatCopy, modifier = Modifier.size(19.dp)) }
-                OrionMenuCard(expanded = menuExpanded, onDismiss = { menuExpanded = false }) {
-                    val menuCtx = androidx.compose.ui.platform.LocalContext.current
-                    fun go(block: () -> Unit): () -> Unit = { menuExpanded = false; block() }
-                    OrionMenuSection("Conversation")
-                    OrionMenuRow(if (commandMode) "Talk mode" else "Command mode", Icons.Rounded.Bolt, if (commandMode) "Back to conversation" else "Short, direct orders", onClick = go { onModeChange(!commandMode) })
-                    OrionMenuRow("New chat", Icons.Rounded.Add, onClick = go { onNewChat() })
-                    OrionMenuRow("History", Icons.Rounded.History, onClick = go { onHistory() })
-                    OrionMenuRow("Rename", Icons.Rounded.Edit, onClick = go { onMenuAction("rename_chat") })
-                    OrionMenuSection("Orion")
-                    OrionMenuRow("Model", Icons.Rounded.Tune, shownProvider + " · " + modelLabel, onClick = go { onMenuAction("model") })
-                    OrionMenuRow("Theme", Icons.Rounded.Palette, onClick = go { onMenuAction("theme") })
-                    OrionMenuRow("Character", Icons.Rounded.Face, "Look, voice and presence", onClick = go { showCharacterSettings = true })
-                    OrionMenuSection("Explore")
-                    OrionMenuRow("Design canvas", Icons.Rounded.Palette, "View, edit and continue screens", onClick = go {
-                        menuCtx.startActivity(android.content.Intent(menuCtx, OrionCanvasActivity::class.java))
-                    })
-                    OrionMenuRow("Library", Icons.Rounded.Apps, "What Orion built", onClick = go {
-                        menuCtx.startActivity(android.content.Intent(menuCtx, OrionLibraryActivity::class.java))
-                    })
-                    OrionMenuRow("Soul Engine", Icons.Rounded.Psychology, "Second brain and watcher", onClick = go {
-                        menuCtx.startActivity(android.content.Intent(menuCtx, SoulEngineActivity::class.java))
-                    })
-                    OrionMenuRow("Everything", Icons.Rounded.AutoAwesome, "All tools and settings", onClick = go { showEverything = true })
-                    OrionMenuDivider()
-                    OrionMenuRow("Clear chat", Icons.Rounded.Delete, danger = true, onClick = go { onMenuAction("clear_chat") })
-                }
+                ) { Icon(icon, null, tint = ChatCopy, modifier = Modifier.size(19.dp)) }
             }
         }
 
