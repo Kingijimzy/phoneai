@@ -263,7 +263,7 @@ internal fun OrionReplyPanel(lines: List<OrionChatLine>, onOpenTranscript: () ->
 
 /** "Speaking. Talk to interrupt" — mic starts voice, red end stops Orion. */
 @Composable
-internal fun OrionStatusPill(text: String, live: Boolean, onMic: () -> Unit, onEnd: () -> Unit, modifier: Modifier = Modifier) {
+internal fun OrionStatusPill(text: String, live: Boolean, onMic: (() -> Unit)?, onEnd: () -> Unit, modifier: Modifier = Modifier) {
     val breathe by rememberInfiniteTransition(label = "pill").animateFloat(.4f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "b")
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
         Row(
@@ -274,7 +274,7 @@ internal fun OrionStatusPill(text: String, live: Boolean, onMic: () -> Unit, onE
             Spacer(Modifier.width(9.dp))
             Text(text, color = OrionUiPalette.secondaryText, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 230.dp))
             Spacer(Modifier.width(8.dp))
-            Box(Modifier.size(30.dp).clip(CircleShape).clickable(onClick = onMic), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Mic, "Talk", tint = OrionUiPalette.text, modifier = Modifier.size(17.dp)) }
+            if (onMic != null) Box(Modifier.size(30.dp).clip(CircleShape).clickable(onClick = onMic), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Mic, "Talk", tint = OrionUiPalette.text, modifier = Modifier.size(17.dp)) }
             Box(Modifier.size(30.dp).clip(CircleShape).background(Color(0x33E05A5A)).clickable(onClick = onEnd), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.CallEnd, "Stop", tint = Color(0xFFE88A8A), modifier = Modifier.size(16.dp)) }
         }
     }

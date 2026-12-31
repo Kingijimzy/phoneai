@@ -84,7 +84,7 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
         }
 
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(round("lines", "More call options", 42) { callMenu() }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        top.addView(View(this), LinearLayout.LayoutParams(dp(42), dp(42)))
         val pill = LinearLayout(this).apply {
             gravity = Gravity.CENTER
             isClickable = true
@@ -109,7 +109,6 @@ class LiveConversationActivity : Activity(), PhoneAiService.MainChatListener {
         }
         root.addView(visual, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        root.addView(label(Prefs.orionEntityName(this), 12f, Theme.MUTED, false).apply { gravity = Gravity.CENTER })
         caption = label("", 19f, Theme.TEXT, false).apply {
             gravity = Gravity.CENTER
             maxLines = 4

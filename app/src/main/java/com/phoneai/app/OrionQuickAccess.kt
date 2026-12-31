@@ -92,10 +92,8 @@ internal object OrionQuickAccess {
             Tile("trading", "Trading", Icons.Rounded.TrendingUp, page = "trading")
         )),
         Group("CHAT", listOf(
-            Tile("history", "History", Icons.Rounded.History, action = "history"),
             Tile("mode", "Command / talk", Icons.Rounded.Bolt, action = "mode"),
             Tile("rename", "Rename", Icons.Rounded.Edit, action = "rename_chat"),
-            Tile("model", "Chat model", Icons.Rounded.Tune, action = "model"),
             Tile("theme", "Theme", Icons.Rounded.Palette, action = "theme"),
             Tile("character", "Character", Icons.Rounded.Face, action = "character"),
             Tile("soul", "Soul Engine", Icons.Rounded.Psychology, action = "soul"),

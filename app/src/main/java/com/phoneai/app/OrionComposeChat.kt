@@ -806,8 +806,8 @@ internal fun OrionComposeChatScreen(
             }
             Row(
                 Modifier.pressScale(0.94f).orionGlass(RoundedCornerShape(50)).then(if (providerReady) Modifier else Modifier.border(1.dp, OrionUiPalette.warning, RoundedCornerShape(50)))
-                    .clickable(role = Role.Button) { showModelSheet = true }
-                    .semantics { contentDescription = "Choose model; $shownProvider $modelLabel"; role = Role.Button }
+                    .clickable(role = Role.Button) { ctx.startActivity(android.content.Intent(ctx, LiveConversationActivity::class.java)) }
+                    .semantics { contentDescription = "Open live call"; role = Role.Button }
                     .padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -846,7 +846,7 @@ internal fun OrionComposeChatScreen(
             Spacer(Modifier.height(10.dp))
             OrionReplyPanel(lines, onOpenTranscript = { showTranscript = true })
             Spacer(Modifier.height(10.dp))
-            OrionStatusPill(pillText, live = busy || effectiveOrbMode != OrbView.Mode.IDLE, onMic = onVoice, onEnd = { if (busy) onStop() else onVoice() })
+            if (busy) OrionStatusPill(pillText, live = true, onMic = null, onEnd = onStop)
             Spacer(Modifier.height(8.dp))
         } else {
             OrionPresenceStrip(line = pillText, busy = busy, onOpenWorld = { showWorld = true }, mode = effectiveOrbMode)
