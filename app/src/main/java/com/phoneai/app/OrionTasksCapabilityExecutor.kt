@@ -13,7 +13,7 @@ import java.util.Locale
 internal object OrionTasksCapabilityExecutor {
     private val supportedTools = setOf(
         "agent_jobs", "agent_cancel", "agent_reassign", "ask_agent", "queue_agent", "specialist_job_status", "create_agent", "task_list", "task_add", "task_update", "complete_objective", "task_delete", "ask_user",
-        "morning_brief", "standing_order", "goal_add", "goal_list", "goal_remove", "goal_toggle", "intent", "policy", "app_setting", "belief", "predict", "reach", "history",
+        "morning_brief", "standing_order", "goal_add", "goal_list", "goal_remove", "goal_toggle", "intent", "policy", "app_setting", "experience", "belief", "predict", "reach", "history",
         "proactive_check", "proactive_status", "followup_add", "followup_list", "followup_done", "quiet_period_set"
     )
 
@@ -99,6 +99,7 @@ internal object OrionTasksCapabilityExecutor {
                 )
             }
         }
+        "experience" -> OrionExperienceCards.run(service, args.optString("op", "list"), args)
         "belief" -> OrionBeliefs.run(service, args.optString("op", "list"), args)
         "predict" -> OrionPredictions.run(service, args.optString("op", "list"), args)
         "reach" -> OrionOutsideReach.run(service, args.optString("op", "list"), args)

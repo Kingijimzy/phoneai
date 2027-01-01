@@ -429,6 +429,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
     private val flawDetector = OrionFlawDetector()
     private val skillSteps: MutableList<OrionSkillLearner.Step> = java.util.Collections.synchronizedList(mutableListOf())
     @Volatile private var runHadFailure = false
+    private val experienceTrace: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
     private val autoCaptured: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
 
     /**
@@ -452,7 +453,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
     /** Every entry point (chat, command, resume) must set the scope, or a stale one blocks real tools. */
     private fun setRequestScope(command: String) {
         val scope = TaskScopePolicy.scopeFor(command, lastActionScope, System.currentTimeMillis() - lastActionScopeAt)
-        skillSteps.clear(); autoCaptured.clear(); runHadFailure = false; activeRequestScope = scope; OrionSituation.noteOwnerMessage(); runCatching { OrionCorrections.learn(svc, command) }; runCatching { if (ExperiencePolicy.isCorrection(command)) OrionMindState.onCorrection() }; runCatching { OrionRhythm.record(svc, command) }; runCatching { OrionRouteMemory.begin(svc, command) }; calledThisCommand.clear(); writtenThisCommand.clear()
+        skillSteps.clear(); experienceTrace.clear(); autoCaptured.clear(); runHadFailure = false; activeRequestScope = scope; OrionSituation.noteOwnerMessage(); runCatching { OrionCorrections.learn(svc, command) }; runCatching { if (ExperiencePolicy.isCorrection(command)) OrionMindState.onCorrection() }; runCatching { OrionRhythm.record(svc, command) }; runCatching { OrionRouteMemory.begin(svc, command) }; calledThisCommand.clear(); writtenThisCommand.clear()
         if (TaskScopePolicy.modeFor(scope) != TaskMode.CHAT) { lastActionScope = scope; lastActionScopeAt = System.currentTimeMillis() }
     }
     // Last locally perceived screen, used for post-action comparison without another model call.
@@ -1132,6 +1133,7 @@ class Agent(private val svc: PhoneAiService, private val ui: AgentUi, private va
             b("temperament", 40) { OrionTemperament.block(svc) },
             b("appraisal", 40) { OrionAppraisal.promptBlock(svc) },
             b("relationship", 45) { OrionRelationshipMemory.promptBlock(svc, q) },
+            b("experience", OrionMindBrief.ALWAYS) { OrionExperienceCards.promptBlock(svc) },
             b("beliefs", 50) { OrionBeliefs.promptBlock(svc) },
             b("story", 25) { OrionStory.promptBlock(svc) },
             b("predictions", 20) { OrionPredictions.promptBlock(svc) },
@@ -1458,6 +1460,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                         (if (known.startsWith("nothing related")) "" else "\nBEFORE THE SECOND TRY, what I already know: " + known.replace("\n", " | ").take(420)) + OrionOutsideReach.onFailureHint(name, r)
                     }.getOrDefault("") else r }
                     .let { r -> if (name in setOf("shell", "bg_job", "python_exec")) runCatching { OrionPortCheck.annotate(r) }.getOrDefault(r) else r }
+                    .also { r -> if (name != "experience") runCatching { experienceTrace.add(OrionExperienceCards.step(name, args.toString(), OrionReflexion.looksFailed(r), OrionFailureNotes.meaningful(r))) } }
                     .let { r -> runCatching { OrionFixMemory.observe(svc, name, args.toString(), OrionReflexion.looksFailed(r), OrionFailureNotes.meaningful(r)) }.getOrDefault("").let { n -> if (n.isEmpty()) r else r + n } }
                     .let { r -> runCatching { OrionSelfWatch.note(name, args.toString(), r) }.getOrDefault("").let { n -> if (n.isEmpty()) r else r + "\n" + n } }
                     .let { r -> forecast?.let { OrionForesight.note(it) }?.takeIf { it.isNotBlank() }?.let { r + "\n" + it } ?: r }
@@ -2019,6 +2022,7 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 OrionAppraisal.record(svc, if (failed) "task_failure" else if (called.isNotEmpty()) "task_success" else "conversation")
             }
         }
+        runCatching { keepExperience(command, safeAnswer) }
         chatHist.put(msg("user", command))
         chatHist.put(msg("assistant", safeAnswer))
         if (!command.trimStart().startsWith("[ORION")) reflectOnExchange(command)
@@ -2259,6 +2263,25 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 .put(msg("user", OrionSpokenLine.userMessage(written, heard, context)))
             OrionSpokenLine.parse(talkNim.chat(msgs, false, 220, 0.4))
         }.getOrNull() ?: OrionSpokenLine.fallback(written)
+    }
+
+    /** After real work, look back once and keep a card: how it was done, what failed and why, what carries over. */
+    private fun keepExperience(command: String, reply: String) {
+        val trace = synchronized(experienceTrace) { experienceTrace.toList() }
+        if (!OrionExperienceCards.worthKeeping(trace.size, trace.count { " -> FAILED: " in it })) return
+        val earlier = runCatching {
+            (0 until chatHist.length()).map { chatHist.getJSONObject(it) }.filter { it.optString("role") == "user" }.map { it.optString("content") }.takeLast(3)
+        }.getOrDefault(emptyList())
+        Thread {
+            runCatching {
+                val (system, user) = OrionExperienceCards.prompt(command, earlier, trace, reply, OrionExperienceCards.all(svc))
+                val card = runCatching {
+                    OrionExperienceCards.parse(talkNim.chat(JSONArray().put(msg("system", system)).put(msg("user", user)), false, 1800, 0.1))
+                }.getOrNull() ?: OrionExperienceCards.bare(command, trace)
+                OrionExperienceCards.save(svc, card)
+                OrionDecisions.say("kept the experience", card.optString("title"))
+            }
+        }.start()
     }
 
     private fun reflectOnExchange(command: String) {
