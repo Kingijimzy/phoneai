@@ -1920,6 +1920,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
     }
 
     override fun onStop() {
+        flushStream()
         // Save what is on screen, including a reply still streaming, so closing the app never loses it.
         // The copy is taken here; the database work runs off the main thread so leaving the app never freezes it.
         runCatching {
@@ -2333,6 +2334,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
     private val FAILURE_NOTICE = Regex("""^I couldn't (reach|finish|complete|get)""")
 
     private fun addMessage(kind: String, rawText: String) {
+        flushStream()
         if (restoresInFlight > 0 && composeChatActive) {
             runCatching { OrionChatAudit.note(applicationContext, "held-during-restore", kind, rawText) }
             heldDuringRestore.add(kind to rawText); return
@@ -2479,19 +2481,40 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
             }
             if (text.isBlank() && streamingBuffer.isBlank()) return@runOnUiThread
             streamingBuffer.append(text)
-            val id = streamingMessageId
-            if (repeatSeenFor != composeLines.size || id == null) { repeatSeen = OrionChatDedup.seenParagraphs(earlierAiSinceOwner(id)); repeatSeenFor = composeLines.size }
-            val shown = OrionChatDedup.withoutRepeats(repeatSeen, OrionChatText.tidyKeep(streamingBuffer.toString().trimEnd()))
-            if (shown.isBlank()) return@runOnUiThread
-            if (id == null) {
-                val freshId = OrionChatIds.next()
-                streamingMessageId = freshId
-                composeLines.add(OrionChatLine(freshId, "ai", shown))
-            } else {
-                val index = composeLines.indexOfFirst { it.id == id }
-                if (index >= 0) composeLines[index] = OrionChatLine(id, "ai", shown)
-                else composeLines.add(OrionChatLine(id, "ai", shown))
+            // Redrawing the whole reply for every few characters is what made the chat stutter and the phone warm
+            // on long answers: the first words show at once, the rest in steps that widen as the reply grows.
+            if (streamingMessageId == null) showStream()
+            else if (!streamFlushPending) {
+                streamFlushPending = true
+                window.decorView.postDelayed(streamFlush, OrionStreamPace.delayMs(streamingBuffer.length))
             }
+        }
+    }
+
+    private var streamFlushPending = false
+    private val streamFlush = Runnable { streamFlushPending = false; showStream() }
+
+    /** Anything still waiting is drawn now, so a note, the final text or a reset never overtakes it. */
+    private fun flushStream() {
+        if (!streamFlushPending) return
+        window.decorView.removeCallbacks(streamFlush)
+        streamFlush.run()
+    }
+
+    private fun showStream() {
+        if (streamingBuffer.isBlank()) return
+        val id = streamingMessageId
+        if (repeatSeenFor != composeLines.size || id == null) { repeatSeen = OrionChatDedup.seenParagraphs(earlierAiSinceOwner(id)); repeatSeenFor = composeLines.size }
+        val shown = OrionChatDedup.withoutRepeats(repeatSeen, OrionChatText.tidyKeep(streamingBuffer.toString().trimEnd()))
+        if (shown.isBlank()) return
+        if (id == null) {
+            val freshId = OrionChatIds.next()
+            streamingMessageId = freshId
+            composeLines.add(OrionChatLine(freshId, "ai", shown))
+        } else {
+            val index = composeLines.indexOfFirst { it.id == id }
+            if (index >= 0) composeLines[index] = OrionChatLine(id, "ai", shown)
+            else composeLines.add(OrionChatLine(id, "ai", shown))
         }
     }
 
@@ -2609,6 +2632,7 @@ class MainChatActivity : ComponentActivity(), PhoneAiService.MainChatListener {
                     .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
             }
             val busy = mode != OrbView.Mode.IDLE || PhoneAiService.instance?.isTaskRunning() == true
+            if (!busy) flushStream()
             if (!busy && streamingMessageId != null) {
                 // Preserve any partial text after Stop, but let the next request create a fresh message.
                 streamingMessageId = null

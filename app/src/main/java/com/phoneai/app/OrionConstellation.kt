@@ -1,16 +1,11 @@
 package com.phoneai.app
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.contentDescription
@@ -25,8 +20,14 @@ import kotlin.math.sin
  */
 @Composable
 internal fun OrionConstellation(done: List<Boolean>, busy: Boolean, modifier: Modifier = Modifier) {
-    val motion = rememberInfiniteTransition(label = "constellation")
-    val turn by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart), label = "turn")
+    // Moves only while he works and the page is in front, at a calm 20 frames a second, so it adds no heat at rest.
+    val turn by produceState(0f, busy) {
+        while (busy) {
+            OrionVisibility.awaitForeground()
+            value = (android.os.SystemClock.uptimeMillis() % 2600L) / 2600f
+            kotlinx.coroutines.delay(50)
+        }
+    }
     val accent = OrionUiPalette.accent
     val faint = OrionUiPalette.muted
     val bright = OrionUiPalette.text
