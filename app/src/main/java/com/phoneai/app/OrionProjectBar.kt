@@ -2,7 +2,6 @@ package com.phoneai.app
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,7 +59,6 @@ internal fun OrionProjectBar(busy: Boolean, lineCount: Int) {
         val s = spine ?: return@AnimatedVisibility
         val done = s.stages.count { it.done }
         val next = s.stages.indexOfFirst { !it.done }
-        val fraction by animateFloatAsState(OrionProjectSpine.progress(s), tween(600), label = "project")
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).orionGlass(RoundedCornerShape(22.dp))
                 .clickable { open = !open }.animateContentSize(tween(220))
@@ -74,7 +70,9 @@ internal fun OrionProjectBar(busy: Boolean, lineCount: Int) {
                 Text("$done/${s.stages.size}", color = OrionUiPalette.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
                 Icon(Icons.Rounded.Close, "Hide progress", tint = OrionUiPalette.muted, modifier = Modifier.clip(CircleShape).clickable { OrionProjectSpine.hide(ctx, s); spine = null }.padding(4.dp).size(16.dp))
             }
-            LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape), color = OrionUiPalette.accent, trackColor = OrionUiPalette.muted.copy(alpha = .22f))
+            OrionConstellation(s.stages.map { it.done }, busy)
+            val quiet = (System.currentTimeMillis() - s.at) / 60_000
+            if (busy && next >= 0 && quiet >= 10) Text("Nothing newly proven for $quiet min", color = OrionUiPalette.warning, fontSize = 11.sp)
             if (!open) Text(
                 if (next < 0) "All stages checked" else (if (busy) "Now: " else "Next: ") + s.stages[next].name,
                 color = OrionUiPalette.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis

@@ -1621,6 +1621,8 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
             OrionMindState.onRunStart(minOf(OrionNativeToolDispatcher.maxRoundsPerCommand, dispositionCap, mindCap))
             var lastActionNudge = -10
             var planNudged = false
+            var reportedAt = System.currentTimeMillis()
+            var reportedProven = runCatching { OrionProjectSpine.load(svc)?.stages?.count { it.done } }.getOrNull() ?: 0
             while (turn.toolCalls.isNotEmpty() && !stopped && toolRounds < minOf(OrionNativeToolDispatcher.maxRoundsPerCommand, dispositionCap, mindCap) && !OrionMindState.runStrained(toolRounds)) {
                 toolRounds++
                 OrionMindState.onRound(toolRounds)
@@ -1664,6 +1666,16 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 if (!planNudged) runCatching {
                     OrionProjectSpine.missingPlanNudge(OrionRunLog.currentRun(), OrionProjectSpine.promptBlock(svc).isNotBlank())
                         ?.let { messages.put(msg("user", it)); planNudged = true }
+                }
+                runCatching {
+                    // A long job reports as it goes: on a clock, and each time another stage is proven.
+                    val now = System.currentTimeMillis()
+                    val spine = OrionProjectSpine.load(svc)?.takeIf { OrionProjectSpine.promptBlock(svc).isNotBlank() || it.at >= commandStartedAt }
+                    val proven = spine?.stages?.count { it.done } ?: 0
+                    if (OrionProgressReport.due(now, reportedAt, proven, reportedProven)) {
+                        messages.put(msg("user", OrionProgressReport.request((now - commandStartedAt) / 60_000, spine, now)))
+                        reportedAt = now; reportedProven = proven
+                    }
                 }
                 if (toolRounds - lastActionNudge >= 6) runCatching {
                     OrionActionBias.nudge(OrionRunLog.currentRun(), System.currentTimeMillis())?.let { messages.put(msg("user", it)); lastActionNudge = toolRounds }
@@ -1775,6 +1787,10 @@ NATIVE TOOL RESULT AND OWNER-CONTROL POLICY:
                 if (!stopped) {
                     OrionSteering.drain().takeIf { it.isNotEmpty() }?.let { late ->
                         messages.put(msg("user", OrionSteering.prompt(late)))
+                        if (late.any { OrionProgressReport.asks(it) }) {
+                            val now = System.currentTimeMillis()
+                            messages.put(msg("user", OrionProgressReport.request((now - commandStartedAt) / 60_000, OrionProjectSpine.load(svc), now)))
+                        }
                         ui.note("[STEERING] Read your message mid-task; adjusting.")
                     }
                     turn = continueAfterCallbackDiscovery(chatTurnWithNativeTools())

@@ -94,6 +94,7 @@ internal object OrionProjectSpine {
     private const val SHOW_OPEN_MS = 7L * 24 * 3_600_000L
     private const val SHOW_DONE_MS = 6L * 3_600_000L
     private const val BUILD_STEPS = 5
+    private const val LONG_STEPS = 12
     private val BUILD_TOOL = Regex("(?i)write|patch|edit|build|compile|create_file|dev_python")
 
     fun key(s: Spine): String = s.title + "|" + s.stages.joinToString(",") { it.name }
@@ -109,8 +110,8 @@ internal object OrionProjectSpine {
 
     /** Pure: he is building something with several files and has written no plan, so there is nothing for Kingi to follow. */
     fun missingPlanNudge(steps: List<OrionRunLog.Step>, hasPlan: Boolean): String? =
-        if (hasPlan || steps.count { BUILD_TOOL.containsMatchIn(it.tool) } < BUILD_STEPS) null
-        else "[plan] This is a build and Kingi cannot see where it stands. Write it now with belief op=spine (title, folder, stages one per line), " +
+        if (hasPlan || (steps.count { BUILD_TOOL.containsMatchIn(it.tool) } < BUILD_STEPS && steps.size < LONG_STEPS)) null
+        else "[plan] This is a long job and Kingi cannot see where it stands. Write it now with belief op=spine (title, folder, stages one per line), " +
             "the first unfinished stage being the real core working on the phone, then tick each finished stage with op=spine_done and its check."
 
     fun promptBlock(c: Context, now: Long = System.currentTimeMillis()): String {
